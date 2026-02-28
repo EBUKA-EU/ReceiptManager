@@ -1,4 +1,4 @@
-# [Your App Name]
+# [ReceiptManager]
 
 > **A Next.js SaaS Starter Template for Web Development Teams**
 
