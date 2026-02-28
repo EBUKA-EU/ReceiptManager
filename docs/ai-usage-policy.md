@@ -46,7 +46,7 @@ Complete this agreement as a team during initial setup (SETUP.md Step 6):
 ┌──────────────────────────────────────────────────────────────┐
 │                    TEAM AI AGREEMENT                         │
 │                                                              │
-│  Our team agrees to use: Cursor, Copilot                     │
+│  Our team agrees to use: Cursor, Github Copilot              │
 │                                                              │
 │  We will use it for:                                         │
 │  - code generation, debugging                                │
@@ -54,7 +54,7 @@ Complete this agreement as a team during initial setup (SETUP.md Step 6):
 │                                                              │
 │  We will NOT use it for:                                     │
 │  - Git operations (commits, pushes, PRs, merges, etc.)       │
-│  - [any other team-specific restrictions]                    │
+│                                                              │
 │                                                              │
 │  Agreed by:                                                  │
 │  - Ebuka Ugwu — Feb 28, 2026                                 │
