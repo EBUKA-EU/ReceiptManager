@@ -39,12 +39,11 @@ export default function Footer() {
   return (
     <footer className="border-t border-border bg-gradient-to-b from-background to-muted/30">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        {/* Top Section */}
-        <div className="grid grid-cols-1 gap-12 text-center md:grid-cols-4 md:text-left">
-          {/* Brand */}
-          <div className="md:col-span-1">
-            <h3 className="text-base font-semibold text-foreground">[Your App Name]</h3>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
+          {/* --- Brand --- */}
+          <div className="col-span-1 md:col-span-1">
+            <h3 className="text-lg font-semibold text-foreground">Receipt Manager</h3>
+            <p className="mt-2 text-sm text-muted-foreground">
               [Your app tagline or short description goes here. Explain what your product does in
               one or two sentences.]
             </p>
@@ -161,7 +160,7 @@ export default function Footer() {
         {/* Bottom Bar */}
         <div className="mt-12 border-t border-border pt-6 text-center md:flex md:items-center md:justify-between md:text-left">
           <p className="text-sm text-muted-foreground">
-            &copy; {new Date().getFullYear()} [Your App Name]. All rights reserved.
+            &copy; {new Date().getFullYear()} Receipt Manager. All rights reserved.
           </p>
 
           {/* Mobile: wrap + centered | Desktop: inline right */}

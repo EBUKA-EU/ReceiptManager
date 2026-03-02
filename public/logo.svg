@@ -1,6 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 40" fill="none">
-  <!-- STUDENT: Replace this placeholder logo with your own SVG logo -->
-  <rect width="36" height="36" x="2" y="2" rx="8" fill="#2563eb"/>
-  <path d="M12 20l6-8 6 8-6 8z" fill="white"/>
-  <text x="46" y="27" font-family="system-ui, sans-serif" font-size="18" font-weight="700" fill="#171717">[App]</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40" fill="none">
+  <!-- Lucide receipt-text: slip with lines (no dollar) -->
+  <rect width="32" height="32" x="2" y="4" rx="6" fill="#2563eb"/>
+  <g transform="translate(2, 4) scale(1.333)" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M13 16H8"/>
+    <path d="M14 8H8"/>
+    <path d="M16 12H8"/>
+    <path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/>
+  </g>
+  <text x="40" y="26" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" fill="#171717">Receipt Manager</text>
 </svg>
