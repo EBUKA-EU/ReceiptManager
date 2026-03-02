@@ -37,10 +37,11 @@ const inter = Inter({
 // See /docs/performance.md for more on metadata and SEO.
 export const metadata: Metadata = {
   title: {
-    default: '[Your App Name]',
-    template: '%s | [Your App Name]',
+    default: 'Receipt Manager',
+    template: '%s | Receipt Manager',
   },
-  description: '[Your app description — explain what your SaaS product does]',
+  description:
+    'Track, organize, and manage your receipts in one place. Simplify expenses and stay on top of spending.',
 };
 
 export default function RootLayout({

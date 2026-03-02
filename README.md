@@ -1,8 +1,8 @@
-# [Your App Name]
+# Receipt Manager
 
-> **A Next.js SaaS Starter Template for Web Development Teams**
+> **Track, organize, and manage your receipts in one place.**
 
-This repository is a starter template for your team project. It provides a fully configured development environment, project structure, and comprehensive documentation to get your team building immediately.
+A Next.js app for storing and organizing receipts. Simplify expenses and stay on top of spending with a clean dashboard and easy categorization.
 
 **👉 Start here: [SETUP.md](SETUP.md)** — Complete the first-run setup before doing anything else.
 
