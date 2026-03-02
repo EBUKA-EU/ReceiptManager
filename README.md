@@ -1,4 +1,4 @@
-# Receipt Manager
+# ReceiptManager
 
 > **Track, organize, and manage your receipts in one place.**
 
