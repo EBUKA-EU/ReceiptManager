@@ -1,47 +1,55 @@
-// =============================================================================
-// SIGNUP PAGE
-// =============================================================================
-// Signup form UI — NO authentication logic is implemented.
-//
-// STUDENT: You MUST implement authentication yourself. This is just a UI shell.
-//
-// What you need to do:
-//   1. Choose an auth provider (Supabase Auth, Firebase Auth, Clerk, NextAuth, etc.)
-//   2. Follow their documentation to implement the signup flow
-//   3. Wire up the form submission to your auth provider's signup method
-//   4. Add proper validation (password strength, matching passwords, etc.)
-//   5. Handle errors (email already exists, weak password, etc.)
-//   6. Redirect to /dashboard or show a verification message on success
-//
-// This form currently does NOTHING when submitted. It only shows a console log.
-// =============================================================================
+// Signup page wired to Supabase email/password registration.
 
 'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 export default function SignupPage() {
+  const supabase = createBrowserSupabaseClient();
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
     confirmPassword: '',
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // STUDENT: Replace this with your actual auth provider's signup method
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
 
-    // Basic client-side validation example
     if (formData.password !== formData.confirmPassword) {
-      alert('Passwords do not match.');
+      setErrorMessage('Passwords do not match.');
       return;
     }
 
-    // TODO: STUDENT: Implement authentication signup
-    console.log('Signup attempted (not implemented yet):', formData.email);
-    alert('Authentication is not yet implemented. See the code comments for guidance.');
+    setIsSubmitting(true);
+
+    const { error } = await supabase.auth.signUp({
+      email: formData.email,
+      password: formData.password,
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        data: {
+          full_name: formData.name,
+        },
+      },
+    });
+
+    setIsSubmitting(false);
+
+    if (error) {
+      setErrorMessage(error.message);
+      return;
+    }
+
+    setSuccessMessage('Account created. Check your email to verify your account before login.');
   };
 
   return (
@@ -128,11 +136,22 @@ export default function SignupPage() {
           </div>
 
           {/* Submit */}
+          {errorMessage && (
+            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {errorMessage}
+            </p>
+          )}
+          {successMessage && (
+            <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+              {successMessage}
+            </p>
+          )}
           <button
             type="submit"
+            disabled={isSubmitting}
             className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Create account
+            {isSubmitting ? 'Creating account...' : 'Create account'}
           </button>
         </form>
 

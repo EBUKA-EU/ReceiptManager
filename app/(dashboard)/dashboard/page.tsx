@@ -1,29 +1,24 @@
-// =============================================================================
-// DASHBOARD PAGE
-// =============================================================================
-// This is the main authenticated user dashboard.
-//
-// STUDENT: This page is currently accessible to everyone — there is NO
-// authentication or route protection implemented.
-//
-// What you need to do:
-//   1. Implement authentication (see your chosen auth provider's docs)
-//   2. Protect this route so only authenticated users can access it
-//   3. Replace placeholder data with real data from your database
-//   4. Build out the dashboard features your product needs
-//
-// See /docs/admin-guide.md for route protection guidance and middleware.ts
-// for where to implement auth checks.
-// =============================================================================
+// Main authenticated dashboard page.
 
 import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'Dashboard',
   description: 'Your personal dashboard.',
 };
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect('/login');
+  }
+
   return (
     <div className="px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
@@ -31,7 +26,7 @@ export default function DashboardPage() {
         <div>
           <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
           <p className="mt-2 text-muted-foreground">
-            Welcome back! Here&apos;s an overview of your account.
+            Welcome back, {user.email}. Here&apos;s an overview of your account.
           </p>
         </div>
 

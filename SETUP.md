@@ -110,6 +110,17 @@ Hold your first sprint planning session:
 - Customize the landing page content
 - Set up your BaaS provider (Supabase, Firebase, or Clerk)
 
+### If You Choose Supabase for BaaS
+
+Use the project-specific guide at [docs/supabase-setup.md](docs/supabase-setup.md).
+
+Minimum checklist:
+
+- [ ] Create a Supabase project
+- [ ] Add Supabase keys to `.env.local`
+- [ ] Run `supabase/migrations/20260302_init_receipt_manager.sql` in SQL Editor
+- [ ] Configure auth redirect URL: `http://localhost:3000/auth/callback`
+
 ## Step 9: Replace Placeholder Branding
 
 Search the project for `[Your App Name]` and replace it with your actual product name. Files that contain placeholders:

@@ -1,30 +1,25 @@
-// =============================================================================
-// PROFILE PAGE
-// =============================================================================
-// User account settings and profile information.
-//
-// STUDENT: This page is currently accessible to everyone — there is NO
-// authentication or route protection implemented.
-//
-// What you need to do:
-//   1. Implement authentication and protect this route
-//   2. Load the user's actual profile data from your database
-//   3. Wire up the form to update user profile information
-//   4. Implement the subscription status section with real data
-//   5. Connect the "Upgrade" button to your payment flow
-//
-// See /docs/payments.md for subscription and premium tier guidance.
-// =============================================================================
+// User profile page (protected).
 
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
   title: 'Profile',
   description: 'Manage your account settings and profile.',
 };
 
-export default function ProfilePage() {
+export default async function ProfilePage() {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect('/login');
+  }
+
   return (
     <div className="px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-3xl">
@@ -71,7 +66,7 @@ export default function ProfilePage() {
               <input
                 type="email"
                 id="profile-email"
-                defaultValue=""
+                defaultValue={user.email ?? ''}
                 placeholder="[User's Email]"
                 className="mt-2 block w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               />

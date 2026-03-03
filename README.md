@@ -6,6 +6,9 @@ A Next.js app for storing and organizing receipts. Simplify expenses and stay on
 
 **👉 Start here: [SETUP.md](SETUP.md)** — Complete the first-run setup before doing anything else.
 
+If you are using Supabase as your backend provider, follow:
+**[docs/supabase-setup.md](docs/supabase-setup.md)**.
+
 ## Prerequisites
 
 | Tool    | Version  | Check Command    |
@@ -117,6 +120,7 @@ Open [http://localhost:3000](http://localhost:3000) to see your app.
 | [docs/ai-usage-policy.md](docs/ai-usage-policy.md)         | AI tool policy and team agreement                 |
 | [docs/ai-features.md](docs/ai-features.md)                 | Implementing AI features (OpenRouter + Vercel AI) |
 | [docs/payments.md](docs/payments.md)                       | Payment integration guide (Stripe)                |
+| [docs/supabase-setup.md](docs/supabase-setup.md)           | Supabase project, auth, and database setup guide  |
 | [docs/admin-guide.md](docs/admin-guide.md)                 | Admin dashboard and RBAC guide                    |
 | [docs/component-libraries.md](docs/component-libraries.md) | UI component library comparison                   |
 | [docs/enhancements.md](docs/enhancements.md)               | Stretch goals quick reference                     |
