@@ -1,37 +1,45 @@
-// =============================================================================
-// LOGIN PAGE
-// =============================================================================
-// Login form UI — NO authentication logic is implemented.
-//
-// STUDENT: You MUST implement authentication yourself. This is just a UI shell.
-//
-// What you need to do:
-//   1. Choose an auth provider (Supabase Auth, Firebase Auth, Clerk, NextAuth, etc.)
-//   2. Follow their documentation to implement the login flow
-//   3. Wire up the form submission to your auth provider's login method
-//   4. Handle errors (invalid credentials, network issues, etc.)
-//   5. Redirect to /dashboard on successful login
-//
-// This form currently does NOTHING when submitted. It only shows a console log.
-// =============================================================================
+// Login page wired to Supabase email/password authentication.
 
 'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 export default function LoginPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const nextParam = searchParams.get('next');
+  const next = nextParam?.startsWith('/') ? nextParam : '/dashboard';
+  const supabase = createBrowserSupabaseClient();
+
   const [formData, setFormData] = useState({
     email: '',
     password: '',
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // STUDENT: Replace this with your actual auth provider's login method
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: STUDENT: Implement authentication login
-    console.log('Login attempted (not implemented yet):', formData.email);
-    alert('Authentication is not yet implemented. See the code comments for guidance.');
+    setIsSubmitting(true);
+    setErrorMessage(null);
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: formData.email,
+      password: formData.password,
+    });
+
+    setIsSubmitting(false);
+
+    if (error) {
+      setErrorMessage(error.message);
+      return;
+    }
+
+    router.push(next);
+    router.refresh();
   };
 
   return (
@@ -82,11 +90,17 @@ export default function LoginPage() {
           </div>
 
           {/* Submit */}
+          {errorMessage && (
+            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {errorMessage}
+            </p>
+          )}
           <button
             type="submit"
+            disabled={isSubmitting}
             className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Log in
+            {isSubmitting ? 'Logging in...' : 'Log in'}
           </button>
         </form>
 
