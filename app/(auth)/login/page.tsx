@@ -11,7 +11,9 @@ export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextParam = searchParams.get('next');
-  const next = nextParam?.startsWith('/') ? nextParam : '/dashboard';
+  const hasValidNextParam = Boolean(nextParam?.startsWith('/'));
+  const requestedNext = hasValidNextParam ? nextParam! : '/dashboard';
+  const next = requestedNext === '/admin' ? '/admin/dashboard' : requestedNext;
   const supabase = createBrowserSupabaseClient();
 
   const [formData, setFormData] = useState({
@@ -26,7 +28,7 @@ export default function LoginPage() {
     setIsSubmitting(true);
     setErrorMessage(null);
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: formData.email,
       password: formData.password,
     });
@@ -38,7 +40,25 @@ export default function LoginPage() {
       return;
     }
 
-    router.push(next);
+    let destination = next;
+
+    if (!hasValidNextParam && data.user) {
+      let userRole = data.user.app_metadata?.role;
+
+      if (typeof userRole !== 'string') {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', data.user.id)
+          .single();
+
+        userRole = profile?.role;
+      }
+
+      destination = userRole === 'admin' ? '/admin/dashboard' : '/dashboard';
+    }
+
+    router.push(destination);
     router.refresh();
   };
 

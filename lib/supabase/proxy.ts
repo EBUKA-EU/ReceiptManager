@@ -40,18 +40,54 @@ export async function updateSession(request: NextRequest) {
   );
   const isAuthPage = authPages.some((authPage) => pathname === authPage);
 
+  // Redirect unauthenticated users trying to access protected routes to the login page
   if (!user && isProtectedRoute) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/login';
-    redirectUrl.searchParams.set('next', pathname);
+    redirectUrl.searchParams.set('next', pathname === '/admin' ? '/admin/dashboard' : pathname);
     return NextResponse.redirect(redirectUrl);
   }
 
+  // Redirect authenticated users trying to access auth pages to the dashboard(login/signup)
   if (user && isAuthPage) {
+    let userRole = user.app_metadata?.role;
+
+    if (typeof userRole !== 'string') {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+
+      userRole = profile?.role;
+    }
+
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = '/dashboard';
+    redirectUrl.pathname = userRole === 'admin' ? '/admin/dashboard' : '/dashboard';
     redirectUrl.searchParams.delete('next');
     return NextResponse.redirect(redirectUrl);
+  }
+
+  // Admin users can access admin pages, but non-admin users cannot
+  if (user && isProtectedRoute && pathname.startsWith('/admin')) {
+    let userRole = user.app_metadata?.role;
+
+    if (typeof userRole !== 'string') {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+
+      userRole = profile?.role;
+    }
+
+    if (userRole !== 'admin') {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = '/dashboard';
+      redirectUrl.searchParams.delete('next');
+      return NextResponse.redirect(redirectUrl);
+    }
   }
 
   return response;
