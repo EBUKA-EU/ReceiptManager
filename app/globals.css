@@ -18,8 +18,9 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
-  --primary: #2563eb;
+  --primary: #16a34a;
   --primary-foreground: #ffffff;
+  --accent: #16a34a;
   --muted: #f5f5f5;
   --muted-foreground: #737373;
   --border: #e5e5e5;
@@ -33,6 +34,7 @@
   --color-foreground: var(--foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
@@ -48,8 +50,9 @@
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
-    --primary: #3b82f6;
+    --primary: #256d9e;
     --primary-foreground: #ffffff;
+    --accent: #22c55e;
     --muted: #262626;
     --muted-foreground: #a3a3a3;
     --border: #404040;
