@@ -1,11 +1,16 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
 const acceptedMimeTypes = ['image/jpeg', 'image/png', 'application/pdf'] as const;
 const ACCEPTED_STR = 'image/jpeg, image/png, application/pdf';
 const MAX_FILE_SIZE_MB = 5;
+
+function getLocalDateString(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 const RECEIPT_CATEGORIES = [
   'Food & Dining',
@@ -45,7 +50,7 @@ export default function ReceiptCreateForm() {
   const [merchantName, setMerchantName] = useState('');
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState('');
-  const [purchasedAt, setPurchasedAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [purchasedAt, setPurchasedAt] = useState(getLocalDateString);
   const [notes, setNotes] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [filePreview, setFilePreview] = useState<string | null>(null);
@@ -55,11 +60,20 @@ export default function ReceiptCreateForm() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [step, setStep] = useState<'form' | 'preview'>('form');
 
+  const filePreviewRef = useRef<string | null>(null);
+  filePreviewRef.current = filePreview;
+
+  useEffect(() => {
+    return () => {
+      if (filePreviewRef.current) URL.revokeObjectURL(filePreviewRef.current);
+    };
+  }, []);
+
   const resetForm = () => {
     setMerchantName('');
     setAmount('');
     setCategory('');
-    setPurchasedAt(new Date().toISOString().slice(0, 10));
+    setPurchasedAt(getLocalDateString());
     setNotes('');
     setFile(null);
     if (filePreview) URL.revokeObjectURL(filePreview);
@@ -87,6 +101,7 @@ export default function ReceiptCreateForm() {
         file: 'Only JPG, PNG, or PDF files are allowed.',
       }));
       setFile(null);
+      if (filePreview) URL.revokeObjectURL(filePreview);
       setFilePreview(null);
       return;
     }
@@ -97,14 +112,15 @@ export default function ReceiptCreateForm() {
         file: `File must be smaller than ${MAX_FILE_SIZE_MB}MB.`,
       }));
       setFile(null);
+      if (filePreview) URL.revokeObjectURL(filePreview);
       setFilePreview(null);
       return;
     }
 
     setFile(selected);
+    if (filePreview) URL.revokeObjectURL(filePreview);
     if (selected.type.startsWith('image/')) {
-      const url = URL.createObjectURL(selected);
-      setFilePreview(url);
+      setFilePreview(URL.createObjectURL(selected));
     } else {
       setFilePreview(null);
     }
