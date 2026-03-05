@@ -1,0 +1,182 @@
+import { createServerClient } from '@supabase/ssr';
+import { type NextRequest, NextResponse } from 'next/server';
+import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
+import type { Database } from '@/lib/supabase/types';
+
+const RECEIPTS_BUCKET = 'receipts-private';
+const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'application/pdf']);
+
+function getFileExtension(fileName: string, mimeType: string) {
+  const lower = fileName.toLowerCase();
+
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg') || mimeType === 'image/jpeg') {
+    return 'jpg';
+  }
+
+  if (lower.endsWith('.png') || mimeType === 'image/png') {
+    return 'png';
+  }
+
+  return 'pdf';
+}
+
+function createAuthedClient(request: NextRequest, response: NextResponse) {
+  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value, options }) => {
+          response.cookies.set(name, value, options);
+        });
+      },
+    },
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const response = NextResponse.next();
+  const supabase = createAuthedClient(request, response);
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json(
+      {
+        error: 'Unauthorized',
+        message: 'You must be logged in to create receipts.',
+      },
+      { status: 401 }
+    );
+  }
+
+  try {
+    const formData = await request.formData();
+
+    const merchantName = String(formData.get('merchant_name') ?? '').trim();
+    const amountRaw = String(formData.get('amount') ?? '').trim();
+    const category = String(formData.get('category') ?? '').trim() || null;
+    const notes = String(formData.get('notes') ?? '').trim() || null;
+    const purchasedAtRaw = String(formData.get('purchased_at') ?? '').trim();
+    const amount = Number(amountRaw);
+
+    if (!merchantName) {
+      return NextResponse.json(
+        {
+          error: 'Bad Request',
+          message: 'merchant_name is required.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (!Number.isFinite(amount) || amount < 0) {
+      return NextResponse.json(
+        {
+          error: 'Bad Request',
+          message: 'amount must be a non-negative number.',
+        },
+        { status: 400 }
+      );
+    }
+
+    let purchasedAtIso: string | undefined;
+    if (purchasedAtRaw) {
+      const parsed = new Date(purchasedAtRaw);
+      if (Number.isNaN(parsed.getTime())) {
+        return NextResponse.json(
+          {
+            error: 'Bad Request',
+            message: 'purchased_at must be a valid date.',
+          },
+          { status: 400 }
+        );
+      }
+      purchasedAtIso = parsed.toISOString();
+    }
+
+    const candidateFile = formData.get('receipt_file');
+    let receiptPath: string | null = null;
+
+    if (candidateFile instanceof File && candidateFile.size > 0) {
+      if (!ALLOWED_MIME_TYPES.has(candidateFile.type)) {
+        return NextResponse.json(
+          {
+            error: 'Bad Request',
+            message: 'Unsupported file type. Allowed: JPG, PNG, PDF.',
+          },
+          { status: 400 }
+        );
+      }
+
+      const extension = getFileExtension(candidateFile.name, candidateFile.type);
+      receiptPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from(RECEIPTS_BUCKET)
+        .upload(receiptPath, candidateFile, {
+          contentType: candidateFile.type,
+          upsert: false,
+        });
+
+      if (uploadError) {
+        return NextResponse.json(
+          {
+            error: 'Storage Upload Error',
+            message: uploadError.message,
+          },
+          { status: 500 }
+        );
+      }
+    }
+
+    const { data: receipt, error: insertError } = await supabase
+      .from('receipts')
+      .insert({
+        user_id: user.id,
+        merchant_name: merchantName,
+        amount,
+        category,
+        notes,
+        purchased_at: purchasedAtIso,
+        receipt_image_url: receiptPath,
+      })
+      .select('id, merchant_name, amount, receipt_image_url')
+      .single();
+
+    if (insertError) {
+      if (receiptPath) {
+        await supabase.storage.from(RECEIPTS_BUCKET).remove([receiptPath]);
+      }
+
+      return NextResponse.json(
+        {
+          error: 'Database Insert Error',
+          message: insertError.message,
+        },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        data: receipt,
+        message: 'Receipt created successfully.',
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error('Failed to create receipt:', error);
+
+    return NextResponse.json(
+      {
+        error: 'Internal Server Error',
+        message: 'Failed to create receipt.',
+      },
+      { status: 500 }
+    );
+  }
+}
