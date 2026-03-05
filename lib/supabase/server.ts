@@ -11,10 +11,9 @@ export async function createServerSupabaseClient() {
       getAll() {
         return cookieStore.getAll();
       },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          cookieStore.set(name, value, options);
-        });
+      setAll() {
+        // In Server Components, cookies are read-only in Next.js.
+        // Session refresh/set should be handled in proxy.ts or Route Handlers.
       },
     },
   });

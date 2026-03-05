@@ -3,6 +3,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import ReceiptCreateForm from '@/components/receipts/ReceiptCreateForm';
 
 export const metadata: Metadata = {
   title: 'Dashboard',
@@ -52,7 +53,9 @@ export default async function DashboardPage() {
         </div>
 
         {/* --- Main Content Area --- */}
-        {/* STUDENT: Build out your dashboard content here */}
+        <ReceiptCreateForm />
+
+        {/* --- Main Content Area --- */}
         <div className="mt-8 rounded-xl border border-border bg-background p-8">
           <h2 className="text-xl font-semibold text-foreground">[Dashboard Content]</h2>
           <p className="mt-4 text-muted-foreground">
