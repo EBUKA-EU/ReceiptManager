@@ -1,0 +1,575 @@
+'use client';
+
+import { useState, useRef, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+
+const acceptedMimeTypes = ['image/jpeg', 'image/png', 'application/pdf'] as const;
+const ACCEPTED_STR = 'image/jpeg, image/png, application/pdf';
+const MAX_FILE_SIZE_MB = 5;
+
+function getLocalDateString(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+const RECEIPT_CATEGORIES = [
+  'Food & Dining',
+  'Groceries',
+  'Transport',
+  'Shopping',
+  'Entertainment',
+  'Utilities',
+  'Healthcare',
+  'Travel',
+  'Education',
+  'Other',
+];
+
+type CreateReceiptResponse = {
+  data?: {
+    id: string;
+    merchant_name: string;
+    amount: number;
+    receipt_image_url: string | null;
+  };
+  message?: string;
+};
+
+type FieldErrors = {
+  merchant_name?: string;
+  amount?: string;
+  category?: string;
+  purchased_at?: string;
+  file?: string;
+};
+
+export default function ReceiptCreateForm() {
+  const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [merchantName, setMerchantName] = useState('');
+  const [amount, setAmount] = useState('');
+  const [category, setCategory] = useState('');
+  const [purchasedAt, setPurchasedAt] = useState(getLocalDateString);
+  const [notes, setNotes] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [filePreview, setFilePreview] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [step, setStep] = useState<'form' | 'preview'>('form');
+
+  const filePreviewRef = useRef<string | null>(null);
+  filePreviewRef.current = filePreview;
+
+  useEffect(() => {
+    return () => {
+      if (filePreviewRef.current) URL.revokeObjectURL(filePreviewRef.current);
+    };
+  }, []);
+
+  const resetForm = () => {
+    setMerchantName('');
+    setAmount('');
+    setCategory('');
+    setPurchasedAt(getLocalDateString());
+    setNotes('');
+    setFile(null);
+    if (filePreview) URL.revokeObjectURL(filePreview);
+    setFilePreview(null);
+    setFieldErrors({});
+    setSubmitError(null);
+    setStep('form');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files?.[0];
+    setFieldErrors((prev) => ({ ...prev, file: undefined }));
+
+    if (!selected) {
+      setFile(null);
+      if (filePreview) URL.revokeObjectURL(filePreview);
+      setFilePreview(null);
+      return;
+    }
+
+    if (!acceptedMimeTypes.includes(selected.type as (typeof acceptedMimeTypes)[number])) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        file: 'Only JPG, PNG, or PDF files are allowed.',
+      }));
+      setFile(null);
+      if (filePreview) URL.revokeObjectURL(filePreview);
+      setFilePreview(null);
+      return;
+    }
+
+    if (selected.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        file: `File must be smaller than ${MAX_FILE_SIZE_MB}MB.`,
+      }));
+      setFile(null);
+      if (filePreview) URL.revokeObjectURL(filePreview);
+      setFilePreview(null);
+      return;
+    }
+
+    setFile(selected);
+    if (filePreview) URL.revokeObjectURL(filePreview);
+    if (selected.type.startsWith('image/')) {
+      setFilePreview(URL.createObjectURL(selected));
+    } else {
+      setFilePreview(null);
+    }
+  };
+
+  const clearFile = () => {
+    setFile(null);
+    if (filePreview) URL.revokeObjectURL(filePreview);
+    setFilePreview(null);
+    setFieldErrors((prev) => ({ ...prev, file: undefined }));
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const validate = (): boolean => {
+    const errors: FieldErrors = {};
+
+    if (!merchantName.trim()) {
+      errors.merchant_name = 'Merchant name is required.';
+    }
+
+    const parsedAmount = Number(amount);
+    if (!amount.trim()) {
+      errors.amount = 'Amount is required.';
+    } else if (!Number.isFinite(parsedAmount) || parsedAmount < 0) {
+      errors.amount = 'Amount must be a non-negative number.';
+    }
+
+    if (!category) {
+      errors.category = 'Please select a category.';
+    }
+
+    if (!purchasedAt) {
+      errors.purchased_at = 'Purchase date is required.';
+    }
+
+    if (file && !acceptedMimeTypes.includes(file.type as (typeof acceptedMimeTypes)[number])) {
+      errors.file = 'Only JPG, PNG, or PDF files are allowed.';
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleContinue = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFieldErrors({});
+    setSubmitError(null);
+    setSuccessMessage(null);
+    if (!validate()) return;
+    setStep('preview');
+  };
+
+  const handleConfirmCreate = async () => {
+    setSubmitError(null);
+    setIsSubmitting(true);
+
+    const formData = new FormData();
+    formData.append('merchant_name', merchantName.trim());
+    formData.append('amount', amount.trim());
+    formData.append('category', category);
+    formData.append('purchased_at', purchasedAt);
+    if (notes.trim()) formData.append('notes', notes.trim());
+    if (file) formData.append('receipt_file', file);
+
+    try {
+      const response = await fetch('/api/receipts', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const payload = (await response.json()) as CreateReceiptResponse & { error?: string };
+
+      if (!response.ok) {
+        setSubmitError(payload.message ?? payload.error ?? 'Failed to create receipt.');
+        return;
+      }
+
+      setSuccessMessage('Receipt created successfully. You can add another below.');
+      resetForm();
+      router.refresh();
+    } catch {
+      setSubmitError('Network error while creating receipt.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const inputBase =
+    'mt-2 block w-full rounded-lg border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60';
+  const inputError = 'border-red-500 focus:border-red-500 focus:ring-red-500';
+  const inputNormal = 'border-border focus:border-primary focus:ring-primary';
+
+  return (
+    <section className="mt-8 rounded-xl border border-border bg-background p-6">
+      <h2 className="text-xl font-semibold text-foreground">Add Receipt</h2>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Upload JPG, PNG, or PDF receipts. Files are stored in private Supabase Storage.
+      </p>
+
+      {submitError && (
+        <div
+          role="alert"
+          className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {submitError}
+        </div>
+      )}
+
+      {successMessage && (
+        <div
+          role="status"
+          className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+        >
+          {successMessage}
+        </div>
+      )}
+
+      {step === 'form' ? (
+        <form onSubmit={handleContinue} className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="md:col-span-1">
+            <label className="block text-sm font-medium text-foreground" htmlFor="merchant_name">
+              Merchant name
+            </label>
+            <input
+              id="merchant_name"
+              required
+              value={merchantName}
+              onChange={(e) => {
+                setMerchantName(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, merchant_name: undefined }));
+              }}
+              className={`${inputBase} ${fieldErrors.merchant_name ? inputError : inputNormal}`}
+              placeholder="e.g. Costco, Starbucks"
+              disabled={isSubmitting}
+            />
+            {fieldErrors.merchant_name && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.merchant_name}</p>
+            )}
+          </div>
+
+          <div className="md:col-span-1">
+            <label className="block text-sm font-medium text-foreground" htmlFor="amount">
+              Amount (USD)
+            </label>
+            <input
+              id="amount"
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              value={amount}
+              onChange={(e) => {
+                setAmount(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, amount: undefined }));
+              }}
+              className={`${inputBase} ${fieldErrors.amount ? inputError : inputNormal}`}
+              placeholder="24.95"
+              disabled={isSubmitting}
+            />
+            {fieldErrors.amount && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.amount}</p>
+            )}
+          </div>
+
+          <div className="md:col-span-1">
+            <label className="block text-sm font-medium text-foreground" htmlFor="category">
+              Category
+            </label>
+            <select
+              id="category"
+              required
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, category: undefined }));
+              }}
+              className={`${inputBase} ${fieldErrors.category ? inputError : inputNormal}`}
+              disabled={isSubmitting}
+            >
+              <option value="">Select a category</option>
+              {RECEIPT_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+            {fieldErrors.category && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.category}</p>
+            )}
+          </div>
+
+          <div className="md:col-span-1">
+            <label className="block text-sm font-medium text-foreground" htmlFor="purchased_at">
+              Purchase date
+            </label>
+            <input
+              id="purchased_at"
+              type="date"
+              required
+              value={purchasedAt}
+              onChange={(e) => {
+                setPurchasedAt(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, purchased_at: undefined }));
+              }}
+              className={`${inputBase} ${fieldErrors.purchased_at ? inputError : inputNormal}`}
+              disabled={isSubmitting}
+            />
+            {fieldErrors.purchased_at && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.purchased_at}</p>
+            )}
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-foreground" htmlFor="notes">
+              Notes <span className="text-muted-foreground">(optional)</span>
+            </label>
+            <textarea
+              id="notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className={`${inputBase} ${inputNormal} min-h-24`}
+              placeholder="Optional details"
+              disabled={isSubmitting}
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label htmlFor="receipt_file" className="block text-sm font-medium text-foreground">
+              Receipt file <span className="text-muted-foreground">(optional)</span>
+            </label>
+            <div className="mt-2">
+              <div
+                className={`relative flex min-h-[120px] flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
+                  fieldErrors.file
+                    ? 'border-red-400 bg-red-50'
+                    : 'border-border bg-muted/30 hover:border-primary/50'
+                }`}
+              >
+                <input
+                  ref={fileInputRef}
+                  id="receipt_file"
+                  type="file"
+                  accept={ACCEPTED_STR}
+                  onChange={handleFileChange}
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                  disabled={isSubmitting}
+                  aria-label="Upload receipt image or PDF"
+                />
+                {file ? (
+                  <div className="flex flex-col items-center gap-2 p-4">
+                    {filePreview ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- blob URL from file input preview
+                      <img
+                        src={filePreview}
+                        alt="Receipt preview"
+                        className="max-h-24 rounded object-contain"
+                      />
+                    ) : (
+                      <div className="flex h-12 w-12 items-center justify-center rounded bg-muted">
+                        <svg
+                          className="h-6 w-6 text-muted-foreground"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={1.5}
+                            d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
+                          />
+                        </svg>
+                      </div>
+                    )}
+                    <span className="max-w-[200px] truncate text-sm text-foreground">
+                      {file.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        clearFile();
+                      }}
+                      className="text-sm font-medium text-red-600 hover:text-red-700 disabled:opacity-60"
+                      disabled={isSubmitting}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-2 p-4 text-center">
+                    <svg
+                      className="h-10 w-10 text-muted-foreground"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={1.5}
+                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                      />
+                    </svg>
+                    <span className="text-sm text-muted-foreground">
+                      Drag and drop or click to upload
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      JPG, PNG or PDF (max {MAX_FILE_SIZE_MB}MB)
+                    </span>
+                  </div>
+                )}
+              </div>
+              {fieldErrors.file && <p className="mt-1 text-sm text-red-600">{fieldErrors.file}</p>}
+            </div>
+          </div>
+
+          <div className="md:col-span-2">
+            <button
+              type="submit"
+              className="rounded-lg bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Continue
+            </button>
+          </div>
+        </form>
+      ) : (
+        <div className="mt-6">
+          <div className="rounded-xl border border-border bg-muted/30 p-6">
+            <h3 className="text-lg font-semibold text-foreground">Review your receipt</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Confirm the details below before creating.
+            </p>
+
+            <dl className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <dt className="text-sm font-medium text-muted-foreground">Merchant</dt>
+                <dd className="mt-1 text-sm text-foreground">{merchantName}</dd>
+              </div>
+              <div>
+                <dt className="text-sm font-medium text-muted-foreground">Amount</dt>
+                <dd className="mt-1 text-sm text-foreground">${Number(amount).toFixed(2)} USD</dd>
+              </div>
+              <div>
+                <dt className="text-sm font-medium text-muted-foreground">Category</dt>
+                <dd className="mt-1 text-sm text-foreground">{category}</dd>
+              </div>
+              <div>
+                <dt className="text-sm font-medium text-muted-foreground">Purchase date</dt>
+                <dd className="mt-1 text-sm text-foreground">
+                  {new Date(purchasedAt + 'T12:00:00').toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                  })}
+                </dd>
+              </div>
+              {notes.trim() && (
+                <div className="sm:col-span-2">
+                  <dt className="text-sm font-medium text-muted-foreground">Notes</dt>
+                  <dd className="mt-1 text-sm text-foreground">{notes}</dd>
+                </div>
+              )}
+              <div className="sm:col-span-2">
+                <dt className="text-sm font-medium text-muted-foreground">Receipt file</dt>
+                <dd className="mt-2">
+                  {file ? (
+                    <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
+                      {filePreview ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- blob URL from file input preview
+                        <img
+                          src={filePreview}
+                          alt="Receipt preview"
+                          className="max-h-40 rounded-lg border border-border object-contain"
+                        />
+                      ) : (
+                        <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-3">
+                          <svg
+                            className="h-8 w-8 text-muted-foreground"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={1.5}
+                              d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
+                            />
+                          </svg>
+                          <span className="text-sm text-foreground">{file.name}</span>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">No file attached</span>
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </div>
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => setStep('form')}
+              className="rounded-lg border border-border px-6 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              Back to edit
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmCreate}
+              disabled={isSubmitting}
+              className="rounded-lg bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isSubmitting ? (
+                <span className="inline-flex items-center gap-2">
+                  <svg
+                    className="h-4 w-4 animate-spin"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    />
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    />
+                  </svg>
+                  Creating receipt...
+                </span>
+              ) : (
+                'Confirm and create'
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

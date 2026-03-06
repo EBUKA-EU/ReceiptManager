@@ -47,6 +47,7 @@ Notes:
 1. Open **SQL Editor** in Supabase
 2. Run the SQL from:
    - `supabase/migrations/20260302_init_receipt_manager.sql`
+   - `supabase/migrations/20260304_receipt_storage.sql`
 
 This creates:
 
@@ -54,6 +55,8 @@ This creates:
 - `public.receipts`
 - RLS policies to isolate each user's data
 - Trigger to auto-create `profiles` row when a user signs up
+- Private storage bucket: `receipts-private`
+- Storage RLS policies so each user can access only their own files
 
 ## 5. Start the App
 
@@ -79,3 +82,4 @@ Then verify:
 - `app/(auth)/login/page.tsx` - real sign-in flow
 - `app/(auth)/signup/page.tsx` - real sign-up flow
 - `supabase/migrations/20260302_init_receipt_manager.sql` - initial schema
+- `supabase/migrations/20260304_receipt_storage.sql` - private storage bucket + RLS policies
