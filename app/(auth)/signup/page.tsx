@@ -79,7 +79,7 @@ export default function SignupPage() {
     },
     {
       label: 'At least 1 special character',
-      isMet: /[^A-Za-z0-9]/.test(formData.password),
+      isMet: /[^A-Za-z0-9\s]/.test(formData.password),
     },
   ];
 
