@@ -20,11 +20,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import type { User } from '@supabase/supabase-js';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 export default function Navbar({ initialIsAuthenticated }: { initialIsAuthenticated: boolean }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(initialIsAuthenticated);
+  const [dashboardHref, setDashboardHref] = useState('/dashboard');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const router = useRouter();
   const supabase = createBrowserSupabaseClient();
@@ -32,16 +34,45 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
   useEffect(() => {
     let mounted = true;
 
+    const setDashboardDestinationForUser = async (user: User | null) => {
+      if (!user) {
+        if (mounted) {
+          setDashboardHref('/dashboard');
+        }
+        return;
+      }
+
+      let userRole = user.app_metadata?.role;
+
+      if (typeof userRole !== 'string') {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single();
+
+        userRole = profile?.role;
+      }
+
+      if (mounted) {
+        setDashboardHref(userRole === 'admin' ? '/admin/dashboard' : '/dashboard');
+      }
+    };
+
     supabase.auth.getSession().then(({ data }) => {
       if (mounted) {
         setIsAuthenticated(Boolean(data.session));
       }
+
+      void setDashboardDestinationForUser(data.session?.user ?? null);
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setIsAuthenticated(Boolean(session));
+
+      void setDashboardDestinationForUser(session?.user ?? null);
     });
 
     return () => {
@@ -102,7 +133,7 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
             {isAuthenticated ? (
               <>
                 <Link
-                  href="/dashboard"
+                  href={dashboardHref}
                   className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
                   Dashboard
@@ -214,7 +245,7 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
               {isAuthenticated ? (
                 <>
                   <Link
-                    href="/dashboard"
+                    href={dashboardHref}
                     className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                     onClick={() => setMobileMenuOpen(false)}
                   >
