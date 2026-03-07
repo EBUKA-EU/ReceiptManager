@@ -26,11 +26,16 @@ export default async function DashboardPage() {
   }
 
   // Fetch only this user's receipts, newest first, for the list component.
-  const { data: receipts } = await supabase
+  const { data: receipts, error: receiptsError } = await supabase
     .from('receipts')
     .select('id, merchant_name, amount, category, purchased_at, currency')
     .eq('user_id', user.id)
     .order('purchased_at', { ascending: false });
+
+  if (receiptsError) {
+    console.error('Failed to load receipts for dashboard:', receiptsError);
+    throw new Error('Failed to load receipts');
+  }
 
   // Normalize nullable query output into the exact client component input type.
   const safeReceipts: ReceiptListItem[] = (receipts ?? []).map((receipt) => ({

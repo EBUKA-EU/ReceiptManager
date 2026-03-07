@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 export type ReceiptListItem = {
   id: string;
@@ -25,18 +25,16 @@ function formatAmount(amount: number, currency: string) {
 }
 
 function formatPurchasedAt(value: string) {
-  // Convert stored date string into a readable UI format.
+  // Convert stored timestamp into a date-only display using UTC to avoid timezone day shifts.
   const parsed = new Date(value);
 
   if (Number.isNaN(parsed.getTime())) {
     return value;
   }
 
-  return parsed.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  });
+  return `${parsed.getUTCFullYear()}-${String(parsed.getUTCMonth() + 1).padStart(2, '0')}-${String(
+    parsed.getUTCDate()
+  ).padStart(2, '0')}`;
 }
 
 export default function ReceiptList({ initialReceipts }: ReceiptListProps) {
@@ -55,11 +53,6 @@ export default function ReceiptList({ initialReceipts }: ReceiptListProps) {
 
   // Used for conditional empty-state vs. list rendering.
   const hasReceipts = receipts.length > 0;
-
-  // Derive total amount for quick summary in the section header.
-  const totalAmount = useMemo(() => {
-    return receipts.reduce((total, receipt) => total + receipt.amount, 0);
-  }, [receipts]);
 
   async function handleDeleteConfirmed() {
     // Safety guard for modal state edge cases.
@@ -105,7 +98,7 @@ export default function ReceiptList({ initialReceipts }: ReceiptListProps) {
   return (
     // Receipt management section containing summary, list, and actions.
     <section className="mt-8 rounded-xl border border-border bg-background p-6">
-      {/* Section header + aggregate amount summary. */}
+      {/* Section header + currency-neutral receipt count summary. */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-semibold text-foreground">Your Receipts</h2>
@@ -115,11 +108,9 @@ export default function ReceiptList({ initialReceipts }: ReceiptListProps) {
         </div>
         <div className="rounded-lg border border-border bg-muted/40 px-4 py-2 text-right">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Total tracked
+            Receipts
           </p>
-          <p className="text-sm font-semibold text-foreground">
-            {formatAmount(totalAmount, 'USD')}
-          </p>
+          <p className="text-sm font-semibold text-foreground">{receipts.length}</p>
         </div>
       </div>
 

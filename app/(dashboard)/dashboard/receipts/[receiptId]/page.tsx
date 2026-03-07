@@ -35,6 +35,16 @@ function formatDate(value: string) {
   });
 }
 
+function formatPurchasedDate(value: string) {
+  const parsed = new Date(value);
+
+  if (Number.isNaN(parsed.getTime())) return value;
+
+  return `${parsed.getUTCFullYear()}-${String(parsed.getUTCMonth() + 1).padStart(2, '0')}-${String(
+    parsed.getUTCDate()
+  ).padStart(2, '0')}`;
+}
+
 function isPdfFile(path: string) {
   return path.toLowerCase().endsWith('.pdf');
 }
@@ -155,7 +165,9 @@ export default async function ReceiptDetailsPage({ params }: ReceiptDetailsPageP
               <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Purchase Date
               </dt>
-              <dd className="mt-1 text-sm text-foreground">{formatDate(receipt.purchased_at)}</dd>
+              <dd className="mt-1 text-sm text-foreground">
+                {formatPurchasedDate(receipt.purchased_at)}
+              </dd>
             </div>
             <div>
               <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">

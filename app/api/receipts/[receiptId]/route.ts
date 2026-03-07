@@ -5,11 +5,12 @@ import type { Database } from '@/lib/supabase/types';
 
 const RECEIPTS_BUCKET = 'receipts-private';
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'application/pdf']);
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
 type RouteContext = {
-  params: Promise<{
+  params: {
     receiptId: string;
-  }>;
+  };
 };
 
 function getFileExtension(fileName: string, mimeType: string) {
@@ -42,6 +43,23 @@ function createAuthedClient(request: NextRequest, response: NextResponse) {
   });
 }
 
+function jsonWithAuthCookies(
+  authResponse: NextResponse,
+  body: unknown,
+  init?: { status?: number }
+) {
+  const jsonResponse = NextResponse.json(body, init);
+
+  // Preserve auth/session Set-Cookie headers written during Supabase calls.
+  authResponse.headers.forEach((value, key) => {
+    if (key.toLowerCase() === 'set-cookie') {
+      jsonResponse.headers.append(key, value);
+    }
+  });
+
+  return jsonResponse;
+}
+
 async function getAuthenticatedUser(request: NextRequest, response: NextResponse) {
   // Reuse a single helper for auth checks in both PATCH and DELETE handlers.
   const supabase = createAuthedClient(request, response);
@@ -54,7 +72,8 @@ async function getAuthenticatedUser(request: NextRequest, response: NextResponse
     return {
       supabase,
       user,
-      unauthorizedResponse: NextResponse.json(
+      unauthorizedResponse: jsonWithAuthCookies(
+        response,
         {
           error: 'Unauthorized',
           message: 'You must be logged in to manage receipts.',
@@ -78,7 +97,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   }
 
   // Resolve dynamic route segment: /api/receipts/[receiptId].
-  const { receiptId } = await context.params;
+  const { receiptId } = context.params;
 
   try {
     // Read existing row first so we can clean up old file if replacement succeeds.
@@ -90,7 +109,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       .maybeSingle();
 
     if (existingReceiptError) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Database Read Error',
           message: existingReceiptError.message,
@@ -100,7 +120,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
 
     if (!existingReceipt) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Not Found',
           message: 'Receipt not found.',
@@ -129,7 +150,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       const candidateFile = formData.get('receipt_file');
 
       if (typeof merchantNameRaw === 'string') merchantNameInput = merchantNameRaw;
-      if (typeof amountRaw === 'string') amountInput = Number(amountRaw);
+      if (typeof amountRaw === 'string') {
+        const trimmedAmount = amountRaw.trim();
+        if (trimmedAmount !== '') {
+          amountInput = Number(trimmedAmount);
+        }
+      }
       if (typeof categoryRaw === 'string') categoryInput = categoryRaw;
       if (typeof purchasedAtRaw === 'string') purchasedAtInput = purchasedAtRaw;
       if (typeof notesRaw === 'string') notesInput = notesRaw;
@@ -157,7 +183,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     if (typeof merchantNameInput === 'string') {
       const merchantName = merchantNameInput.trim();
       if (!merchantName) {
-        return NextResponse.json(
+        return jsonWithAuthCookies(
+          response,
           {
             error: 'Bad Request',
             message: 'merchant_name cannot be empty.',
@@ -171,7 +198,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     // Validate amount updates to prevent invalid numeric writes.
     if (typeof amountInput === 'number') {
       if (!Number.isFinite(amountInput) || amountInput < 0) {
-        return NextResponse.json(
+        return jsonWithAuthCookies(
+          response,
           {
             error: 'Bad Request',
             message: 'amount must be a non-negative number.',
@@ -186,7 +214,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     if (typeof categoryInput === 'string') {
       const normalizedCategory = categoryInput.trim();
       if (!normalizedCategory) {
-        return NextResponse.json(
+        return jsonWithAuthCookies(
+          response,
           {
             error: 'Bad Request',
             message: 'category is required.',
@@ -198,7 +227,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
 
     if (categoryInput === null) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Bad Request',
           message: 'category cannot be null.',
@@ -220,7 +250,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     if (typeof purchasedAtInput === 'string') {
       const parsedDate = new Date(purchasedAtInput);
       if (Number.isNaN(parsedDate.getTime())) {
-        return NextResponse.json(
+        return jsonWithAuthCookies(
+          response,
           {
             error: 'Bad Request',
             message: 'purchased_at must be a valid date.',
@@ -235,10 +266,22 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     let newReceiptPath: string | null = null;
     if (replacementFile) {
       if (!ALLOWED_MIME_TYPES.has(replacementFile.type)) {
-        return NextResponse.json(
+        return jsonWithAuthCookies(
+          response,
           {
             error: 'Bad Request',
             message: 'Unsupported file type. Allowed: JPG, PNG, PDF.',
+          },
+          { status: 400 }
+        );
+      }
+
+      if (replacementFile.size > MAX_FILE_SIZE_BYTES) {
+        return jsonWithAuthCookies(
+          response,
+          {
+            error: 'Bad Request',
+            message: 'File size must be 5MB or smaller.',
           },
           { status: 400 }
         );
@@ -255,7 +298,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         });
 
       if (uploadError) {
-        return NextResponse.json(
+        return jsonWithAuthCookies(
+          response,
           {
             error: 'Storage Upload Error',
             message: uploadError.message,
@@ -269,7 +313,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     // Reject empty patch requests so the API contract is explicit.
     if (Object.keys(updates).length === 0) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Bad Request',
           message: 'At least one field is required for update.',
@@ -293,7 +338,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         await supabase.storage.from(RECEIPTS_BUCKET).remove([newReceiptPath]);
       }
 
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Database Update Error',
           message: error.message,
@@ -308,7 +354,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         await supabase.storage.from(RECEIPTS_BUCKET).remove([newReceiptPath]);
       }
 
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Not Found',
           message: 'Receipt not found.',
@@ -327,7 +374,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
 
     // Return updated record for immediate UI refresh if needed.
-    return NextResponse.json(
+    return jsonWithAuthCookies(
+      response,
       {
         data: updatedReceipt,
         message: 'Receipt updated successfully.',
@@ -338,7 +386,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     // Handle unexpected runtime errors gracefully.
     console.error('Failed to update receipt:', error);
 
-    return NextResponse.json(
+    return jsonWithAuthCookies(
+      response,
       {
         error: 'Internal Server Error',
         message: 'Failed to update receipt.',
@@ -359,7 +408,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   }
 
   // Resolve dynamic route segment: /api/receipts/[receiptId].
-  const { receiptId } = await context.params;
+  const { receiptId } = context.params;
 
   try {
     // Read the target row first so we can verify ownership and capture file path.
@@ -372,7 +421,8 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
     // Surface read failures from Supabase.
     if (readError) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Database Read Error',
           message: readError.message,
@@ -383,7 +433,8 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
     // Return 404 when the record does not exist or is not owned by this user.
     if (!receipt) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Not Found',
           message: 'Receipt not found.',
@@ -401,7 +452,8 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
     // Surface delete failures from Supabase.
     if (deleteError) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Database Delete Error',
           message: deleteError.message,
@@ -416,7 +468,8 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     }
 
     // Return success so the UI can keep the optimistic delete state.
-    return NextResponse.json(
+    return jsonWithAuthCookies(
+      response,
       {
         message: 'Receipt deleted successfully.',
       },
@@ -426,7 +479,8 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     // Handle unexpected runtime errors gracefully.
     console.error('Failed to delete receipt:', error);
 
-    return NextResponse.json(
+    return jsonWithAuthCookies(
+      response,
       {
         error: 'Internal Server Error',
         message: 'Failed to delete receipt.',

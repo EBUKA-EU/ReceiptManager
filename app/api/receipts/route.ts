@@ -5,6 +5,7 @@ import type { Database } from '@/lib/supabase/types';
 
 const RECEIPTS_BUCKET = 'receipts-private';
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'application/pdf']);
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
 function getFileExtension(fileName: string, mimeType: string) {
   const lower = fileName.toLowerCase();
@@ -35,6 +36,23 @@ function createAuthedClient(request: NextRequest, response: NextResponse) {
   });
 }
 
+function jsonWithAuthCookies(
+  authResponse: NextResponse,
+  body: unknown,
+  init?: { status?: number }
+) {
+  const jsonResponse = NextResponse.json(body, init);
+
+  // Preserve any auth/session Set-Cookie headers written during Supabase calls.
+  authResponse.headers.forEach((value, key) => {
+    if (key.toLowerCase() === 'set-cookie') {
+      jsonResponse.headers.append(key, value);
+    }
+  });
+
+  return jsonResponse;
+}
+
 export async function GET(request: NextRequest) {
   // Create a response container so auth cookie refreshes can be attached if needed.
   const response = NextResponse.next();
@@ -49,7 +67,8 @@ export async function GET(request: NextRequest) {
 
   // Block unauthenticated access to receipt listing.
   if (!user) {
-    return NextResponse.json(
+    return jsonWithAuthCookies(
+      response,
       {
         error: 'Unauthorized',
         message: 'You must be logged in to view receipts.',
@@ -68,7 +87,8 @@ export async function GET(request: NextRequest) {
 
     // Surface database read failures with a structured API error.
     if (error) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Database Read Error',
           message: error.message,
@@ -78,12 +98,13 @@ export async function GET(request: NextRequest) {
     }
 
     // Return a stable array shape, even when the user has no receipts.
-    return NextResponse.json({ data: receipts ?? [] }, { status: 200 });
+    return jsonWithAuthCookies(response, { data: receipts ?? [] }, { status: 200 });
   } catch (error) {
     // Catch unexpected runtime failures (network, serialization, etc.).
     console.error('Failed to list receipts:', error);
 
-    return NextResponse.json(
+    return jsonWithAuthCookies(
+      response,
       {
         error: 'Internal Server Error',
         message: 'Failed to list receipts.',
@@ -102,7 +123,8 @@ export async function POST(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json(
+    return jsonWithAuthCookies(
+      response,
       {
         error: 'Unauthorized',
         message: 'You must be logged in to create receipts.',
@@ -122,7 +144,8 @@ export async function POST(request: NextRequest) {
     const amount = Number(amountRaw);
 
     if (!merchantName) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Bad Request',
           message: 'merchant_name is required.',
@@ -132,7 +155,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (!Number.isFinite(amount) || amount < 0) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Bad Request',
           message: 'amount must be a non-negative number.',
@@ -142,7 +166,8 @@ export async function POST(request: NextRequest) {
     }
 
     if (!category) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Bad Request',
           message: 'category is required.',
@@ -155,7 +180,8 @@ export async function POST(request: NextRequest) {
     if (purchasedAtRaw) {
       const parsed = new Date(purchasedAtRaw);
       if (Number.isNaN(parsed.getTime())) {
-        return NextResponse.json(
+        return jsonWithAuthCookies(
+          response,
           {
             error: 'Bad Request',
             message: 'purchased_at must be a valid date.',
@@ -170,7 +196,8 @@ export async function POST(request: NextRequest) {
     let receiptPath: string | null = null;
 
     if (!(candidateFile instanceof File) || candidateFile.size <= 0) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Bad Request',
           message: 'receipt_file is required.',
@@ -180,10 +207,22 @@ export async function POST(request: NextRequest) {
     }
 
     if (!ALLOWED_MIME_TYPES.has(candidateFile.type)) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Bad Request',
           message: 'Unsupported file type. Allowed: JPG, PNG, PDF.',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (candidateFile.size > MAX_FILE_SIZE_BYTES) {
+      return jsonWithAuthCookies(
+        response,
+        {
+          error: 'Bad Request',
+          message: 'File size must be 5MB or smaller.',
         },
         { status: 400 }
       );
@@ -200,7 +239,8 @@ export async function POST(request: NextRequest) {
       });
 
     if (uploadError) {
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Storage Upload Error',
           message: uploadError.message,
@@ -228,7 +268,8 @@ export async function POST(request: NextRequest) {
         await supabase.storage.from(RECEIPTS_BUCKET).remove([receiptPath]);
       }
 
-      return NextResponse.json(
+      return jsonWithAuthCookies(
+        response,
         {
           error: 'Database Insert Error',
           message: insertError.message,
@@ -237,7 +278,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json(
+    return jsonWithAuthCookies(
+      response,
       {
         data: receipt,
         message: 'Receipt created successfully.',
@@ -247,7 +289,8 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Failed to create receipt:', error);
 
-    return NextResponse.json(
+    return jsonWithAuthCookies(
+      response,
       {
         error: 'Internal Server Error',
         message: 'Failed to create receipt.',

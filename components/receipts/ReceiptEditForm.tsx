@@ -44,13 +44,13 @@ type ReceiptEditFormProps = {
 };
 
 function toDateInputValue(isoLike: string) {
-  // Convert API date values into YYYY-MM-DD for <input type="date">.
+  // Convert API date values into YYYY-MM-DD for <input type="date">, using UTC to avoid timezone shifts.
   const date = new Date(isoLike);
 
   if (Number.isNaN(date.getTime())) return '';
 
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
-    date.getDate()
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(
+    date.getUTCDate()
   ).padStart(2, '0')}`;
 }
 
