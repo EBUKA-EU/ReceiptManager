@@ -1,9 +1,10 @@
 // Main authenticated dashboard page.
 
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import ReceiptCreateForm from '@/components/receipts/ReceiptCreateForm';
+import ReceiptList, { type ReceiptListItem } from '@/components/receipts/ReceiptList';
 
 export const metadata: Metadata = {
   title: 'Dashboard',
@@ -11,24 +12,53 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardPage() {
+  // Create a server-side Supabase client so we can read session and user data.
   const supabase = await createServerSupabaseClient();
+
+  // Resolve the currently authenticated user for route protection.
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // Guard the dashboard route so only logged-in users can access it.
   if (!user) {
     redirect('/login');
   }
+
+  // Fetch only this user's receipts, newest first, for the list component.
+  const { data: receipts } = await supabase
+    .from('receipts')
+    .select('id, merchant_name, amount, category, purchased_at, currency')
+    .eq('user_id', user.id)
+    .order('purchased_at', { ascending: false });
+
+  // Normalize nullable query output into the exact client component input type.
+  const safeReceipts: ReceiptListItem[] = (receipts ?? []).map((receipt) => ({
+    id: receipt.id,
+    merchant_name: receipt.merchant_name,
+    amount: receipt.amount,
+    category: receipt.category,
+    purchased_at: receipt.purchased_at,
+    currency: receipt.currency,
+  }));
 
   return (
     <div className="px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         {/* --- Header --- */}
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
-          <p className="mt-2 text-muted-foreground">
-            Welcome back, {user.email}. Here&apos;s an overview of your account.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
+            <p className="mt-2 text-muted-foreground">
+              Welcome back, {user.email}. Here&apos;s an overview of your receipts.
+            </p>
+          </div>
+          <Link
+            href="/dashboard/receipts/new"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            + Add receipt
+          </Link>
         </div>
 
         {/* --- Stat Cards --- */}
@@ -52,8 +82,8 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        {/* --- Main Content Area --- */}
-        <ReceiptCreateForm />
+        {/* Render existing receipts with empty state + edit/delete actions. */}
+        <ReceiptList initialReceipts={safeReceipts} />
 
         {/* --- Main Content Area --- */}
         <div className="mt-8 rounded-xl border border-border bg-background p-8">

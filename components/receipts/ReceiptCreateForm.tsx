@@ -119,11 +119,8 @@ export default function ReceiptCreateForm() {
 
     setFile(selected);
     if (filePreview) URL.revokeObjectURL(filePreview);
-    if (selected.type.startsWith('image/')) {
-      setFilePreview(URL.createObjectURL(selected));
-    } else {
-      setFilePreview(null);
-    }
+    // Create a preview URL for both image and PDF files so preview step can render the file.
+    setFilePreview(URL.createObjectURL(selected));
   };
 
   const clearFile = () => {
@@ -156,6 +153,10 @@ export default function ReceiptCreateForm() {
       errors.purchased_at = 'Purchase date is required.';
     }
 
+    if (!file) {
+      errors.file = 'Receipt file is required.';
+    }
+
     if (file && !acceptedMimeTypes.includes(file.type as (typeof acceptedMimeTypes)[number])) {
       errors.file = 'Only JPG, PNG, or PDF files are allowed.';
     }
@@ -174,6 +175,12 @@ export default function ReceiptCreateForm() {
   };
 
   const handleConfirmCreate = async () => {
+    if (!file) {
+      setSubmitError('Please upload a receipt file before creating.');
+      setStep('form');
+      return;
+    }
+
     setSubmitError(null);
     setIsSubmitting(true);
 
@@ -183,7 +190,7 @@ export default function ReceiptCreateForm() {
     formData.append('category', category);
     formData.append('purchased_at', purchasedAt);
     if (notes.trim()) formData.append('notes', notes.trim());
-    if (file) formData.append('receipt_file', file);
+    formData.append('receipt_file', file);
 
     try {
       const response = await fetch('/api/receipts', {
@@ -349,7 +356,7 @@ export default function ReceiptCreateForm() {
 
           <div className="md:col-span-2">
             <label htmlFor="receipt_file" className="block text-sm font-medium text-foreground">
-              Receipt file <span className="text-muted-foreground">(optional)</span>
+              Receipt file
             </label>
             <div className="mt-2">
               <div
@@ -363,6 +370,7 @@ export default function ReceiptCreateForm() {
                   ref={fileInputRef}
                   id="receipt_file"
                   type="file"
+                  required
                   accept={ACCEPTED_STR}
                   onChange={handleFileChange}
                   className="absolute inset-0 cursor-pointer opacity-0"
@@ -371,7 +379,7 @@ export default function ReceiptCreateForm() {
                 />
                 {file ? (
                   <div className="flex flex-col items-center gap-2 p-4">
-                    {filePreview ? (
+                    {filePreview && file.type.startsWith('image/') ? (
                       // eslint-disable-next-line @next/next/no-img-element -- blob URL from file input preview
                       <img
                         src={filePreview}
@@ -490,13 +498,26 @@ export default function ReceiptCreateForm() {
                 <dd className="mt-2">
                   {file ? (
                     <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
-                      {filePreview ? (
+                      {filePreview && file.type.startsWith('image/') ? (
                         // eslint-disable-next-line @next/next/no-img-element -- blob URL from file input preview
                         <img
                           src={filePreview}
                           alt="Receipt preview"
                           className="max-h-40 rounded-lg border border-border object-contain"
                         />
+                      ) : filePreview && file.type === 'application/pdf' ? (
+                        <div className="w-full max-w-2xl rounded-lg border border-border bg-background p-2">
+                          <object
+                            data={filePreview}
+                            type="application/pdf"
+                            className="h-72 w-full rounded"
+                          >
+                            <p className="p-2 text-xs text-muted-foreground">
+                              PDF preview is unavailable in this browser. You can still submit this
+                              receipt.
+                            </p>
+                          </object>
+                        </div>
                       ) : (
                         <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-3">
                           <svg
@@ -517,7 +538,7 @@ export default function ReceiptCreateForm() {
                       )}
                     </div>
                   ) : (
-                    <span className="text-sm text-muted-foreground">No file attached</span>
+                    <span className="text-sm text-red-600">Receipt file is required</span>
                   )}
                 </dd>
               </div>

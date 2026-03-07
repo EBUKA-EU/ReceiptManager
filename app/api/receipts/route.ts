@@ -35,6 +35,64 @@ function createAuthedClient(request: NextRequest, response: NextResponse) {
   });
 }
 
+export async function GET(request: NextRequest) {
+  // Create a response container so auth cookie refreshes can be attached if needed.
+  const response = NextResponse.next();
+
+  // Create an authenticated Supabase client bound to this request/response cycle.
+  const supabase = createAuthedClient(request, response);
+
+  // Resolve the signed-in user to scope receipt reads to a single account.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  // Block unauthenticated access to receipt listing.
+  if (!user) {
+    return NextResponse.json(
+      {
+        error: 'Unauthorized',
+        message: 'You must be logged in to view receipts.',
+      },
+      { status: 401 }
+    );
+  }
+
+  try {
+    // Query only the current user's receipts and return newest purchases first.
+    const { data: receipts, error } = await supabase
+      .from('receipts')
+      .select('id, merchant_name, amount, category, purchased_at, currency, receipt_image_url')
+      .eq('user_id', user.id)
+      .order('purchased_at', { ascending: false });
+
+    // Surface database read failures with a structured API error.
+    if (error) {
+      return NextResponse.json(
+        {
+          error: 'Database Read Error',
+          message: error.message,
+        },
+        { status: 500 }
+      );
+    }
+
+    // Return a stable array shape, even when the user has no receipts.
+    return NextResponse.json({ data: receipts ?? [] }, { status: 200 });
+  } catch (error) {
+    // Catch unexpected runtime failures (network, serialization, etc.).
+    console.error('Failed to list receipts:', error);
+
+    return NextResponse.json(
+      {
+        error: 'Internal Server Error',
+        message: 'Failed to list receipts.',
+      },
+      { status: 500 }
+    );
+  }
+}
+
 export async function POST(request: NextRequest) {
   const response = NextResponse.next();
   const supabase = createAuthedClient(request, response);
@@ -58,7 +116,7 @@ export async function POST(request: NextRequest) {
 
     const merchantName = String(formData.get('merchant_name') ?? '').trim();
     const amountRaw = String(formData.get('amount') ?? '').trim();
-    const category = String(formData.get('category') ?? '').trim() || null;
+    const category = String(formData.get('category') ?? '').trim();
     const notes = String(formData.get('notes') ?? '').trim() || null;
     const purchasedAtRaw = String(formData.get('purchased_at') ?? '').trim();
     const amount = Number(amountRaw);
@@ -83,6 +141,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!category) {
+      return NextResponse.json(
+        {
+          error: 'Bad Request',
+          message: 'category is required.',
+        },
+        { status: 400 }
+      );
+    }
+
     let purchasedAtIso: string | undefined;
     if (purchasedAtRaw) {
       const parsed = new Date(purchasedAtRaw);
@@ -101,36 +169,44 @@ export async function POST(request: NextRequest) {
     const candidateFile = formData.get('receipt_file');
     let receiptPath: string | null = null;
 
-    if (candidateFile instanceof File && candidateFile.size > 0) {
-      if (!ALLOWED_MIME_TYPES.has(candidateFile.type)) {
-        return NextResponse.json(
-          {
-            error: 'Bad Request',
-            message: 'Unsupported file type. Allowed: JPG, PNG, PDF.',
-          },
-          { status: 400 }
-        );
-      }
+    if (!(candidateFile instanceof File) || candidateFile.size <= 0) {
+      return NextResponse.json(
+        {
+          error: 'Bad Request',
+          message: 'receipt_file is required.',
+        },
+        { status: 400 }
+      );
+    }
 
-      const extension = getFileExtension(candidateFile.name, candidateFile.type);
-      receiptPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+    if (!ALLOWED_MIME_TYPES.has(candidateFile.type)) {
+      return NextResponse.json(
+        {
+          error: 'Bad Request',
+          message: 'Unsupported file type. Allowed: JPG, PNG, PDF.',
+        },
+        { status: 400 }
+      );
+    }
 
-      const { error: uploadError } = await supabase.storage
-        .from(RECEIPTS_BUCKET)
-        .upload(receiptPath, candidateFile, {
-          contentType: candidateFile.type,
-          upsert: false,
-        });
+    const extension = getFileExtension(candidateFile.name, candidateFile.type);
+    receiptPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
 
-      if (uploadError) {
-        return NextResponse.json(
-          {
-            error: 'Storage Upload Error',
-            message: uploadError.message,
-          },
-          { status: 500 }
-        );
-      }
+    const { error: uploadError } = await supabase.storage
+      .from(RECEIPTS_BUCKET)
+      .upload(receiptPath, candidateFile, {
+        contentType: candidateFile.type,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      return NextResponse.json(
+        {
+          error: 'Storage Upload Error',
+          message: uploadError.message,
+        },
+        { status: 500 }
+      );
     }
 
     const { data: receipt, error: insertError } = await supabase
