@@ -12,9 +12,7 @@ export default function PrivacyPage() {
         <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
           Privacy Policy
         </h1>
-        <p className="mt-4 text-muted-foreground">
-          Last updated: {new Date().toLocaleDateString('en-US')}
-        </p>
+        <p className="mt-4 text-muted-foreground">Last updated: March 4, 2025</p>
 
         <div className="mt-12 space-y-10 text-foreground">
           <section>
@@ -36,7 +34,8 @@ export default function PrivacyPage() {
             <ul className="mt-3 list-inside list-disc space-y-2 text-muted-foreground">
               <li>
                 <strong className="text-foreground">Account data:</strong> Email address, password
-                (encrypted), and profile information such as your name when you create an account.
+                (securely hashed by our authentication provider; we never store plaintext
+                passwords), and profile information such as your name when you create an account.
               </li>
               <li>
                 <strong className="text-foreground">Receipt data:</strong> Receipt images or PDFs
@@ -99,7 +98,7 @@ export default function PrivacyPage() {
             <h2 className="text-xl font-semibold text-foreground">Contact Us</h2>
             <p className="mt-3 text-muted-foreground leading-relaxed">
               If you have questions about this Privacy Policy or how we handle your data, please
-              contact us through the Contact page or by email at the address provided in the footer.
+              contact us through the Contact page.
             </p>
           </section>
         </div>

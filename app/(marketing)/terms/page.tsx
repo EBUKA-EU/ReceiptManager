@@ -12,9 +12,7 @@ export default function TermsPage() {
         <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
           Terms of Service
         </h1>
-        <p className="mt-4 text-muted-foreground">
-          Last updated: {new Date().toLocaleDateString('en-US')}
-        </p>
+        <p className="mt-4 text-muted-foreground">Last updated: March 4, 2025</p>
 
         <div className="mt-12 space-y-10 text-foreground">
           <section>
@@ -84,8 +82,8 @@ export default function TermsPage() {
           <section>
             <h2 className="text-xl font-semibold text-foreground">6. Contact</h2>
             <p className="mt-3 text-muted-foreground leading-relaxed">
-              For questions about these Terms of Service, please contact us through the Contact page
-              or the email address provided in the footer.
+              For questions about these Terms of Service, please contact us through the Contact
+              page.
             </p>
           </section>
         </div>
