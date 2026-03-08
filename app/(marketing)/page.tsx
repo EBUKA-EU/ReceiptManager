@@ -303,7 +303,6 @@ export default function HomePage() {
                 <CheckItem>Upload receipts and keep them organized</CheckItem>
                 <CheckItem>Track totals by category and date range</CheckItem>
                 <CheckItem>Export reports for taxes and reimbursements</CheckItem>
-                <CheckItem>Stay consistent across desktop and mobile</CheckItem>
               </ul>
 
               <div className="mt-8 rounded-xl border border-border bg-muted/30 p-5">
@@ -352,10 +351,6 @@ export default function HomePage() {
                   View Pricing
                 </Link>
               </div>
-            </div>
-
-            <div className="relative z-10 mt-8 text-sm text-muted-foreground">
-              Works beautifully on desktop and mobile.
             </div>
           </div>
         </div>

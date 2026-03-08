@@ -44,8 +44,8 @@ export default function Footer() {
           <div className="col-span-1 md:col-span-1">
             <h3 className="text-lg font-semibold text-foreground">Receipt Manager</h3>
             <p className="mt-2 text-sm text-muted-foreground">
-              [Your app tagline or short description goes here. Explain what your product does in
-              one or two sentences.]
+              Track, organize, and manage your receipts in one place. Built for everyone. Stay ready
+              for tax returns and beyond.
             </p>
 
             {/* Social icons */}
