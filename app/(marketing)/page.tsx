@@ -352,6 +352,10 @@ export default function HomePage() {
                 </Link>
               </div>
             </div>
+
+            <div className="relative z-10 mt-8 text-sm text-muted-foreground">
+              Works beautifully on desktop and mobile.
+            </div>
           </div>
         </div>
       </section>

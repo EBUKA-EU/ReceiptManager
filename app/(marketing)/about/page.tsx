@@ -54,6 +54,48 @@ export default function AboutPage() {
             best.
           </p>
         </section>
+
+        {/* --- Meet the Team --- */}
+        <section className="mt-20">
+          <h2 className="text-center text-2xl font-bold text-foreground">Meet the Team</h2>
+          <p className="mt-4 text-center text-muted-foreground">
+            The people building Receipt Manager to simplify receipt tracking for everyone.
+          </p>
+
+          <div className="mt-12 grid grid-cols-1 gap-8 sm:grid-cols-2">
+            {[
+              {
+                name: '[Team Member 1]',
+                role: '[Role / Title]',
+                bio: '[Short bio about this team member]',
+              },
+              {
+                name: '[Team Member 2]',
+                role: '[Role / Title]',
+                bio: '[Short bio about this team member]',
+              },
+              {
+                name: '[Team Member 3]',
+                role: '[Role / Title]',
+                bio: '[Short bio about this team member]',
+              },
+              {
+                name: '[Team Member 4]',
+                role: '[Role / Title]',
+                bio: '[Short bio about this team member]',
+              },
+            ].map((member) => (
+              <div key={member.name} className="rounded-xl border border-border p-6 text-center">
+                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-muted text-2xl">
+                  👤
+                </div>
+                <h3 className="mt-4 text-lg font-semibold text-foreground">{member.name}</h3>
+                <p className="text-sm font-medium text-primary">{member.role}</p>
+                <p className="mt-2 text-sm text-muted-foreground">{member.bio}</p>
+              </div>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );
