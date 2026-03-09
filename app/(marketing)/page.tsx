@@ -17,8 +17,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Receipt Manager — [Your Tagline Here]',
-  description: '[Describe what your SaaS product does in 1-2 sentences for SEO]',
+  title: 'Receipt Manager — Track receipts, simplify expenses',
+  description:
+    'Track, organize, and manage your receipts in one place. Simplify expenses and stay on top of spending with a clean dashboard and easy categorization.',
 };
 
 function CheckItem({ children }: { children: React.ReactNode }) {
