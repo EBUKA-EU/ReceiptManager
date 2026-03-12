@@ -114,6 +114,8 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
       setIsAuthenticated(false);
       // Clear role-based UI state after logout.
       setIsAdmin(false);
+      document.cookie = 'rm_remember_choice=; path=/; max-age=0; samesite=lax';
+      document.cookie = 'rm_ephemeral_session=; path=/; max-age=0; samesite=lax';
       setMobileMenuOpen(false);
       router.push('/');
       router.refresh();

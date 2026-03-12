@@ -40,6 +40,21 @@ export async function updateSession(request: NextRequest) {
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
   const isAuthPage = authPages.some((authPage) => pathname === authPage);
+  const rememberChoice = request.cookies.get('rm_remember_choice')?.value;
+  const hasEphemeralSessionCookie = Boolean(request.cookies.get('rm_ephemeral_session')?.value);
+
+  if (user && rememberChoice === '0' && !hasEphemeralSessionCookie) {
+    await supabase.auth.signOut();
+
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = '/login';
+    redirectUrl.searchParams.set('reason', 'session-ended');
+
+    const redirectResponse = NextResponse.redirect(redirectUrl);
+    redirectResponse.cookies.set('rm_remember_choice', '', { path: '/', maxAge: 0 });
+    redirectResponse.cookies.set('rm_ephemeral_session', '', { path: '/', maxAge: 0 });
+    return redirectResponse;
+  }
 
   // Redirect unauthenticated users trying to access protected routes to the login page
   if (!user && isProtectedRoute) {
