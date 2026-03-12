@@ -8,9 +8,9 @@ const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'application/pdf'
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
 type RouteContext = {
-  params: {
+  params: Promise<{
     receiptId: string;
-  };
+  }>;
 };
 
 function getFileExtension(fileName: string, mimeType: string) {
@@ -97,7 +97,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   }
 
   // Resolve dynamic route segment: /api/receipts/[receiptId].
-  const { receiptId } = context.params;
+  const { receiptId } = await context.params;
 
   try {
     // Read existing row first so we can clean up old file if replacement succeeds.
@@ -408,7 +408,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
   }
 
   // Resolve dynamic route segment: /api/receipts/[receiptId].
-  const { receiptId } = context.params;
+  const { receiptId } = await context.params;
 
   try {
     // Read the target row first so we can verify ownership and capture file path.

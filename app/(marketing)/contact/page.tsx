@@ -26,15 +26,43 @@ export default function ContactPage() {
     email: '',
     message: '',
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // STUDENT: Implement this function to actually send the form data.
-  // See /docs/api-routes.md for guidance on creating an API endpoint.
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO: STUDENT: Implement form submission
-    // Example: send to /api/contact or use a Server Action
-    console.log('Form submitted (not implemented yet):', formData);
-    alert('Form submission is not yet implemented. See the code comments for guidance.');
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      });
+
+      const payload = (await response.json()) as { message?: string; error?: string };
+
+      if (!response.ok) {
+        setErrorMessage(payload.message ?? payload.error ?? 'Failed to submit message.');
+        return;
+      }
+
+      setSuccessMessage(payload.message ?? 'Message submitted successfully.');
+      setFormData({
+        name: '',
+        email: '',
+        message: '',
+      });
+    } catch {
+      setErrorMessage('Network error while sending your message. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -104,14 +132,24 @@ export default function ContactPage() {
             />
           </div>
 
+          {errorMessage && (
+            <p className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {errorMessage}
+            </p>
+          )}
+          {successMessage && (
+            <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+              {successMessage}
+            </p>
+          )}
+
           {/* Submit Button */}
-          {/* STUDENT: This button currently only logs to console.
-              You must wire it up to a backend endpoint. */}
           <button
             type="submit"
+            disabled={isSubmitting}
             className="w-full rounded-lg bg-primary px-8 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Send Message
+            {isSubmitting ? 'Sending...' : 'Send Message'}
           </button>
         </form>
       </div>
