@@ -4,16 +4,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 export default function LoginPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const nextParam = searchParams.get('next');
-  const hasValidNextParam = Boolean(nextParam?.startsWith('/'));
-  const requestedNext = hasValidNextParam ? nextParam! : '/dashboard';
-  const next = requestedNext === '/admin' ? '/admin/dashboard' : requestedNext;
+  // Browser client is used here because this form signs in from a client component.
   const supabase = createBrowserSupabaseClient();
 
   const [formData, setFormData] = useState({
@@ -28,7 +24,8 @@ export default function LoginPage() {
     setIsSubmitting(true);
     setErrorMessage(null);
 
-    const { data, error } = await supabase.auth.signInWithPassword({
+    // Sign in with email/password and only proceed when auth succeeds.
+    const { error } = await supabase.auth.signInWithPassword({
       email: formData.email,
       password: formData.password,
     });
@@ -40,25 +37,9 @@ export default function LoginPage() {
       return;
     }
 
-    let destination = next;
-
-    if (!hasValidNextParam && data.user) {
-      let userRole = data.user.app_metadata?.role;
-
-      if (typeof userRole !== 'string') {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', data.user.id)
-          .single();
-
-        userRole = profile?.role;
-      }
-
-      destination = userRole === 'admin' ? '/admin/dashboard' : '/dashboard';
-    }
-
-    router.push(destination);
+    // Product decision: all users land on the same dashboard after login.
+    router.push('/dashboard');
+    // Refresh so server components read the new authenticated session immediately.
     router.refresh();
   };
 
