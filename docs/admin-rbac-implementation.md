@@ -85,8 +85,8 @@ Notes:
 
 Implement `public.custom_access_token_hook(event jsonb)`:
 - Read role from `public.user_roles` for `event->>'user_id'`.
-- Set `claims.user_role` in JWT.
-- Return mutated event.
+- Write the role into the `event` JSON at path `{claims,user_role}` so that the resulting JWT contains a top-level claim `user_role` (readable in SQL as `auth.jwt() ->> 'user_role'`).
+- Return the mutated `event` JSON from the hook.
 
 Hardening requirements:
 - `grant execute` on hook to `supabase_auth_admin` only.
