@@ -1,5 +1,7 @@
 # Admin Dashboard Guide
 
+For an implementation plan specific to this repo, see the [Admin RBAC implementation guide](./admin-rbac-implementation.md). This document describes the admin dashboard template and where you need to add protection.
+
 ## What Is the Admin Dashboard?
 
 The admin dashboard at `/admin/dashboard` provides a management interface for users with admin privileges. It's where admins can view analytics, manage users, moderate content, and configure the application.
