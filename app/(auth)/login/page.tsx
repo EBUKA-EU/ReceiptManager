@@ -4,11 +4,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   // Browser client is used here because this form signs in from a client component.
   const supabase = createBrowserSupabaseClient();
 
@@ -16,6 +17,7 @@ export default function LoginPage() {
     email: '',
     password: '',
   });
+  const [rememberMe, setRememberMe] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -37,6 +39,14 @@ export default function LoginPage() {
       return;
     }
 
+    document.cookie = `rm_remember_choice=${rememberMe ? '1' : '0'}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+    if (rememberMe) {
+      document.cookie = 'rm_ephemeral_session=; path=/; max-age=0; samesite=lax';
+    } else {
+      // Session cookie: removed by browser when the browser session ends.
+      document.cookie = 'rm_ephemeral_session=1; path=/; samesite=lax';
+    }
+
     // Product decision: all users land on the same dashboard after login.
     router.push('/dashboard');
     // Refresh so server components read the new authenticated session immediately.
@@ -51,6 +61,11 @@ export default function LoginPage() {
           <p className="mt-2 text-sm text-muted-foreground">
             Log in to your Receipt Manager account
           </p>
+          {searchParams.get('reason') === 'session-ended' && (
+            <p className="mt-2 text-sm text-amber-700">
+              Your previous session ended because Remember me was not enabled.
+            </p>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-6">
@@ -90,7 +105,16 @@ export default function LoginPage() {
             />
           </div>
 
-          {/* Submit */}
+          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="h-4 w-4 rounded border-border"
+            />
+            Remember me
+          </label>
+
           {errorMessage && (
             <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               {errorMessage}
