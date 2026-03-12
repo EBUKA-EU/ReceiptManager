@@ -122,6 +122,7 @@ Open [http://localhost:3000](http://localhost:3000) to see your app.
 | [docs/payments.md](docs/payments.md)                       | Payment integration guide (Stripe)                |
 | [docs/supabase-setup.md](docs/supabase-setup.md)           | Supabase project, auth, and database setup guide  |
 | [docs/admin-guide.md](docs/admin-guide.md)                 | Admin dashboard and RBAC guide                    |
+| [docs/admin-rbac-implementation.md](docs/admin-rbac-implementation.md) | Production RBAC, permissions, and audit plan |
 | [docs/component-libraries.md](docs/component-libraries.md) | UI component library comparison                   |
 | [docs/enhancements.md](docs/enhancements.md)               | Stretch goals quick reference                     |
 
