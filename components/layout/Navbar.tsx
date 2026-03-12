@@ -46,9 +46,15 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
       }
 
       let userRole = user.app_metadata?.role;
+      const normalizedRole = typeof userRole === 'string' ? userRole.trim().toLowerCase() : null;
+      const hasValidMetadataRole = normalizedRole === 'admin' || normalizedRole === 'user';
+
+      if (hasValidMetadataRole) {
+        userRole = normalizedRole;
+      }
 
       // Some sessions may not include role in app_metadata, so read profiles.role.
-      if (typeof userRole !== 'string') {
+      if (!hasValidMetadataRole) {
         const { data: profile, error } = await supabase
           .from('profiles')
           .select('role')
