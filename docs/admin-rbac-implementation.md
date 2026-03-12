@@ -150,11 +150,11 @@ Add admin endpoints:
 - `GET /api/admin/users`
   - admin can list non-admin users
   - owner can list all
-- `PATCH /api/admin/users/:id`
+- `PATCH /api/admin/users/<id>`
   - admin can update non-admin users only
-- `POST /api/admin/users/:id/role`
+- `POST /api/admin/users/<id>/role`
   - owner only
-- `POST /api/admin/receipts/:id/delete`
+- `POST /api/admin/receipts/<id>/delete`
   - permission required, soft delete required, reason required
 
 Rules for every endpoint:
