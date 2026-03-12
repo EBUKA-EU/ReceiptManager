@@ -19,7 +19,7 @@ It is tailored to the current architecture:
 ## 2. Current State (As of March 2026)
 
 Implemented today:
-- Protected route prefixes in `proxy.ts` include `/admin`.
+- Protected route prefixes in `lib/supabase/proxy.ts` include `/admin`.
 - Server-side redirect for non-admin users on the admin dashboard page.
 - Core table-level RLS on `profiles` and `receipts`.
 - Role mirrored into `public.profiles.role` from auth metadata.
