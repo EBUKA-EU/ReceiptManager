@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { resolveUserRole } from '@/lib/supabase/roles';
+import CriticalAccountActions from '@/components/profile/CriticalAccountActions';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
@@ -229,6 +230,8 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
             </Link>
           </div>
         </section>
+
+        <CriticalAccountActions userEmail={user.email ?? ''} />
       </div>
     </div>
   );
