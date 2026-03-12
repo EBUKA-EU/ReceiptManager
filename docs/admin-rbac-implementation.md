@@ -103,7 +103,7 @@ Create `public.authorize(requested_permission app_permission)` as:
 - `stable`
 - explicit `set search_path = ''`
 - read `auth.jwt() ->> 'user_role'`
-- return whether that role owns the requested permission in `role_permissions`
+- return whether that role owns the requested permission in `public.role_permissions`
 
 Usage pattern in policies:
 - `using ((select public.authorize('receipts.read.all')))`
