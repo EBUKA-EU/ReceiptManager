@@ -5,7 +5,22 @@ import { resolveUserRole } from '@/lib/supabase/roles';
 import type { Database } from '@/lib/supabase/types';
 
 const protectedPrefixes = ['/dashboard', '/profile', '/admin'];
+const sensitivePrefixes = ['/dashboard', '/profile', '/admin'];
 const authPages = ['/login', '/signup'];
+const DEFAULT_INACTIVITY_TIMEOUT_MINUTES = 15;
+const INACTIVITY_COOKIE_NAME = 'rm_last_activity_at';
+
+function isRouteInPrefixes(pathname: string, prefixes: string[]) {
+  return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+function copySetCookieHeaders(from: NextResponse, to: NextResponse) {
+  from.headers.forEach((value, key) => {
+    if (key.toLowerCase() === 'set-cookie') {
+      to.headers.append(key, value);
+    }
+  });
+}
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({
@@ -36,9 +51,8 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const isProtectedRoute = protectedPrefixes.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
-  );
+  const isProtectedRoute = isRouteInPrefixes(pathname, protectedPrefixes);
+  const isSensitiveRoute = isRouteInPrefixes(pathname, sensitivePrefixes);
   const isAuthPage = authPages.some((authPage) => pathname === authPage);
   const rememberChoice = request.cookies.get('rm_remember_choice')?.value;
   const hasEphemeralSessionCookie = Boolean(request.cookies.get('rm_ephemeral_session')?.value);
@@ -51,9 +65,45 @@ export async function updateSession(request: NextRequest) {
     redirectUrl.searchParams.set('reason', 'session-ended');
 
     const redirectResponse = NextResponse.redirect(redirectUrl);
+    copySetCookieHeaders(response, redirectResponse);
     redirectResponse.cookies.set('rm_remember_choice', '', { path: '/', maxAge: 0 });
     redirectResponse.cookies.set('rm_ephemeral_session', '', { path: '/', maxAge: 0 });
+    redirectResponse.cookies.set(INACTIVITY_COOKIE_NAME, '', { path: '/', maxAge: 0 });
     return redirectResponse;
+  }
+
+  if (user && isSensitiveRoute) {
+    const timeoutMinutesValue = Number(process.env.INACTIVITY_TIMEOUT_MINUTES);
+    const timeoutMinutes =
+      Number.isFinite(timeoutMinutesValue) && timeoutMinutesValue > 0
+        ? timeoutMinutesValue
+        : DEFAULT_INACTIVITY_TIMEOUT_MINUTES;
+    const timeoutMs = timeoutMinutes * 60 * 1000;
+
+    const now = Date.now();
+    const lastActivityRaw = request.cookies.get(INACTIVITY_COOKIE_NAME)?.value;
+    const lastActivityMs = lastActivityRaw ? Number(lastActivityRaw) : NaN;
+
+    if (Number.isFinite(lastActivityMs) && now - lastActivityMs > timeoutMs) {
+      await supabase.auth.signOut();
+
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = '/login';
+      redirectUrl.searchParams.set('reason', 'inactive-timeout');
+
+      const redirectResponse = NextResponse.redirect(redirectUrl);
+      copySetCookieHeaders(response, redirectResponse);
+      redirectResponse.cookies.set(INACTIVITY_COOKIE_NAME, '', { path: '/', maxAge: 0 });
+      redirectResponse.cookies.set('rm_ephemeral_session', '', { path: '/', maxAge: 0 });
+      return redirectResponse;
+    }
+
+    response.cookies.set(INACTIVITY_COOKIE_NAME, String(now), {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 24 * 30,
+    });
   }
 
   // Redirect unauthenticated users trying to access protected routes to the login page
