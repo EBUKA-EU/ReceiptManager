@@ -66,6 +66,11 @@ export default function LoginPage() {
               Your previous session ended because Remember me was not enabled.
             </p>
           )}
+          {searchParams.get('reason') === 'inactive-timeout' && (
+            <p className="mt-2 text-sm text-amber-700">
+              Your session timed out due to inactivity in a sensitive area. Please log in again.
+            </p>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-6">
