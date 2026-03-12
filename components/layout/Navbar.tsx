@@ -26,53 +26,72 @@ import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 export default function Navbar({ initialIsAuthenticated }: { initialIsAuthenticated: boolean }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(initialIsAuthenticated);
-  const [dashboardHref, setDashboardHref] = useState('/dashboard');
+  // Tracks whether the current authenticated user can see admin navigation links.
+  const [isAdmin, setIsAdmin] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const router = useRouter();
   const supabase = createBrowserSupabaseClient();
 
   useEffect(() => {
     let mounted = true;
 
-    const setDashboardDestinationForUser = async (user: User | null) => {
+    // Resolves admin status from auth metadata with DB fallback for consistency.
+    const setAdminStatusForUser = async (user: User | null) => {
       if (!user) {
         if (mounted) {
-          setDashboardHref('/dashboard');
+          setIsAdmin(false);
         }
         return;
       }
 
       let userRole = user.app_metadata?.role;
+      const normalizedRole = typeof userRole === 'string' ? userRole.trim().toLowerCase() : null;
+      const hasValidMetadataRole = normalizedRole === 'admin' || normalizedRole === 'user';
 
-      if (typeof userRole !== 'string') {
-        const { data: profile } = await supabase
+      if (hasValidMetadataRole) {
+        userRole = normalizedRole;
+      }
+
+      // Some sessions may not include role in app_metadata, so read profiles.role.
+      if (!hasValidMetadataRole) {
+        const { data: profile, error } = await supabase
           .from('profiles')
           .select('role')
           .eq('id', user.id)
-          .single();
+          .maybeSingle();
 
-        userRole = profile?.role;
+        if (error) {
+          console.error('Failed to resolve user role in Navbar:', error);
+          // Deterministic fallback: hide admin UI when role cannot be resolved.
+          userRole = 'user';
+        } else {
+          userRole = profile?.role ?? 'user';
+        }
       }
 
       if (mounted) {
-        setDashboardHref(userRole === 'admin' ? '/admin/dashboard' : '/dashboard');
+        // Only admins should see the additional Admin Dashboard menu item.
+        setIsAdmin(userRole === 'admin');
       }
     };
 
+    // Load initial auth + admin state once on mount.
     supabase.auth.getSession().then(({ data }) => {
       if (mounted) {
         setIsAuthenticated(Boolean(data.session));
       }
 
-      void setDashboardDestinationForUser(data.session?.user ?? null);
+      void setAdminStatusForUser(data.session?.user ?? null);
     });
 
+    // Keep auth and role-driven nav items synchronized as auth state changes.
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setIsAuthenticated(Boolean(session));
 
-      void setDashboardDestinationForUser(session?.user ?? null);
+      void setAdminStatusForUser(session?.user ?? null);
     });
 
     return () => {
@@ -83,12 +102,27 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
 
   const handleSignOut = async () => {
     setIsLoggingOut(true);
-    await supabase.auth.signOut();
-    setIsAuthenticated(false);
-    setMobileMenuOpen(false);
-    router.push('/');
-    router.refresh();
-    setIsLoggingOut(false);
+    setSignOutError(null);
+
+    try {
+      const { error } = await supabase.auth.signOut();
+
+      if (error) {
+        throw error;
+      }
+
+      setIsAuthenticated(false);
+      // Clear role-based UI state after logout.
+      setIsAdmin(false);
+      setMobileMenuOpen(false);
+      router.push('/');
+      router.refresh();
+    } catch (error) {
+      console.error('Sign-out failed:', error);
+      setSignOutError('Could not log out right now. Please try again.');
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   return (
@@ -133,11 +167,20 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
             {isAuthenticated ? (
               <>
                 <Link
-                  href={dashboardHref}
+                  href="/dashboard"
                   className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
                   Dashboard
                 </Link>
+                {/* Admin shortcut is shown only for users with admin role. */}
+                {isAdmin && (
+                  <Link
+                    href="/admin/dashboard"
+                    className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    Admin Dashboard
+                  </Link>
+                )}
                 <Link
                   href="/profile"
                   className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -245,12 +288,22 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
               {isAuthenticated ? (
                 <>
                   <Link
-                    href={dashboardHref}
+                    href="/dashboard"
                     className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     Dashboard
                   </Link>
+                  {/* Mirror admin-only link in mobile navigation. */}
+                  {isAdmin && (
+                    <Link
+                      href="/admin/dashboard"
+                      className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      Admin Dashboard
+                    </Link>
+                  )}
                   <Link
                     href="/profile"
                     className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -287,6 +340,12 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
               )}
             </div>
           </div>
+        )}
+
+        {signOutError && (
+          <p className="pb-3 text-sm text-red-600" role="alert">
+            {signOutError}
+          </p>
         )}
       </div>
     </nav>

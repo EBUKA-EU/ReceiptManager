@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
+import { resolveUserRole } from '@/lib/supabase/roles';
 import type { Database } from '@/lib/supabase/types';
 
 const protectedPrefixes = ['/dashboard', '/profile', '/admin'];
@@ -48,39 +49,21 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  // Redirect authenticated users trying to access auth pages to the dashboard(login/signup)
+  // Redirect authenticated users trying to access auth pages to the main dashboard.
   if (user && isAuthPage) {
-    let userRole = user.app_metadata?.role;
-
-    if (typeof userRole !== 'string') {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
-
-      userRole = profile?.role;
-    }
-
+    // Keep login/signup behavior consistent for all roles.
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = userRole === 'admin' ? '/admin/dashboard' : '/dashboard';
+    // Admins now reach admin area through UI navigation, not automatic auth redirect.
+    redirectUrl.pathname = '/dashboard';
+    // Clear stale next params to avoid carrying previous attempted destinations.
     redirectUrl.searchParams.delete('next');
     return NextResponse.redirect(redirectUrl);
   }
 
   // Admin users can access admin pages, but non-admin users cannot
   if (user && isProtectedRoute && pathname.startsWith('/admin')) {
-    let userRole = user.app_metadata?.role;
-
-    if (typeof userRole !== 'string') {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
-
-      userRole = profile?.role;
-    }
+    // Use shared role resolution so middleware and pages evaluate roles identically.
+    const userRole = await resolveUserRole(supabase, user);
 
     if (userRole !== 'admin') {
       const redirectUrl = request.nextUrl.clone();
