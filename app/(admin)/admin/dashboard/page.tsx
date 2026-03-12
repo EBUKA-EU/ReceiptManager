@@ -2,6 +2,7 @@
 
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { resolveUserRole } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
@@ -19,17 +20,8 @@ export default async function AdminDashboardPage() {
     redirect('/login?next=/admin/dashboard');
   }
 
-  let userRole = user.app_metadata?.role;
-
-  if (typeof userRole !== 'string') {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
-
-    userRole = profile?.role;
-  }
+  // Reuse shared role resolution to avoid drift across auth-gated pages.
+  const userRole = await resolveUserRole(supabase, user);
 
   if (userRole !== 'admin') {
     redirect('/dashboard');

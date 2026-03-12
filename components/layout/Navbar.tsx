@@ -29,6 +29,7 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
   // Tracks whether the current authenticated user can see admin navigation links.
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const router = useRouter();
   const supabase = createBrowserSupabaseClient();
 
@@ -48,13 +49,19 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
 
       // Some sessions may not include role in app_metadata, so read profiles.role.
       if (typeof userRole !== 'string') {
-        const { data: profile } = await supabase
+        const { data: profile, error } = await supabase
           .from('profiles')
           .select('role')
           .eq('id', user.id)
-          .single();
+          .maybeSingle();
 
-        userRole = profile?.role;
+        if (error) {
+          console.error('Failed to resolve user role in Navbar:', error);
+          // Deterministic fallback: hide admin UI when role cannot be resolved.
+          userRole = 'user';
+        } else {
+          userRole = profile?.role ?? 'user';
+        }
       }
 
       if (mounted) {
@@ -89,14 +96,27 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
 
   const handleSignOut = async () => {
     setIsLoggingOut(true);
-    await supabase.auth.signOut();
-    setIsAuthenticated(false);
-    // Clear role-based UI state after logout.
-    setIsAdmin(false);
-    setMobileMenuOpen(false);
-    router.push('/');
-    router.refresh();
-    setIsLoggingOut(false);
+    setSignOutError(null);
+
+    try {
+      const { error } = await supabase.auth.signOut();
+
+      if (error) {
+        throw error;
+      }
+
+      setIsAuthenticated(false);
+      // Clear role-based UI state after logout.
+      setIsAdmin(false);
+      setMobileMenuOpen(false);
+      router.push('/');
+      router.refresh();
+    } catch (error) {
+      console.error('Sign-out failed:', error);
+      setSignOutError('Could not log out right now. Please try again.');
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   return (
@@ -314,6 +334,12 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
               )}
             </div>
           </div>
+        )}
+
+        {signOutError && (
+          <p className="pb-3 text-sm text-red-600" role="alert">
+            {signOutError}
+          </p>
         )}
       </div>
     </nav>

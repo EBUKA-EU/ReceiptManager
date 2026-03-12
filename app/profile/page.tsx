@@ -3,6 +3,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { resolveUserRole } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
@@ -29,19 +30,8 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
     redirect('/login');
   }
 
-  // Primary role source is auth metadata.
-  let userRole = user.app_metadata?.role;
-
-  // Fallback to profiles table if role is missing in the auth payload.
-  if (typeof userRole !== 'string') {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
-
-    userRole = profile?.role;
-  }
+  // Use shared role resolver to keep role checks consistent across server code.
+  const userRole = await resolveUserRole(supabase, user);
 
   // Derive role capabilities and selected view.
   const isAdmin = userRole === 'admin';

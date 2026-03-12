@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
+import { resolveUserRole } from '@/lib/supabase/roles';
 import type { Database } from '@/lib/supabase/types';
 
 const protectedPrefixes = ['/dashboard', '/profile', '/admin'];
@@ -61,17 +62,8 @@ export async function updateSession(request: NextRequest) {
 
   // Admin users can access admin pages, but non-admin users cannot
   if (user && isProtectedRoute && pathname.startsWith('/admin')) {
-    let userRole = user.app_metadata?.role;
-
-    if (typeof userRole !== 'string') {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
-
-      userRole = profile?.role;
-    }
+    // Use shared role resolution so middleware and pages evaluate roles identically.
+    const userRole = await resolveUserRole(supabase, user);
 
     if (userRole !== 'admin') {
       const redirectUrl = request.nextUrl.clone();
