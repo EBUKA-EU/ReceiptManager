@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   description: 'Receipt Manager pricing plans — find the right plan for your needs.',
 };
 
-// Pricing tiers aligned with feature gating (Free vs Premium) per docs/payments.md
+// Pricing tiers aligned with feature gating (Free vs Pro) per docs/payments.md
 const tiers = [
   {
     name: 'Free',
@@ -28,7 +28,7 @@ const tiers = [
     period: '/month',
     description: 'Core receipt tracking with limited capacity.',
     features: [
-      'Up to 10 receipts per month',
+      'Up to 22 receipts per month',
       'Basic dashboard and analytics',
       'Receipt upload (JPG, PNG, PDF)',
       'Category organization',
