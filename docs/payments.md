@@ -2,14 +2,14 @@
 
 ## The Freemium Model
 
-Your SaaS product must implement a **freemium model** — a business model where the core product is free, but premium features require a paid subscription.
+Your SaaS product must implement a **freemium model** — a business model where the core product is free, but Pro features require a paid subscription.
 
 ### How It Works
 
 | Tier        | Access                                  | Goal                           |
 | ----------- | --------------------------------------- | ------------------------------ |
 | **Free**    | Core features, limited usage            | Attract users, build user base |
-| **Premium** | All features, unlimited usage, priority | Generate revenue               |
+| **Pro**     | All features, unlimited usage, priority | Generate revenue               |
 
 ### Examples in Real Products
 
@@ -31,21 +31,21 @@ interface User {
   id: string;
   email: string;
   name: string;
-  subscriptionStatus: 'free' | 'premium' | 'cancelled';
+  subscriptionStatus: 'free' | 'pro' | 'cancelled';
   // or simply:
-  isPremium: boolean;
+  isPro: boolean;
 }
 ```
 
 ### Gating in the UI
 
 ```tsx
-// Example: Show upgrade prompt or premium content
+// Example: Show upgrade prompt or Pro content
 export default function FeatureSection({ user }: { user: User }) {
-  if (!user.isPremium) {
+  if (!user.isPro) {
     return (
       <div>
-        <h2>Premium Feature</h2>
+        <h2>Pro Feature</h2>
         <p>Upgrade to access this feature.</p>
         <a href="/pricing">Upgrade Now</a>
       </div>
@@ -54,8 +54,8 @@ export default function FeatureSection({ user }: { user: User }) {
 
   return (
     <div>
-      <h2>Premium Feature</h2>
-      {/* STUDENT: Render the premium feature content */}
+      <h2>Pro Feature</h2>
+      {/* STUDENT: Render the Pro feature content */}
     </div>
   );
 }
@@ -65,19 +65,19 @@ export default function FeatureSection({ user }: { user: User }) {
 
 > **Always verify subscription status on the server.** Never trust client-side checks alone.
 
-A user can modify client-side JavaScript to bypass UI-only checks. Your API routes and Server Components must independently verify the user's subscription before returning premium data.
+A user can modify client-side JavaScript to bypass UI-only checks. Your API routes and Server Components must independently verify the user's subscription before returning Pro-only data.
 
 ```typescript
-// app/api/premium-data/route.ts
+// app/api/pro-data/route.ts
 export async function GET(request: Request) {
   const user = await getAuthenticatedUser(request);
 
-  if (!user || !user.isPremium) {
-    return Response.json({ error: 'Premium subscription required' }, { status: 403 });
+  if (!user || !user.isPro) {
+    return Response.json({ error: 'Pro subscription required' }, { status: 403 });
   }
 
-  // Only premium users reach this point
-  const data = await getPremiumData();
+  // Only Pro users reach this point
+  const data = await getProData();
   return Response.json(data);
 }
 ```
@@ -197,12 +197,12 @@ pnpm add stripe
 Here's a typical upgrade flow in your UI:
 
 ```
-1. User sees premium feature → "Upgrade to access"
+1. User sees Pro feature → "Upgrade to access"
 2. User clicks "Upgrade" → redirected to Pricing page
 3. User selects plan → redirected to Stripe Checkout
 4. User completes payment → redirected to success page
 5. Webhook updates user's subscription status
-6. Premium features are now accessible
+6. Pro features are now accessible
 ```
 
 ### Key Pages in the Upgrade Flow
