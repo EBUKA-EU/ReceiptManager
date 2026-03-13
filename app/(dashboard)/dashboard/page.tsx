@@ -11,6 +11,13 @@ export const metadata: Metadata = {
   description: 'Your personal dashboard.',
 };
 
+function formatAmount(value: number, currency: string) {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency || 'USD',
+  }).format(value);
+}
+
 export default async function DashboardPage() {
   // Create a server-side Supabase client so we can read session and user data.
   const supabase = await createServerSupabaseClient();
@@ -47,6 +54,38 @@ export default async function DashboardPage() {
     currency: receipt.currency,
   }));
 
+  // Compute metrics from the authenticated user's receipts (Closes #39).
+  // For spend totals, sum only receipts in the primary currency to avoid
+  // mixing currencies (e.g. 50 EUR + 100 USD would incorrectly show as "$150").
+  const currencyCounts = safeReceipts.reduce<Record<string, number>>((acc, r) => {
+    const c = r.currency || 'USD';
+    acc[c] = (acc[c] ?? 0) + 1;
+    return acc;
+  }, {});
+  const primaryCurrency =
+    Object.entries(currencyCounts).sort(([, a], [, b]) => b - a)[0]?.[0] ?? 'USD';
+
+  const primaryReceipts = safeReceipts.filter((r) => (r.currency || 'USD') === primaryCurrency);
+  const receiptsInOtherCurrencies = safeReceipts.length - primaryReceipts.length;
+
+  const totalReceipts = safeReceipts.length;
+  const totalSpend = primaryReceipts.reduce((sum, r) => sum + r.amount, 0);
+
+  const now = new Date();
+  const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const thisMonthSpend = primaryReceipts.reduce((sum, r) => {
+    const purchasedAt = new Date(r.purchased_at);
+    return purchasedAt >= thisMonthStart ? sum + r.amount : sum;
+  }, 0);
+
+  // Top category by total spend in primary currency only.
+  const categoryTotals = primaryReceipts.reduce<Record<string, number>>((acc, r) => {
+    const cat = r.category?.trim() || 'Uncategorized';
+    acc[cat] = (acc[cat] ?? 0) + r.amount;
+    return acc;
+  }, {});
+  const topCategory = Object.entries(categoryTotals).sort(([, a], [, b]) => b - a)[0]?.[0] ?? '—';
+
   return (
     <div className="px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
@@ -67,43 +106,47 @@ export default async function DashboardPage() {
         </div>
 
         {/* --- Stat Cards --- */}
-        {/* STUDENT: Replace these with real data from your database */}
         <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-border bg-background p-6">
-            <p className="text-sm font-medium text-muted-foreground">[Stat Label 1]</p>
-            <p className="mt-2 text-3xl font-bold text-foreground">0</p>
+            <p className="text-sm font-medium text-muted-foreground">Total Receipts</p>
+            <p className="mt-2 text-3xl font-bold text-foreground">{totalReceipts}</p>
           </div>
           <div className="rounded-xl border border-border bg-background p-6">
-            <p className="text-sm font-medium text-muted-foreground">[Stat Label 2]</p>
-            <p className="mt-2 text-3xl font-bold text-foreground">0</p>
+            <p className="text-sm font-medium text-muted-foreground">
+              This Month {primaryCurrency && `(${primaryCurrency})`}
+            </p>
+            <p className="mt-2 text-3xl font-bold text-foreground">
+              {formatAmount(thisMonthSpend, primaryCurrency)}
+            </p>
+            {receiptsInOtherCurrencies > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {receiptsInOtherCurrencies} receipt
+                {receiptsInOtherCurrencies !== 1 ? 's' : ''} in other currencies excluded
+              </p>
+            )}
           </div>
           <div className="rounded-xl border border-border bg-background p-6">
-            <p className="text-sm font-medium text-muted-foreground">[Stat Label 3]</p>
-            <p className="mt-2 text-3xl font-bold text-foreground">0</p>
+            <p className="text-sm font-medium text-muted-foreground">Top Category</p>
+            <p className="mt-2 text-3xl font-bold text-foreground">{topCategory}</p>
           </div>
           <div className="rounded-xl border border-border bg-background p-6">
-            <p className="text-sm font-medium text-muted-foreground">[Stat Label 4]</p>
-            <p className="mt-2 text-3xl font-bold text-foreground">0</p>
+            <p className="text-sm font-medium text-muted-foreground">
+              Total Spend {primaryCurrency && `(${primaryCurrency})`}
+            </p>
+            <p className="mt-2 text-3xl font-bold text-foreground">
+              {formatAmount(totalSpend, primaryCurrency)}
+            </p>
+            {receiptsInOtherCurrencies > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {receiptsInOtherCurrencies} receipt
+                {receiptsInOtherCurrencies !== 1 ? 's' : ''} in other currencies excluded
+              </p>
+            )}
           </div>
         </div>
 
         {/* Render existing receipts with empty state + edit/delete actions. */}
         <ReceiptList initialReceipts={safeReceipts} />
-
-        {/* --- Main Content Area --- */}
-        <div className="mt-8 rounded-xl border border-border bg-background p-8">
-          <h2 className="text-xl font-semibold text-foreground">[Dashboard Content]</h2>
-          <p className="mt-4 text-muted-foreground">
-            This is where your main dashboard content will go. You might include:
-          </p>
-          <ul className="mt-4 list-inside list-disc space-y-2 text-sm text-muted-foreground">
-            <li>Recent activity feed</li>
-            <li>Data tables or lists</li>
-            <li>Charts and visualizations</li>
-            <li>Quick action buttons</li>
-            <li>Notifications or alerts</li>
-          </ul>
-        </div>
       </div>
     </div>
   );
