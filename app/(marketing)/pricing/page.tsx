@@ -20,18 +20,19 @@ export const metadata: Metadata = {
   description: 'Receipt Manager pricing plans — find the right plan for your needs.',
 };
 
-// STUDENT: Update these pricing tiers with your actual plans
+// Pricing tiers aligned with feature gating (Free vs Premium) per docs/payments.md
 const tiers = [
   {
     name: 'Free',
     price: '$0',
     period: '/month',
-    description: 'Perfect for getting started and exploring the platform.',
+    description: 'Core receipt tracking with limited capacity.',
     features: [
-      '[Feature included in free tier]',
-      '[Another free feature]',
-      '[Basic feature]',
-      '[Limited usage feature]',
+      'Up to 10 receipts per month',
+      'Basic dashboard and analytics',
+      'Receipt upload (JPG, PNG, PDF)',
+      'Category organization',
+      'Email support',
     ],
     cta: 'Get Started',
     highlighted: false,
@@ -40,14 +41,14 @@ const tiers = [
     name: 'Pro',
     price: '$19',
     period: '/month',
-    description: 'Best for professionals who need more power and features.',
+    description: 'Unlimited receipts and premium features.',
     features: [
       'Everything in Free',
-      '[Pro-only feature]',
-      '[Advanced feature]',
-      '[Priority support]',
-      '[Higher limits]',
-      '[Premium feature]',
+      'Unlimited receipts',
+      'AI-powered receipt scanning',
+      'Export to CSV',
+      'Priority support',
+      'Advanced analytics',
     ],
     cta: 'Upgrade to Pro',
     highlighted: true,
@@ -56,15 +57,14 @@ const tiers = [
     name: 'Enterprise',
     price: '$49',
     period: '/month',
-    description: 'For teams and organizations that need the full platform.',
+    description: 'For teams and organizations.',
     features: [
       'Everything in Pro',
-      '[Enterprise feature]',
-      '[Team management]',
-      '[Custom integrations]',
-      '[Dedicated support]',
-      '[SLA guarantee]',
-      '[Advanced analytics]',
+      'Team management',
+      'Shared receipt libraries',
+      'API access',
+      'Dedicated support',
+      'SLA guarantee',
     ],
     cta: 'Contact Sales',
     highlighted: false,
@@ -81,7 +81,7 @@ export default function PricingPage() {
             Simple, transparent pricing
           </h1>
           <p className="mt-4 text-lg text-muted-foreground">
-            [Choose the plan that works best for you. Upgrade or downgrade at any time.]
+            Choose the plan that works best for you. Upgrade or downgrade at any time.
           </p>
         </div>
 
