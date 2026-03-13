@@ -11,6 +11,13 @@ export const metadata: Metadata = {
   description: 'Your personal dashboard.',
 };
 
+function formatAmount(value: number, currency: string) {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency || 'USD',
+  }).format(value);
+}
+
 export default async function DashboardPage() {
   // Create a server-side Supabase client so we can read session and user data.
   const supabase = await createServerSupabaseClient();
@@ -48,20 +55,8 @@ export default async function DashboardPage() {
   }));
 
   // Compute metrics from the authenticated user's receipts (Closes #39).
-  const totalReceipts = safeReceipts.length;
-  const totalSpend = safeReceipts.reduce((sum, r) => sum + r.amount, 0);
-  const now = new Date();
-  const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const thisMonthSpend = safeReceipts.reduce((sum, r) => {
-    const purchasedAt = new Date(r.purchased_at);
-    return purchasedAt >= thisMonthStart ? sum + r.amount : sum;
-  }, 0);
-  const categoryTotals = safeReceipts.reduce<Record<string, number>>((acc, r) => {
-    const cat = r.category?.trim() || 'Uncategorized';
-    acc[cat] = (acc[cat] ?? 0) + r.amount;
-    return acc;
-  }, {});
-  const topCategory = Object.entries(categoryTotals).sort(([, a], [, b]) => b - a)[0]?.[0] ?? '—';
+  // For spend totals, sum only receipts in the primary currency to avoid
+  // mixing currencies (e.g. 50 EUR + 100 USD would incorrectly show as "$150").
   const currencyCounts = safeReceipts.reduce<Record<string, number>>((acc, r) => {
     const c = r.currency || 'USD';
     acc[c] = (acc[c] ?? 0) + 1;
@@ -70,12 +65,26 @@ export default async function DashboardPage() {
   const primaryCurrency =
     Object.entries(currencyCounts).sort(([, a], [, b]) => b - a)[0]?.[0] ?? 'USD';
 
-  function formatAmount(value: number) {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: primaryCurrency,
-    }).format(value);
-  }
+  const primaryReceipts = safeReceipts.filter((r) => (r.currency || 'USD') === primaryCurrency);
+  const receiptsInOtherCurrencies = safeReceipts.length - primaryReceipts.length;
+
+  const totalReceipts = safeReceipts.length;
+  const totalSpend = primaryReceipts.reduce((sum, r) => sum + r.amount, 0);
+
+  const now = new Date();
+  const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const thisMonthSpend = primaryReceipts.reduce((sum, r) => {
+    const purchasedAt = new Date(r.purchased_at);
+    return purchasedAt >= thisMonthStart ? sum + r.amount : sum;
+  }, 0);
+
+  // Top category by total spend in primary currency only.
+  const categoryTotals = primaryReceipts.reduce<Record<string, number>>((acc, r) => {
+    const cat = r.category?.trim() || 'Uncategorized';
+    acc[cat] = (acc[cat] ?? 0) + r.amount;
+    return acc;
+  }, {});
+  const topCategory = Object.entries(categoryTotals).sort(([, a], [, b]) => b - a)[0]?.[0] ?? '—';
 
   return (
     <div className="px-4 py-10 sm:px-6 lg:px-8">
@@ -103,18 +112,36 @@ export default async function DashboardPage() {
             <p className="mt-2 text-3xl font-bold text-foreground">{totalReceipts}</p>
           </div>
           <div className="rounded-xl border border-border bg-background p-6">
-            <p className="text-sm font-medium text-muted-foreground">This Month</p>
-            <p className="mt-2 text-3xl font-bold text-foreground">
-              {formatAmount(thisMonthSpend)}
+            <p className="text-sm font-medium text-muted-foreground">
+              This Month {primaryCurrency && `(${primaryCurrency})`}
             </p>
+            <p className="mt-2 text-3xl font-bold text-foreground">
+              {formatAmount(thisMonthSpend, primaryCurrency)}
+            </p>
+            {receiptsInOtherCurrencies > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {receiptsInOtherCurrencies} receipt
+                {receiptsInOtherCurrencies !== 1 ? 's' : ''} in other currencies excluded
+              </p>
+            )}
           </div>
           <div className="rounded-xl border border-border bg-background p-6">
             <p className="text-sm font-medium text-muted-foreground">Top Category</p>
             <p className="mt-2 text-3xl font-bold text-foreground">{topCategory}</p>
           </div>
           <div className="rounded-xl border border-border bg-background p-6">
-            <p className="text-sm font-medium text-muted-foreground">Total Spend</p>
-            <p className="mt-2 text-3xl font-bold text-foreground">{formatAmount(totalSpend)}</p>
+            <p className="text-sm font-medium text-muted-foreground">
+              Total Spend {primaryCurrency && `(${primaryCurrency})`}
+            </p>
+            <p className="mt-2 text-3xl font-bold text-foreground">
+              {formatAmount(totalSpend, primaryCurrency)}
+            </p>
+            {receiptsInOtherCurrencies > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {receiptsInOtherCurrencies} receipt
+                {receiptsInOtherCurrencies !== 1 ? 's' : ''} in other currencies excluded
+              </p>
+            )}
           </div>
         </div>
 
