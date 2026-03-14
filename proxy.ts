@@ -8,5 +8,6 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/dashboard/:path*', '/profile/:path*', '/admin/:path*', '/login', '/signup'],
+  // Run on all page routes so inactivity timeout applies (sensitive + general).
+  matcher: ['/((?!api|_next/|favicon.ico).*)'],
 };

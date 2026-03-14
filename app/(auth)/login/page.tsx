@@ -68,7 +68,7 @@ export default function LoginPage() {
           )}
           {searchParams.get('reason') === 'inactive-timeout' && (
             <p className="mt-2 text-sm text-amber-700">
-              Your session timed out due to inactivity in a sensitive area. Please log in again.
+              Your session timed out due to inactivity. Please log in again.
             </p>
           )}
         </div>
