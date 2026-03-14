@@ -13,7 +13,7 @@ Your SaaS product must implement a **freemium model** — a business model where
 
 ### Enterprise Tier Note
 
-Your baseline requirement is a freemium model (Free plus Pro/Premium). This project also includes an Enterprise tier in the pricing UI for team and organization use cases. Treat Enterprise as an extension on top of the mandatory freemium model, with server-side entitlement checks just like Premium features.
+Your baseline requirement is a freemium model (Free plus Pro). This project also includes an Enterprise tier in the pricing UI for team and organization use cases. Treat Enterprise as an extension on top of the mandatory freemium model, with server-side entitlement checks just like Pro features.
 
 ### Examples in Real Products
 
