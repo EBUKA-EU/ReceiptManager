@@ -3,7 +3,7 @@
 
 alter table public.profiles
   add column if not exists role text not null default 'user'
-  check (role in ('user', 'admin'));
+  check (role in ('user', 'admin', 'owner'));
 
 update public.profiles p
 set role = coalesce(nullif(u.raw_app_meta_data ->> 'role', ''), 'user')

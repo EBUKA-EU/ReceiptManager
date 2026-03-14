@@ -28,6 +28,8 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
   const [isAuthenticated, setIsAuthenticated] = useState(initialIsAuthenticated);
   // Tracks whether the current authenticated user can see admin navigation links.
   const [isAdmin, setIsAdmin] = useState(false);
+  // Tracks whether the current authenticated user is an owner (super-admin).
+  const [isOwner, setIsOwner] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const router = useRouter();
@@ -47,7 +49,8 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
 
       let userRole = user.app_metadata?.role;
       const normalizedRole = typeof userRole === 'string' ? userRole.trim().toLowerCase() : null;
-      const hasValidMetadataRole = normalizedRole === 'admin' || normalizedRole === 'user';
+      const hasValidMetadataRole =
+        normalizedRole === 'admin' || normalizedRole === 'owner' || normalizedRole === 'user';
 
       if (hasValidMetadataRole) {
         userRole = normalizedRole;
@@ -71,8 +74,9 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
       }
 
       if (mounted) {
-        // Only admins should see the additional Admin Dashboard menu item.
-        setIsAdmin(userRole === 'admin');
+        // Only admins and owners should see the additional Admin Dashboard menu item.
+        setIsAdmin(userRole === 'admin' || userRole === 'owner');
+        setIsOwner(userRole === 'owner');
       }
     };
 
@@ -114,6 +118,7 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
       setIsAuthenticated(false);
       // Clear role-based UI state after logout.
       setIsAdmin(false);
+      setIsOwner(false);
       document.cookie = 'rm_remember_choice=; path=/; max-age=0; samesite=lax';
       document.cookie = 'rm_ephemeral_session=; path=/; max-age=0; samesite=lax';
       document.cookie = 'rm_last_activity_at=; path=/; max-age=0; samesite=lax';
@@ -182,6 +187,15 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
                     className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                   >
                     Admin Dashboard
+                  </Link>
+                )}
+                {/* Owner dashboard is shown only for users with owner role. */}
+                {isOwner && (
+                  <Link
+                    href="/owner/dashboard"
+                    className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    Owner Dashboard
                   </Link>
                 )}
                 <Link
@@ -305,6 +319,16 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
                       onClick={() => setMobileMenuOpen(false)}
                     >
                       Admin Dashboard
+                    </Link>
+                  )}
+                  {/* Mirror owner-only link in mobile navigation. */}
+                  {isOwner && (
+                    <Link
+                      href="/owner/dashboard"
+                      className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      Owner Dashboard
                     </Link>
                   )}
                   <Link

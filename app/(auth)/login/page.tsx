@@ -10,6 +10,7 @@ import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const invitedEmail = searchParams.get('email') ?? '';
   // Browser client is used here because this form signs in from a client component.
   const supabase = createBrowserSupabaseClient();
 
@@ -28,7 +29,7 @@ export default function LoginPage() {
 
     // Sign in with email/password and only proceed when auth succeeds.
     const { error } = await supabase.auth.signInWithPassword({
-      email: formData.email,
+      email: invitedEmail || formData.email,
       password: formData.password,
     });
 
@@ -71,6 +72,12 @@ export default function LoginPage() {
               Your session timed out due to inactivity in a sensitive area. Please log in again.
             </p>
           )}
+          {searchParams.get('invited') === '1' && (
+            <p className="mt-2 text-sm text-emerald-700">
+              Your admin invitation is confirmed. Log in with the temporary password from your
+              email.
+            </p>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-6">
@@ -85,7 +92,7 @@ export default function LoginPage() {
               name="email"
               autoComplete="email"
               required
-              value={formData.email}
+              value={invitedEmail || formData.email}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               className="mt-2 block w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               placeholder="you@example.com"

@@ -1,8 +1,89 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
+export type AppRole = 'user' | 'admin' | 'owner';
+
+export type AppPermission =
+  | 'admin.dashboard.read'
+  | 'profiles.read.non_admin'
+  | 'profiles.update.non_admin'
+  | 'receipts.read.all'
+  | 'receipts.update.all'
+  | 'receipts.delete.all'
+  | 'users.role.assign.admin'
+  | 'users.role.revoke.admin';
+
 export interface Database {
   public: {
     Tables: {
+      audit_logs: {
+        Row: {
+          id: string;
+          actor_user_id: string;
+          actor_role: string;
+          actor_name: string;
+          action: string;
+          target_type: string;
+          target_id: string;
+          target_name: string;
+          reason: string;
+          metadata: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          actor_user_id: string;
+          actor_role: string;
+          actor_name: string;
+          action: string;
+          target_type: string;
+          target_id: string;
+          target_name: string;
+          reason: string;
+          metadata?: Json;
+          created_at?: string;
+        };
+        Update: {
+          actor_user_id?: string;
+          actor_role?: string;
+          actor_name?: string;
+          action?: string;
+          target_type?: string;
+          target_id?: string;
+          target_name?: string;
+          reason?: string;
+          metadata?: Json;
+        };
+        Relationships: [];
+      };
+      admin_invitations: {
+        Row: {
+          id: string;
+          token: string;
+          full_name: string;
+          email: string;
+          invited_by: string;
+          status: 'pending' | 'accepted' | 'expired';
+          created_at: string;
+          accepted_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          token?: string;
+          full_name: string;
+          email: string;
+          invited_by: string;
+          status?: 'pending' | 'accepted' | 'expired';
+          created_at?: string;
+          accepted_at?: string | null;
+        };
+        Update: {
+          full_name?: string;
+          email?: string;
+          status?: 'pending' | 'accepted' | 'expired';
+          accepted_at?: string | null;
+        };
+        Relationships: [];
+      };
       contact_messages: {
         Row: {
           id: string;
@@ -40,7 +121,7 @@ export interface Database {
           id: string;
           full_name: string | null;
           avatar_url: string | null;
-          role: 'user' | 'admin';
+          role: AppRole;
           created_at: string;
           updated_at: string;
         };
@@ -48,14 +129,14 @@ export interface Database {
           id: string;
           full_name?: string | null;
           avatar_url?: string | null;
-          role?: 'user' | 'admin';
+          role?: AppRole;
           created_at?: string;
           updated_at?: string;
         };
         Update: {
           full_name?: string | null;
           avatar_url?: string | null;
-          role?: 'user' | 'admin';
+          role?: AppRole;
           updated_at?: string;
         };
         Relationships: [];
@@ -73,6 +154,9 @@ export interface Database {
           receipt_image_url: string | null;
           created_at: string;
           updated_at: string;
+          deleted_at: string | null;
+          deleted_by: string | null;
+          delete_reason: string | null;
         };
         Insert: {
           id?: string;
@@ -86,6 +170,9 @@ export interface Database {
           receipt_image_url?: string | null;
           created_at?: string;
           updated_at?: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          delete_reason?: string | null;
         };
         Update: {
           merchant_name?: string;
@@ -96,6 +183,9 @@ export interface Database {
           notes?: string | null;
           receipt_image_url?: string | null;
           updated_at?: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
+          delete_reason?: string | null;
         };
         Relationships: [
           {
@@ -107,10 +197,54 @@ export interface Database {
           },
         ];
       };
+      role_permissions: {
+        Row: {
+          id: number;
+          role: AppRole;
+          permission: AppPermission;
+        };
+        Insert: {
+          id?: number;
+          role: AppRole;
+          permission: AppPermission;
+        };
+        Update: {
+          role?: AppRole;
+          permission?: AppPermission;
+        };
+        Relationships: [];
+      };
+      user_roles: {
+        Row: {
+          id: number;
+          user_id: string;
+          role: AppRole;
+        };
+        Insert: {
+          id?: number;
+          user_id: string;
+          role: AppRole;
+        };
+        Update: {
+          user_id?: string;
+          role?: AppRole;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
-    Enums: Record<string, never>;
+    Functions: {
+      authorize: {
+        Args: {
+          requested_permission: AppPermission;
+        };
+        Returns: boolean;
+      };
+    };
+    Enums: {
+      app_role: AppRole;
+      app_permission: AppPermission;
+    };
     CompositeTypes: Record<string, never>;
   };
 }

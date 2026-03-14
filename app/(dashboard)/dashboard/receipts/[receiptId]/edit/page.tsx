@@ -38,6 +38,7 @@ export default async function EditReceiptPage({ params }: EditReceiptPageProps) 
     .select('id, merchant_name, amount, category, notes, purchased_at, receipt_image_url')
     .eq('id', receiptId)
     .eq('user_id', user.id)
+    .is('deleted_at', null)
     .maybeSingle();
 
   // Return a 404 page for missing receipts or query failures.

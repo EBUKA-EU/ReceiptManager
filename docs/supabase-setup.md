@@ -35,12 +35,15 @@ From **Project Settings -> API**, copy values into `.env.local`:
 NEXT_PUBLIC_SUPABASE_URL=...
 NEXT_PUBLIC_SUPABASE_ANON_KEY=...
 SUPABASE_SERVICE_ROLE_KEY=...
+RESEND_API_KEY=...
+INVITE_FROM_EMAIL=onboarding@yourdomain.com
 ```
 
 Notes:
 
 - `NEXT_PUBLIC_` variables are safe for the browser.
 - `SUPABASE_SERVICE_ROLE_KEY` is server-only. Never expose it in client code.
+- `RESEND_API_KEY` and `INVITE_FROM_EMAIL` are required for owner-sent admin invites that include temporary passwords.
 
 ## 4. Apply Initial Database Schema
 

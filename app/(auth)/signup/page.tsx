@@ -2,7 +2,8 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
@@ -47,6 +48,8 @@ function EyeIcon({ open }: { open: boolean }) {
 
 export default function SignupPage() {
   const supabase = createBrowserSupabaseClient();
+  const searchParams = useSearchParams();
+  const inviteToken = searchParams.get('invite');
 
   const [formData, setFormData] = useState({
     name: '',
@@ -59,7 +62,55 @@ export default function SignupPage() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  // Invite flow state — only active when a ?invite=<token> query param is present.
+  // When active, name and email fields are read-only and pre-filled from the invite.
+  const [isInviteFlow, setIsInviteFlow] = useState(false);
+  const [inviteLoading, setInviteLoading] = useState(Boolean(inviteToken));
+  const [inviteError, setInviteError] = useState<string | null>(null);
 
+  // If an invite token is present, fetch the invitation details to pre-fill
+  // the name and email fields and switch the form into invite mode.
+  useEffect(() => {
+    if (!inviteToken) return;
+
+    async function loadInvite() {
+      setInviteLoading(true);
+      setInviteError(null);
+
+      try {
+        const res = await fetch(
+          `/api/admin/invite/lookup?token=${encodeURIComponent(inviteToken!)}`
+        );
+        const data = (await res.json()) as {
+          full_name?: string;
+          email?: string;
+          error?: string;
+          message?: string;
+        };
+
+        if (!res.ok) {
+          setInviteError(data.message ?? 'Invalid or expired invitation.');
+          return;
+        }
+
+        setFormData((prev) => ({
+          ...prev,
+          name: data.full_name ?? '',
+          email: data.email ?? '',
+        }));
+        setIsInviteFlow(true);
+      } catch {
+        setInviteError('Failed to load invitation details.');
+      } finally {
+        setInviteLoading(false);
+      }
+    }
+
+    void loadInvite();
+  }, [inviteToken]);
+
+  // List of password rules shown as a live checklist under the password field.
+  // All rules must pass before the form can be submitted.
   const passwordRequirements = [
     {
       label: 'At least 8 characters',
@@ -120,17 +171,55 @@ export default function SignupPage() {
       return;
     }
 
-    setSuccessMessage('Account created. Check your email to verify your account before login.');
+    setSuccessMessage(
+      isInviteFlow
+        ? 'Account created! Check your email to verify your account, then log in to access the Admin Dashboard.'
+        : 'Account created. Check your email to verify your account before login.'
+    );
   };
+
+  if (inviteLoading) {
+    return (
+      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-12">
+        <p className="text-muted-foreground">Loading invitation details...</p>
+      </div>
+    );
+  }
+
+  if (inviteError) {
+    return (
+      <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md text-center">
+          <h1 className="text-2xl font-bold text-foreground">Invalid Invitation</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{inviteError}</p>
+          <Link
+            href="/signup"
+            className="mt-4 inline-block text-sm font-medium text-primary hover:text-primary/90"
+          >
+            Sign up without an invitation
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
       <div className="w-full max-w-md">
         <div className="text-center">
-          <h1 className="text-3xl font-bold text-foreground">Create your account</h1>
+          <h1 className="text-3xl font-bold text-foreground">
+            {isInviteFlow ? 'Complete your admin account' : 'Create your account'}
+          </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Get started with Receipt Manager today
+            {isInviteFlow
+              ? 'You have been invited as an admin. Set your password to continue.'
+              : 'Get started with Receipt Manager today'}
           </p>
+          {isInviteFlow && (
+            <span className="mt-2 inline-block rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+              Admin Invitation
+            </span>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-6">
@@ -145,9 +234,12 @@ export default function SignupPage() {
               name="name"
               autoComplete="name"
               required
+              readOnly={isInviteFlow}
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              className="mt-2 block w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              className={`mt-2 block w-full rounded-lg border border-border px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary ${
+                isInviteFlow ? 'cursor-not-allowed bg-muted' : 'bg-background'
+              }`}
               placeholder="Jane Doe"
             />
           </div>
@@ -163,9 +255,12 @@ export default function SignupPage() {
               name="email"
               autoComplete="email"
               required
+              readOnly={isInviteFlow}
               value={formData.email}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              className="mt-2 block w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              className={`mt-2 block w-full rounded-lg border border-border px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary ${
+                isInviteFlow ? 'cursor-not-allowed bg-muted' : 'bg-background'
+              }`}
               placeholder="you@example.com"
             />
           </div>
@@ -252,7 +347,11 @@ export default function SignupPage() {
             disabled={isSubmitting}
             className="w-full rounded-lg bg-primary px-4 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            {isSubmitting ? 'Creating account...' : 'Create account'}
+            {isSubmitting
+              ? 'Creating account...'
+              : isInviteFlow
+                ? 'Create admin account'
+                : 'Create account'}
           </button>
         </form>
 

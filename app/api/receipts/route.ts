@@ -83,6 +83,7 @@ export async function GET(request: NextRequest) {
       .from('receipts')
       .select('id, merchant_name, amount, category, purchased_at, currency, receipt_image_url')
       .eq('user_id', user.id)
+      .is('deleted_at', null)
       .order('purchased_at', { ascending: false });
 
     // Surface database read failures with a structured API error.
