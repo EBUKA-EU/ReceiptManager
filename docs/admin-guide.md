@@ -1,7 +1,6 @@
 # Admin Dashboard Guide
 
-For a production-ready implementation plan specific to this project, see
-`docs/admin-rbac-implementation.md`.
+For an implementation plan specific to this repo, see the [Admin RBAC implementation guide](./admin-rbac-implementation.md). This document describes the admin dashboard template and where you need to add protection.
 
 ## What Is the Admin Dashboard?
 

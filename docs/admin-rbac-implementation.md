@@ -19,7 +19,7 @@ It is tailored to the current architecture:
 ## 2. Current State (As of March 2026)
 
 Implemented today:
-- Protected route prefixes in `proxy.ts` include `/admin`.
+- Protected route prefixes in `lib/supabase/proxy.ts` include `/admin`.
 - Server-side redirect for non-admin users on the admin dashboard page.
 - Core table-level RLS on `profiles` and `receipts`.
 - Role mirrored into `public.profiles.role` from auth metadata.
@@ -85,8 +85,8 @@ Notes:
 
 Implement `public.custom_access_token_hook(event jsonb)`:
 - Read role from `public.user_roles` for `event->>'user_id'`.
-- Set `claims.user_role` in JWT.
-- Return mutated event.
+- Write the role into the `event` JSON at path `{claims,user_role}` so that the resulting JWT contains a top-level claim `user_role` (readable in SQL as `auth.jwt() ->> 'user_role'`).
+- Return the mutated `event` JSON from the hook.
 
 Hardening requirements:
 - `grant execute` on hook to `supabase_auth_admin` only.
@@ -103,7 +103,7 @@ Create `public.authorize(requested_permission app_permission)` as:
 - `stable`
 - explicit `set search_path = ''`
 - read `auth.jwt() ->> 'user_role'`
-- return whether that role owns the requested permission in `role_permissions`
+- return whether that role owns the requested permission in `public.role_permissions`
 
 Usage pattern in policies:
 - `using ((select public.authorize('receipts.read.all')))`
@@ -150,11 +150,11 @@ Add admin endpoints:
 - `GET /api/admin/users`
   - admin can list non-admin users
   - owner can list all
-- `PATCH /api/admin/users/:id`
+- `PATCH /api/admin/users/<id>`
   - admin can update non-admin users only
-- `POST /api/admin/users/:id/role`
+- `POST /api/admin/users/<id>/role`
   - owner only
-- `POST /api/admin/receipts/:id/delete`
+- `POST /api/admin/receipts/<id>/delete`
   - permission required, soft delete required, reason required
 
 Rules for every endpoint:

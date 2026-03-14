@@ -27,6 +27,12 @@ In Supabase Dashboard:
 3. Add **Redirect URLs**:
    - `http://localhost:3000/auth/callback`
 
+## 2b. Configure Session and JWT Lifetime (Issue #36)
+
+For JWT expiry, session refresh behavior, and app inactivity timeouts, follow:
+
+- **[docs/supabase-session-config.md](supabase-session-config.md)** — Review current settings, set JWT expiry to 3600, document decisions, and verify auth.
+
 ## 3. Add Environment Variables
 
 From **Project Settings -> API**, copy values into `.env.local`:

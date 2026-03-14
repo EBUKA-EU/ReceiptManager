@@ -98,20 +98,12 @@ export default function ReceiptList({ initialReceipts }: ReceiptListProps) {
   return (
     // Receipt management section containing summary, list, and actions.
     <section className="mt-8 rounded-xl border border-border bg-background p-6">
-      {/* Section header + currency-neutral receipt count summary. */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-semibold text-foreground">Your Receipts</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Review, edit, and remove receipts from your account.
-          </p>
-        </div>
-        <div className="rounded-lg border border-border bg-muted/40 px-4 py-2 text-right">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Receipts
-          </p>
-          <p className="text-sm font-semibold text-foreground">{receipts.length}</p>
-        </div>
+      {/* Section header. */}
+      <div>
+        <h2 className="text-xl font-semibold text-foreground">Your Receipts</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Review, edit, and remove receipts from your account.
+        </p>
       </div>
 
       {/* Inline action error banner for delete failures. */}
