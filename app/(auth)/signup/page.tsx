@@ -60,6 +60,8 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
+  // List of password rules shown as a live checklist under the password field.
+  // All rules must pass before the form can be submitted.
   const passwordRequirements = [
     {
       label: 'At least 8 characters',

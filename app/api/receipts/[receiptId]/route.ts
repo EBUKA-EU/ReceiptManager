@@ -106,6 +106,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       .select('id, receipt_image_url')
       .eq('id', receiptId)
       .eq('user_id', user.id)
+      .is('deleted_at', null)
       .maybeSingle();
 
     if (existingReceiptError) {
@@ -417,6 +418,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
       .select('id, user_id, receipt_image_url')
       .eq('id', receiptId)
       .eq('user_id', user.id)
+      .is('deleted_at', null)
       .maybeSingle();
 
     // Surface read failures from Supabase.

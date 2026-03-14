@@ -1,0 +1,4 @@
+-- No-op migration.
+--
+-- Admin invitation mail flow has been removed. Admin privileges are now
+-- managed only through owner role-governance actions.

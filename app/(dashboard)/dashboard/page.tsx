@@ -37,6 +37,7 @@ export default async function DashboardPage() {
     .from('receipts')
     .select('id, merchant_name, amount, category, purchased_at, currency')
     .eq('user_id', user.id)
+    .is('deleted_at', null)
     .order('purchased_at', { ascending: false });
 
   if (receiptsError) {

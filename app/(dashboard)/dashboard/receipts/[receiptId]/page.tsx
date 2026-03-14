@@ -71,6 +71,7 @@ export default async function ReceiptDetailsPage({ params }: ReceiptDetailsPageP
     )
     .eq('id', receiptId)
     .eq('user_id', user.id)
+    .is('deleted_at', null)
     .maybeSingle();
 
   if (error || !receipt) {

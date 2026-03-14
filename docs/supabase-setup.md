@@ -33,6 +33,19 @@ For JWT expiry, session refresh behavior, and app inactivity timeouts, follow:
 
 - **[docs/supabase-session-config.md](supabase-session-config.md)** — Review current settings, set JWT expiry to 3600, document decisions, and verify auth.
 
+## 2c. Enable Custom Access Token Hook for RBAC (`user_role`)
+
+This project’s RLS / RBAC logic (e.g., `authorize()` checks for admin/owner) relies on a custom JWT claim `user_role` that is populated via Supabase’s **Custom access token hook**. If this hook is not enabled, admin/owner policies may fail silently because the expected claim is missing.
+
+In Supabase Dashboard:
+
+1. Go to **Authentication -> Hooks -> Custom access token**
+2. Enable the **Custom access token hook**
+3. Set the **Endpoint URL** to the service used by this project to generate custom access tokens (for example, a Supabase Edge Function or another API that adds the `user_role` claim)
+4. Save the configuration
+
+After enabling the hook, sign out and sign back in to ensure new JWTs include the `user_role` claim so RLS policies can correctly grant admin/owner access.
+
 ## 3. Add Environment Variables
 
 From **Project Settings -> API**, copy values into `.env.local`:
@@ -47,6 +60,7 @@ Notes:
 
 - `NEXT_PUBLIC_` variables are safe for the browser.
 - `SUPABASE_SERVICE_ROLE_KEY` is server-only. Never expose it in client code.
+- Auth verification and password emails are handled by Supabase Auth email settings, and RBAC / admin routes rely on the custom access token hook + `user_role` claim configured in section **2c**.
 
 ## 4. Apply Initial Database Schema
 

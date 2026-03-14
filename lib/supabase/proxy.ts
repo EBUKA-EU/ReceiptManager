@@ -1,11 +1,11 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
-import { resolveUserRole } from '@/lib/supabase/roles';
+import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import type { Database } from '@/lib/supabase/types';
 
-const protectedPrefixes = ['/dashboard', '/profile', '/admin'];
-const sensitivePrefixes = ['/dashboard', '/profile', '/admin'];
+const protectedPrefixes = ['/dashboard', '/profile', '/admin', '/owner'];
+const sensitivePrefixes = ['/dashboard', '/profile', '/admin', '/owner'];
 const authPages = ['/login', '/signup'];
 const DEFAULT_INACTIVITY_TIMEOUT_SENSITIVE_MINUTES = 15;
 const DEFAULT_INACTIVITY_TIMEOUT_GENERAL_MINUTES = 60;
@@ -115,7 +115,14 @@ export async function updateSession(request: NextRequest) {
   if (!user && isProtectedRoute) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/login';
-    redirectUrl.searchParams.set('next', pathname === '/admin' ? '/admin/dashboard' : pathname);
+    redirectUrl.searchParams.set(
+      'next',
+      pathname === '/admin'
+        ? '/admin/dashboard'
+        : pathname === '/owner'
+          ? '/owner/dashboard'
+          : pathname
+    );
     return NextResponse.redirect(redirectUrl);
   }
 
@@ -130,12 +137,24 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  // Admin users can access admin pages, but non-admin users cannot
+  // Admin/owner users can access admin pages, but regular users cannot
   if (user && isProtectedRoute && pathname.startsWith('/admin')) {
     // Use shared role resolution so middleware and pages evaluate roles identically.
     const userRole = await resolveUserRole(supabase, user);
 
-    if (userRole !== 'admin') {
+    if (!isAdminOrOwner(userRole)) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = '/dashboard';
+      redirectUrl.searchParams.delete('next');
+      return NextResponse.redirect(redirectUrl);
+    }
+  }
+
+  // Only owner users can access owner pages
+  if (user && isProtectedRoute && pathname.startsWith('/owner')) {
+    const userRole = await resolveUserRole(supabase, user);
+
+    if (userRole !== 'owner') {
       const redirectUrl = request.nextUrl.clone();
       redirectUrl.pathname = '/dashboard';
       redirectUrl.searchParams.delete('next');
