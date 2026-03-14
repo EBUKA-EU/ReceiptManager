@@ -5,7 +5,6 @@ import { resolveUserRole } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
 import UserManagementList, { type ManagedUser } from '@/components/admin/UserManagementList';
-import InviteAdminForm from '@/components/admin/InviteAdminForm';
 
 export const metadata: Metadata = {
   title: 'Owner Dashboard',
@@ -179,7 +178,7 @@ export default async function OwnerDashboardPage() {
         <div>
           <h1 className="text-3xl font-bold text-foreground">Owner Dashboard</h1>
           <p className="mt-2 text-muted-foreground">
-            Full system oversight — analytics, moderation, role governance, and admin invitations.
+            Full system oversight — analytics, moderation, and role governance.
           </p>
         </div>
 
@@ -231,20 +230,6 @@ export default async function OwnerDashboardPage() {
           <div className="rounded-xl border border-border bg-background p-6">
             <p className="text-sm font-medium text-muted-foreground">Contact Messages</p>
             <p className="mt-2 text-3xl font-bold text-foreground">{contactMessagesCount ?? 0}</p>
-          </div>
-        </div>
-
-        {/* ============================================================ */}
-        {/* OWNER-ONLY: Invite New Admin */}
-        {/* ============================================================ */}
-        <div className="mt-8 rounded-xl border-2 border-primary/30 bg-primary/5 p-6">
-          <h2 className="text-xl font-semibold text-foreground">Invite New Admin</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Enter a name and email address. An invitation link will be sent — once confirmed, the
-            account is created with admin privileges.
-          </p>
-          <div className="mt-4">
-            <InviteAdminForm />
           </div>
         </div>
 

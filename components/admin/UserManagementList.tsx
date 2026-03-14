@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 export type ManagedUser = {
   id: string;
@@ -26,6 +27,7 @@ function formatDate(value: string) {
 }
 
 export default function UserManagementList({ initialUsers, actorRole }: Props) {
+  const router = useRouter();
   const [users, setUsers] = useState(initialUsers);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
@@ -89,6 +91,10 @@ export default function UserManagementList({ initialUsers, actorRole }: Props) {
         )
       );
       setRoleTarget(null);
+
+      // Refresh server-rendered owner dashboard sections so users move between
+      // admin/user groupings immediately without requiring a manual page reload.
+      router.refresh();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to update role.');
     } finally {

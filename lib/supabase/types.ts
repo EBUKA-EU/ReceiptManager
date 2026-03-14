@@ -55,35 +55,6 @@ export interface Database {
         };
         Relationships: [];
       };
-      admin_invitations: {
-        Row: {
-          id: string;
-          token: string;
-          full_name: string;
-          email: string;
-          invited_by: string;
-          status: 'pending' | 'accepted' | 'expired';
-          created_at: string;
-          accepted_at: string | null;
-        };
-        Insert: {
-          id?: string;
-          token?: string;
-          full_name: string;
-          email: string;
-          invited_by: string;
-          status?: 'pending' | 'accepted' | 'expired';
-          created_at?: string;
-          accepted_at?: string | null;
-        };
-        Update: {
-          full_name?: string;
-          email?: string;
-          status?: 'pending' | 'accepted' | 'expired';
-          accepted_at?: string | null;
-        };
-        Relationships: [];
-      };
       contact_messages: {
         Row: {
           id: string;
