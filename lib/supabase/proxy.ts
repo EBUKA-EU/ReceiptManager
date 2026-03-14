@@ -7,7 +7,8 @@ import type { Database } from '@/lib/supabase/types';
 const protectedPrefixes = ['/dashboard', '/profile', '/admin'];
 const sensitivePrefixes = ['/dashboard', '/profile', '/admin'];
 const authPages = ['/login', '/signup'];
-const DEFAULT_INACTIVITY_TIMEOUT_MINUTES = 15;
+const DEFAULT_INACTIVITY_TIMEOUT_SENSITIVE_MINUTES = 15;
+const DEFAULT_INACTIVITY_TIMEOUT_GENERAL_MINUTES = 60;
 const INACTIVITY_COOKIE_NAME = 'rm_last_activity_at';
 
 function isRouteInPrefixes(pathname: string, prefixes: string[]) {
@@ -52,7 +53,6 @@ export async function updateSession(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
   const isProtectedRoute = isRouteInPrefixes(pathname, protectedPrefixes);
-  const isSensitiveRoute = isRouteInPrefixes(pathname, sensitivePrefixes);
   const isAuthPage = authPages.some((authPage) => pathname === authPage);
   const rememberChoice = request.cookies.get('rm_remember_choice')?.value;
   const hasEphemeralSessionCookie = Boolean(request.cookies.get('rm_ephemeral_session')?.value);
@@ -72,12 +72,17 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse;
   }
 
-  if (user && isSensitiveRoute) {
-    const timeoutMinutesValue = Number(process.env.INACTIVITY_TIMEOUT_MINUTES);
-    const timeoutMinutes =
-      Number.isFinite(timeoutMinutesValue) && timeoutMinutesValue > 0
-        ? timeoutMinutesValue
-        : DEFAULT_INACTIVITY_TIMEOUT_MINUTES;
+  if (user) {
+    const isSensitiveRoute = isRouteInPrefixes(pathname, sensitivePrefixes);
+    const sensitiveValue = Number(process.env.INACTIVITY_TIMEOUT_MINUTES);
+    const generalValue = Number(process.env.INACTIVITY_TIMEOUT_GENERAL_MINUTES);
+    const timeoutMinutes = isSensitiveRoute
+      ? Number.isFinite(sensitiveValue) && sensitiveValue > 0
+        ? sensitiveValue
+        : DEFAULT_INACTIVITY_TIMEOUT_SENSITIVE_MINUTES
+      : Number.isFinite(generalValue) && generalValue > 0
+        ? generalValue
+        : DEFAULT_INACTIVITY_TIMEOUT_GENERAL_MINUTES;
     const timeoutMs = timeoutMinutes * 60 * 1000;
 
     const now = Date.now();
