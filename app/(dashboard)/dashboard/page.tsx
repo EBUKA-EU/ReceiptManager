@@ -3,6 +3,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import ReceiptList, { type ReceiptListItem } from '@/components/receipts/ReceiptList';
 
@@ -55,6 +56,31 @@ export default async function DashboardPage() {
     currency: receipt.currency,
   }));
 
+  const entitlements = await resolveUserEntitlements(user.id);
+  let usageQuery = supabase
+    .from('receipts')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id)
+    .gte('created_at', entitlements.billingCycleStart);
+
+  if (entitlements.billingCycleEnd) {
+    usageQuery = usageQuery.lt('created_at', entitlements.billingCycleEnd);
+  }
+
+  const { count: usedThisMonthCount, error: usageCountError } = await usageQuery;
+
+  if (usageCountError) {
+    console.error('Failed to load monthly receipt usage:', usageCountError);
+    throw new Error('Failed to load monthly receipt usage');
+  }
+
+  const usedThisMonth = usedThisMonthCount ?? 0;
+  const hasReceiptLimit = entitlements.monthlyReceiptLimit !== null;
+  const isReceiptCreateBlocked = isReceiptLimitReached(
+    usedThisMonth,
+    entitlements.monthlyReceiptLimit
+  );
+
   // Compute metrics from the authenticated user's receipts (Closes #39).
   // For spend totals, sum only receipts in the primary currency to avoid
   // mixing currencies (e.g. 50 EUR + 100 USD would incorrectly show as "$150").
@@ -97,13 +123,34 @@ export default async function DashboardPage() {
             <p className="mt-2 text-muted-foreground">
               Welcome back, {user.email}. Here&apos;s an overview of your receipts.
             </p>
+            {hasReceiptLimit && entitlements.monthlyReceiptLimit !== null && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                Billing period uploads used: {usedThisMonth} / {entitlements.monthlyReceiptLimit}
+              </p>
+            )}
           </div>
-          <Link
-            href="/dashboard/receipts/new"
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            + Add receipt
-          </Link>
+          {isReceiptCreateBlocked ? (
+            <div className="flex flex-col items-end gap-2">
+              <button
+                type="button"
+                disabled
+                className="cursor-not-allowed rounded-lg bg-muted px-4 py-2 text-sm font-medium text-muted-foreground"
+                aria-disabled="true"
+              >
+                + Add receipt
+              </button>
+              <Link href="/pricing" className="text-xs font-medium text-primary hover:underline">
+                Limit reached. Upgrade to Pro
+              </Link>
+            </div>
+          ) : (
+            <Link
+              href="/dashboard/receipts/new"
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              + Add receipt
+            </Link>
+          )}
         </div>
 
         {/* --- Stat Cards --- */}

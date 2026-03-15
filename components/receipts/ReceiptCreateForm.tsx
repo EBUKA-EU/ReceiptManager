@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -33,6 +34,7 @@ type CreateReceiptResponse = {
     receipt_image_url: string | null;
   };
   message?: string;
+  upgrade_url?: string;
 };
 
 type FieldErrors = {
@@ -57,6 +59,7 @@ export default function ReceiptCreateForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [upgradeUrl, setUpgradeUrl] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [step, setStep] = useState<'form' | 'preview'>('form');
 
@@ -80,6 +83,7 @@ export default function ReceiptCreateForm() {
     setFilePreview(null);
     setFieldErrors({});
     setSubmitError(null);
+    setUpgradeUrl(null);
     setStep('form');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -169,6 +173,7 @@ export default function ReceiptCreateForm() {
     e.preventDefault();
     setFieldErrors({});
     setSubmitError(null);
+    setUpgradeUrl(null);
     setSuccessMessage(null);
     if (!validate()) return;
     setStep('preview');
@@ -182,6 +187,7 @@ export default function ReceiptCreateForm() {
     }
 
     setSubmitError(null);
+    setUpgradeUrl(null);
     setIsSubmitting(true);
 
     const formData = new FormData();
@@ -202,6 +208,7 @@ export default function ReceiptCreateForm() {
 
       if (!response.ok) {
         setSubmitError(payload.message ?? payload.error ?? 'Failed to create receipt.');
+        setUpgradeUrl(typeof payload.upgrade_url === 'string' ? payload.upgrade_url : null);
         return;
       }
 
@@ -232,7 +239,15 @@ export default function ReceiptCreateForm() {
           role="alert"
           className="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
         >
-          {submitError}
+          <p>{submitError}</p>
+          {upgradeUrl && (
+            <Link
+              href={upgradeUrl}
+              className="mt-3 inline-flex rounded-md border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
+            >
+              Upgrade Plan
+            </Link>
+          )}
         </div>
       )}
 

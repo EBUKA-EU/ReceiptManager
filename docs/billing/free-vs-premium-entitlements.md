@@ -85,6 +85,12 @@ Free plan limit:
 
 - 22 receipt uploads per billing cycle
 
+Upload counting policy:
+
+- Uploads are counted as create events in the billing period.
+- Deleted receipts still count toward the billing-period upload limit.
+- Deleting a receipt does not restore an upload slot.
+
 When the limit is reached:
 
 - UI must show an upgrade prompt
