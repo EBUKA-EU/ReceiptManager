@@ -11,6 +11,10 @@ Your SaaS product must implement a **freemium model** — a business model where
 | **Free**    | Core features, limited usage            | Attract users, build user base |
 | **Pro**     | All features, unlimited usage, priority | Generate revenue               |
 
+### Enterprise Tier Note
+
+Your baseline requirement is a freemium model (Free plus Pro). This project also includes an Enterprise tier in the pricing UI for team and organization use cases. Treat Enterprise as an extension on top of the mandatory freemium model, with server-side entitlement checks just like Pro features.
+
 ### Examples in Real Products
 
 - **Spotify**: Free with ads → Premium without ads + downloads
@@ -231,3 +235,7 @@ Here's a typical upgrade flow in your UI:
 - [Stripe Next.js Examples](https://github.com/vercel/next.js/tree/canary/examples/with-stripe-typescript)
 - [Lemon Squeezy Documentation](https://docs.lemonsqueezy.com/)
 - [Paddle Documentation](https://developer.paddle.com/)
+
+## Related Internal Docs
+
+- [Free vs Premium Entitlements](billing/free-vs-premium-entitlements.md)
