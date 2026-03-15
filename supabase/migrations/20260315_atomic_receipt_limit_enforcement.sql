@@ -30,18 +30,26 @@ begin
   order by s.updated_at desc
   limit 1;
 
-  usage_window_start := coalesce(
-    subscription_period_start,
-    date_trunc('month', timezone('utc', now())) at time zone 'utc'
-  );
-  usage_window_end := subscription_period_end;
-
   -- Only active/trialing paid plans retain paid entitlements.
   if subscription_plan_type in ('pro', 'enterprise')
      and subscription_status in ('active', 'trialing') then
     resolved_plan_type := subscription_plan_type;
   else
     resolved_plan_type := 'free';
+  end if;
+
+  -- Determine usage window based on resolved plan:
+  -- - Free plan: calendar month window in UTC.
+  -- - Paid plans: subscription billing period.
+  if resolved_plan_type = 'free' then
+    usage_window_start := date_trunc('month', timezone('utc', now())) at time zone 'utc';
+    usage_window_end := usage_window_start + interval '1 month';
+  else
+    usage_window_start := coalesce(
+      subscription_period_start,
+      date_trunc('month', timezone('utc', now())) at time zone 'utc'
+    );
+    usage_window_end := subscription_period_end;
   end if;
 
   -- Resolve monthly limit from plans table (null means unlimited).

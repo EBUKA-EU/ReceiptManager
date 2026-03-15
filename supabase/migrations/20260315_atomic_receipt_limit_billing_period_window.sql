@@ -1,7 +1,7 @@
 -- Update atomic receipt limit trigger to enforce against subscription billing windows
 -- (current_period_start/current_period_end) rather than calendar month boundaries.
 
-create or replace function public.enforce_receipt_monthly_limit()
+create or replace function public.enforce_receipt_billing_period_window_limit()
 returns trigger
 language plpgsql
 security definer

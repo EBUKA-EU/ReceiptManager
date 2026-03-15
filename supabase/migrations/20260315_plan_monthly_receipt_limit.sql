@@ -1,12 +1,10 @@
--- Add per-plan monthly receipt limits so entitlements can be data-driven.
+-- NOTE: This migration is intentionally a no-op.
+-- The `public.plans.monthly_receipt_limit` column is created and seeded in
+-- `20260315_subscriptions_and_plans.sql`. Keeping this file as a no-op avoids
+-- running `ALTER TABLE public.plans` before the `plans` table exists on a
+-- fresh database while preserving migration history integrity.
 
-alter table public.plans
-  add column if not exists monthly_receipt_limit integer
-  check (monthly_receipt_limit is null or monthly_receipt_limit >= 0);
-
-update public.plans
-set monthly_receipt_limit = case
-  when plan_type = 'free' then 22
-  when plan_type in ('pro', 'enterprise') then null
-  else monthly_receipt_limit
-end;
+-- Previously, this file attempted to:
+--   - add `monthly_receipt_limit` to `public.plans`
+--   - seed per-plan limits
+-- That logic now lives in `20260315_subscriptions_and_plans.sql`.

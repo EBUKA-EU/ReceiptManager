@@ -173,7 +173,10 @@ export async function resolveUserEntitlements(userId: string): Promise<UserEntit
 
   try {
     const endpoint = new URL('/rest/v1/subscriptions', supabaseUrl);
-    endpoint.searchParams.set('select', 'plan_type,status');
+    endpoint.searchParams.set(
+      'select',
+      'plan_type,status,current_period_start,current_period_end'
+    );
     endpoint.searchParams.set('user_id', `eq.${userId}`);
     endpoint.searchParams.set('order', 'updated_at.desc');
     endpoint.searchParams.set('limit', '1');

@@ -15,7 +15,7 @@ create table if not exists public.plans (
 
 comment on table public.plans is 'Catalog of available billing plans and base prices.';
 
-insert into public.plans (plan_type, plan_amount)
+insert into public.plans (plan_type, plan_amount, monthly_receipt_limit)
 values
   ('free', 0, 22),
   ('pro', 19.00, null),
@@ -163,7 +163,7 @@ $$;
 
 drop trigger if exists sync_profile_plan_type_from_subscription_trigger on public.subscriptions;
 create trigger sync_profile_plan_type_from_subscription_trigger
-  after insert or update of plan_type on public.subscriptions
+  after insert or update on public.subscriptions
   for each row
   execute procedure public.sync_profile_plan_type_from_subscription();
 
