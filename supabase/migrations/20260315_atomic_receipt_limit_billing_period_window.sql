@@ -1,0 +1,98 @@
+-- Update atomic receipt limit trigger to enforce against subscription billing windows
+-- (current_period_start/current_period_end) rather than calendar month boundaries.
+
+create or replace function public.enforce_receipt_billing_period_window_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  subscription_plan_type text;
+  subscription_status text;
+  subscription_period_start timestamptz;
+  subscription_period_end timestamptz;
+  resolved_plan_type text;
+  resolved_limit integer;
+  current_period_receipt_count integer;
+  free_plan_limit integer;
+  usage_window_start timestamptz;
+  usage_window_end timestamptz;
+begin
+  -- Serialize receipt inserts per user to avoid concurrent count-check bypasses.
+  perform pg_advisory_xact_lock(hashtext(new.user_id::text)::bigint);
+
+  -- Resolve latest subscription state for the user.
+  select s.plan_type, s.status, s.current_period_start, s.current_period_end
+  into subscription_plan_type, subscription_status, subscription_period_start, subscription_period_end
+  from public.subscriptions s
+  where s.user_id = new.user_id
+  order by s.updated_at desc
+  limit 1;
+
+  -- Only active/trialing paid plans retain paid entitlements.
+  if subscription_plan_type in ('pro', 'enterprise')
+     and subscription_status in ('active', 'trialing') then
+    resolved_plan_type := subscription_plan_type;
+  else
+    resolved_plan_type := 'free';
+  end if;
+
+  usage_window_start := coalesce(
+    subscription_period_start,
+    date_trunc('month', timezone('utc', now())) at time zone 'utc'
+  );
+  usage_window_end := subscription_period_end;
+
+  -- Resolve monthly limit from plans table (null means unlimited).
+  select p.monthly_receipt_limit
+  into resolved_limit
+  from public.plans p
+  where p.plan_type = resolved_plan_type
+  limit 1;
+
+  if resolved_plan_type = 'free' and resolved_limit is null then
+    -- Defensive fallback if plans row is missing/misconfigured.
+    select p.monthly_receipt_limit
+    into free_plan_limit
+    from public.plans p
+    where p.plan_type = 'free'
+    limit 1;
+
+    resolved_limit := coalesce(free_plan_limit, 22);
+  end if;
+
+  if resolved_limit is null then
+    return new;
+  end if;
+
+  select count(*)::int
+  into current_period_receipt_count
+  from public.receipts r
+  where r.user_id = new.user_id
+    and r.created_at >= usage_window_start
+    and (usage_window_end is null or r.created_at < usage_window_end);
+
+  if current_period_receipt_count >= resolved_limit then
+    raise exception 'RECEIPT_LIMIT_REACHED'
+      using
+        errcode = 'P0001',
+        detail = format(
+          'Receipt limit reached for plan %s: %s receipts allowed in billing period.',
+          resolved_plan_type,
+          resolved_limit
+        ),
+        hint = 'Upgrade plan to increase or remove receipt limits.';
+  end if;
+
+  return new;
+end;
+$$;
+
+-- Ensure receipts BEFORE INSERT trigger uses the updated enforcement function.
+drop trigger if exists enforce_receipt_billing_period_window_limit on public.receipts;
+
+create trigger enforce_receipt_billing_period_window_limit
+  before insert on public.receipts
+  for each row
+  execute function public.enforce_receipt_billing_period_window_limit();

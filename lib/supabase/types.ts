@@ -12,6 +12,10 @@ export type AppPermission =
   | 'users.role.assign.admin'
   | 'users.role.revoke.admin';
 
+export type PlanType = 'free' | 'pro' | 'enterprise';
+
+export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete';
+
 export interface Database {
   public: {
     Tables: {
@@ -93,6 +97,7 @@ export interface Database {
           full_name: string | null;
           avatar_url: string | null;
           role: AppRole;
+          plan_type: PlanType;
           created_at: string;
           updated_at: string;
         };
@@ -101,6 +106,7 @@ export interface Database {
           full_name?: string | null;
           avatar_url?: string | null;
           role?: AppRole;
+          plan_type?: PlanType;
           created_at?: string;
           updated_at?: string;
         };
@@ -108,6 +114,32 @@ export interface Database {
           full_name?: string | null;
           avatar_url?: string | null;
           role?: AppRole;
+          plan_type?: PlanType;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      plans: {
+        Row: {
+          id: string;
+          plan_type: PlanType;
+          plan_amount: number;
+          monthly_receipt_limit: number | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          plan_type: PlanType;
+          plan_amount: number;
+          monthly_receipt_limit?: number | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          plan_type?: PlanType;
+          plan_amount?: number;
+          monthly_receipt_limit?: number | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -184,6 +216,50 @@ export interface Database {
           permission?: AppPermission;
         };
         Relationships: [];
+      };
+      subscriptions: {
+        Row: {
+          id: string;
+          user_id: string;
+          plan_uuid: string;
+          plan_type: PlanType;
+          plan_amount: number;
+          status: SubscriptionStatus;
+          current_period_start: string;
+          current_period_end: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          plan_uuid: string;
+          plan_type?: PlanType;
+          plan_amount?: number;
+          status: SubscriptionStatus;
+          current_period_start?: string;
+          current_period_end?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          plan_uuid?: string;
+          plan_type?: PlanType;
+          plan_amount?: number;
+          status?: SubscriptionStatus;
+          current_period_start?: string;
+          current_period_end?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'subscriptions_plan_uuid_fkey';
+            columns: ['plan_uuid'];
+            isOneToOne: false;
+            referencedRelation: 'plans';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       user_roles: {
         Row: {

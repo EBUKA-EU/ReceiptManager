@@ -1,5 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
+import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
@@ -51,6 +53,42 @@ function jsonWithAuthCookies(
   });
 
   return jsonResponse;
+}
+
+async function logReceiptCreateBlockedAudit(params: {
+  userId: string;
+  actorRole: string;
+  actorName: string;
+  plan: string;
+  receiptLimit: number | null;
+  billingCycleStart: string;
+  billingCycleEnd: string | null;
+  currentCount: number;
+  phase: 'api_precheck' | 'db_trigger';
+}) {
+  try {
+    const serviceClient = createServiceRoleClient();
+    await serviceClient.from('audit_logs').insert({
+      actor_user_id: params.userId,
+      actor_role: params.actorRole,
+      actor_name: params.actorName,
+      action: 'receipt.create.blocked_limit',
+      target_type: 'receipt',
+      target_id: 'n/a',
+      target_name: 'receipt_create_attempt',
+      reason: `Receipt create blocked by plan limit during ${params.phase}.`,
+      metadata: {
+        plan: params.plan,
+        receipt_limit: params.receiptLimit,
+        billing_cycle_start: params.billingCycleStart,
+        billing_cycle_end: params.billingCycleEnd,
+        current_count: params.currentCount,
+        phase: params.phase,
+      },
+    });
+  } catch (error) {
+    console.error('Failed to write blocked create audit log:', error);
+  }
 }
 
 export async function GET(request: NextRequest) {
@@ -135,6 +173,14 @@ export async function POST(request: NextRequest) {
   }
 
   try {
+    const { data: actorProfile } = await supabase
+      .from('profiles')
+      .select('full_name, role')
+      .eq('id', user.id)
+      .maybeSingle();
+    const actorName = actorProfile?.full_name?.trim() || user.email || 'Unknown user';
+    const actorRole = actorProfile?.role ?? 'user';
+
     const formData = await request.formData();
 
     const merchantName = String(formData.get('merchant_name') ?? '').trim();
@@ -229,6 +275,58 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const entitlements = await resolveUserEntitlements(user.id);
+
+    if (entitlements.monthlyReceiptLimit !== null) {
+      let usageQuery = supabase
+        .from('receipts')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .gte('created_at', entitlements.billingCycleStart);
+
+      if (entitlements.billingCycleEnd) {
+        usageQuery = usageQuery.lt('created_at', entitlements.billingCycleEnd);
+      }
+
+      const { count: currentCycleReceiptCount, error: countError } = await usageQuery;
+
+      if (countError) {
+        return jsonWithAuthCookies(
+          response,
+          {
+            error: 'Database Read Error',
+            message: countError.message,
+          },
+          { status: 500 }
+        );
+      }
+
+      if (isReceiptLimitReached(currentCycleReceiptCount ?? 0, entitlements.monthlyReceiptLimit)) {
+        await logReceiptCreateBlockedAudit({
+          userId: user.id,
+          actorRole,
+          actorName,
+          plan: entitlements.plan,
+          receiptLimit: entitlements.monthlyReceiptLimit,
+          billingCycleStart: entitlements.billingCycleStart,
+          billingCycleEnd: entitlements.billingCycleEnd,
+          currentCount: currentCycleReceiptCount ?? 0,
+          phase: 'api_precheck',
+        });
+
+        return jsonWithAuthCookies(
+          response,
+          {
+            error: 'Pro subscription required',
+            message: `You have reached the ${entitlements.plan === 'free' ? 'Free' : 'current'} plan limit of ${entitlements.monthlyReceiptLimit} receipts for this billing period. Upgrade to Pro for unlimited uploads.`,
+            code: 'FREE_PLAN_LIMIT_REACHED',
+            upgrade_url: '/pricing',
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const extension = getFileExtension(candidateFile.name, candidateFile.type);
     receiptPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
 
@@ -267,6 +365,37 @@ export async function POST(request: NextRequest) {
     if (insertError) {
       if (receiptPath) {
         await supabase.storage.from(RECEIPTS_BUCKET).remove([receiptPath]);
+      }
+
+      const isLimitReachedDbError =
+        insertError.code === 'P0001' &&
+        (insertError.message?.includes('RECEIPT_LIMIT_REACHED') ||
+          insertError.details?.toLowerCase()?.includes('monthly receipt limit reached'));
+
+      if (isLimitReachedDbError) {
+        await logReceiptCreateBlockedAudit({
+          userId: user.id,
+          actorRole,
+          actorName,
+          plan: entitlements.plan,
+          receiptLimit: entitlements.monthlyReceiptLimit,
+          billingCycleStart: entitlements.billingCycleStart,
+          billingCycleEnd: entitlements.billingCycleEnd,
+          currentCount: 0,
+          phase: 'db_trigger',
+        });
+
+        return jsonWithAuthCookies(
+          response,
+          {
+            error: 'Pro subscription required',
+            message:
+              'You have reached your monthly receipt upload limit. Upgrade to Pro for higher or unlimited uploads.',
+            code: 'FREE_PLAN_LIMIT_REACHED',
+            upgrade_url: '/pricing',
+          },
+          { status: 403 }
+        );
       }
 
       return jsonWithAuthCookies(
