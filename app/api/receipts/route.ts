@@ -370,7 +370,7 @@ export async function POST(request: NextRequest) {
       const isLimitReachedDbError =
         insertError.code === 'P0001' &&
         (insertError.message?.includes('RECEIPT_LIMIT_REACHED') ||
-          insertError.details?.toLowerCase().includes('monthly receipt limit reached'));
+          insertError.details?.toLowerCase()?.includes('monthly receipt limit reached'));
 
       if (isLimitReachedDbError) {
         await logReceiptCreateBlockedAudit({

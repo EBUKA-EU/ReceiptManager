@@ -102,3 +102,7 @@ create trigger enforce_receipt_monthly_limit_before_insert
   before insert on public.receipts
   for each row
   execute procedure public.enforce_receipt_monthly_limit();
+
+-- Support efficient per-user, per-window receipt counts used by the enforcement trigger.
+create index if not exists idx_receipts_user_id_created_at
+  on public.receipts (user_id, created_at);

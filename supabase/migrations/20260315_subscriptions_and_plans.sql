@@ -90,7 +90,7 @@ $$;
 
 drop trigger if exists set_subscription_plan_snapshot on public.subscriptions;
 create trigger set_subscription_plan_snapshot
-  before insert or update of plan_uuid on public.subscriptions
+  before insert or update on public.subscriptions
   for each row
   execute procedure public.sync_subscription_snapshot_fields();
 
@@ -127,8 +127,8 @@ begin
     'free',
     0,
     'active',
-    now(),
-    null
+    date_trunc('month', now() at time zone 'utc') at time zone 'utc',
+    date_trunc('month', now() at time zone 'utc') at time zone 'utc' + interval '1 month'
   )
   on conflict (user_id) do nothing;
 
@@ -183,8 +183,8 @@ select
   p.plan_type,
   p.plan_amount,
   'active',
-  now(),
-  null
+  date_trunc('month', now() at time zone 'utc') at time zone 'utc',
+  date_trunc('month', now() at time zone 'utc') at time zone 'utc' + interval '1 month'
 from auth.users u
 join public.plans p on p.plan_type = 'free'
 where not exists (

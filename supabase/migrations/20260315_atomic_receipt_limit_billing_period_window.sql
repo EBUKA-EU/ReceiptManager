@@ -88,3 +88,11 @@ begin
   return new;
 end;
 $$;
+
+-- Ensure receipts BEFORE INSERT trigger uses the updated enforcement function.
+drop trigger if exists enforce_receipt_billing_period_window_limit on public.receipts;
+
+create trigger enforce_receipt_billing_period_window_limit
+  before insert on public.receipts
+  for each row
+  execute function public.enforce_receipt_billing_period_window_limit();

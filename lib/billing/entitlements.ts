@@ -27,7 +27,7 @@ function normalizePlan(plan: unknown): BillingPlan {
 }
 
 function isMissingSubscriptionsTable(bodyText: string) {
-  return bodyText.includes('42P01') || bodyText.toLowerCase().includes('subscriptions');
+  return bodyText.includes('42P01');
 }
 
 function getDefaultMonthlyLimit(plan: BillingPlan) {
@@ -239,10 +239,28 @@ export async function resolveUserEntitlements(userId: string): Promise<UserEntit
       supabaseUrl,
       serviceRoleKey
     );
-    const billingCycleWindow = resolveBillingCycleWindow(
-      currentSubscription.current_period_start,
-      currentSubscription.current_period_end
-    );
+
+    let billingCycleWindow: { billingCycleStart: string; billingCycleEnd: string | null };
+
+    if (plan === 'free') {
+      // For free plans, derive a bounded calendar-month billing window to avoid
+      // unbounded usage when current_period_end is null in the subscriptions table.
+      const now = new Date();
+      const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0));
+      const nextMonthStart = new Date(
+        Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0, 0)
+      );
+
+      billingCycleWindow = {
+        billingCycleStart: monthStart.toISOString(),
+        billingCycleEnd: nextMonthStart.toISOString(),
+      };
+    } else {
+      billingCycleWindow = resolveBillingCycleWindow(
+        currentSubscription.current_period_start,
+        currentSubscription.current_period_end
+      );
+    }
 
     return {
       plan,

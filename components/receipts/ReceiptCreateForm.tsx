@@ -13,6 +13,13 @@ function getLocalDateString(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function getSafeInternalPath(path: unknown): string | null {
+  if (typeof path !== 'string') return null;
+  // Only allow same-origin relative paths like "/upgrade"; reject protocol-relative or absolute URLs.
+  if (!path.startsWith('/') || path.startsWith('//')) return null;
+  return path;
+}
+
 const RECEIPT_CATEGORIES = [
   'Food & Dining',
   'Groceries',
@@ -208,7 +215,8 @@ export default function ReceiptCreateForm() {
 
       if (!response.ok) {
         setSubmitError(payload.message ?? payload.error ?? 'Failed to create receipt.');
-        setUpgradeUrl(typeof payload.upgrade_url === 'string' ? payload.upgrade_url : null);
+        const safeUpgradeUrl = getSafeInternalPath((payload as any).upgrade_url);
+        setUpgradeUrl(safeUpgradeUrl);
         return;
       }
 
