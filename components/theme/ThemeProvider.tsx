@@ -27,9 +27,14 @@ function getStoredTheme(): Theme {
   return 'system';
 }
 
-function resolveTheme(theme: Theme): 'light' | 'dark' {
-  if (theme === 'system') return getSystemTheme();
-  return theme;
+function getSnapshot(): string {
+  const stored = getStoredTheme();
+  if (stored === 'system') return `system:${getSystemTheme()}`;
+  return stored;
+}
+
+function getServerSnapshot(): string {
+  return 'system:light';
 }
 
 function subscribeToTheme(callback: () => void) {
@@ -45,8 +50,11 @@ function subscribeToTheme(callback: () => void) {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const theme = useSyncExternalStore(subscribeToTheme, getStoredTheme, () => 'system' as Theme);
-  const resolvedTheme = resolveTheme(theme);
+  const snapshot = useSyncExternalStore(subscribeToTheme, getSnapshot, getServerSnapshot);
+  const theme: Theme = snapshot.startsWith('system:') ? 'system' : (snapshot as Theme);
+  const resolvedTheme: 'light' | 'dark' = snapshot.startsWith('system:')
+    ? (snapshot.slice(7) as 'light' | 'dark')
+    : (snapshot as 'light' | 'dark');
 
   const setTheme = useCallback((next: Theme) => {
     localStorage.setItem(STORAGE_KEY, next);
