@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
+import { sanitizeProfileName } from '@/lib/security/sanitize';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
 import type { Database } from '@/lib/supabase/types';
 
@@ -101,7 +102,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   const updates: { full_name?: string } = {};
 
   if (typeof body.full_name === 'string') {
-    const trimmed = body.full_name.trim();
+    // Use shared profile-name sanitizer so admin edits follow the same storage rules everywhere.
+    const trimmed = sanitizeProfileName(body.full_name);
     if (!trimmed) {
       return jsonWithAuthCookies(
         response,

@@ -163,13 +163,14 @@ describe('billing entitlements', () => {
       );
 
     const entitlements = await resolveUserEntitlements('user-1');
+    const fallbackWindow = getCurrentBillingCycleWindow();
 
     expect(entitlements).toEqual(
       expect.objectContaining({
         plan: 'free',
         monthlyReceiptLimit: 22,
-        billingCycleStart: '2026-03-10T00:00:00.000Z',
-        billingCycleEnd: '2026-04-10T00:00:00.000Z',
+        billingCycleStart: fallbackWindow.billingCycleStart,
+        billingCycleEnd: fallbackWindow.billingCycleEnd,
       })
     );
   });

@@ -113,6 +113,7 @@ Open [http://localhost:3000](http://localhost:3000) to see your app.
 | [docs/api-routes.md](docs/api-routes.md)                   | API Route Handlers guide                          |
 | [docs/state-management.md](docs/state-management.md)       | State management options and patterns             |
 | [docs/performance.md](docs/performance.md)                 | Performance optimization guide                    |
+| [docs/security-headers-csp.md](docs/security-headers-csp.md) | Security headers and CSP baseline                 |
 | [docs/accessibility.md](docs/accessibility.md)             | Web accessibility (a11y) guide                    |
 | [docs/deployment-guide.md](docs/deployment-guide.md)       | Deploying to Vercel and other platforms           |
 | [docs/ci-cd-requirements.md](docs/ci-cd-requirements.md)   | CI/CD pipeline explanation                        |
