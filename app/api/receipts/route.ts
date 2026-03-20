@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
+import { sanitizeStoredOptionalText, sanitizeStoredText } from '@/lib/security/sanitize';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
@@ -183,10 +184,15 @@ export async function POST(request: NextRequest) {
 
     const formData = await request.formData();
 
-    const merchantName = String(formData.get('merchant_name') ?? '').trim();
+    // Normalize and sanitize persisted user text fields before validation and insert.
+    const merchantName = sanitizeStoredText(formData.get('merchant_name'), { maxLength: 120 });
     const amountRaw = String(formData.get('amount') ?? '').trim();
-    const category = String(formData.get('category') ?? '').trim();
-    const notes = String(formData.get('notes') ?? '').trim() || null;
+    const category = sanitizeStoredText(formData.get('category'), { maxLength: 80 });
+    // Optional notes are stored as null when empty after sanitization.
+    const notes = sanitizeStoredOptionalText(formData.get('notes'), {
+      maxLength: 2000,
+      preserveNewlines: true,
+    });
     const purchasedAtRaw = String(formData.get('purchased_at') ?? '').trim();
     const amount = Number(amountRaw);
 

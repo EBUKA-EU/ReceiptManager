@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { sanitizeStoredText, sanitizeStoredOptionalText } from '@/lib/security/sanitize';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
@@ -182,7 +183,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     // Validate and normalize merchant name updates.
     if (typeof merchantNameInput === 'string') {
-      const merchantName = merchantNameInput.trim();
+      // Sanitize merchant text to keep stored values consistent and markup-safe.
+      const merchantName = sanitizeStoredText(merchantNameInput, { maxLength: 120 });
       if (!merchantName) {
         return jsonWithAuthCookies(
           response,
@@ -213,7 +215,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     // Allow category updates, but reject empty/null because category is required.
     if (typeof categoryInput === 'string') {
-      const normalizedCategory = categoryInput.trim();
+      // Category values are normalized through the shared sanitizer as well.
+      const normalizedCategory = sanitizeStoredText(categoryInput, { maxLength: 80 });
       if (!normalizedCategory) {
         return jsonWithAuthCookies(
           response,
@@ -240,7 +243,11 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
     // Allow notes updates, including clearing notes to null.
     if (typeof notesInput === 'string') {
-      updates.notes = notesInput.trim() || null;
+      // Preserve line breaks in notes while neutralizing unsafe delimiters.
+      updates.notes = sanitizeStoredOptionalText(notesInput, {
+        maxLength: 2000,
+        preserveNewlines: true,
+      });
     }
 
     if (notesInput === null) {

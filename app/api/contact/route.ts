@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { sanitizeEmail, sanitizeProfileName, sanitizeStoredText } from '@/lib/security/sanitize';
 import type { Database } from '@/lib/supabase/types';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -9,10 +10,6 @@ type ContactPayload = {
   email: string;
   message: string;
 };
-
-function normalizeInput(value: unknown) {
-  return typeof value === 'string' ? value.trim() : '';
-}
 
 function validateContactPayload(payload: ContactPayload) {
   if (!payload.name || payload.name.length < 2 || payload.name.length > 100) {
@@ -47,10 +44,12 @@ export async function POST(request: NextRequest) {
 
     const body = (await request.json()) as Partial<ContactPayload>;
 
+    // Sanitize and normalize all persisted text fields in one consistent pass.
     const payload: ContactPayload = {
-      name: normalizeInput(body.name),
-      email: normalizeInput(body.email).toLowerCase(),
-      message: normalizeInput(body.message),
+      name: sanitizeProfileName(body.name),
+      email: sanitizeEmail(body.email),
+      // Preserve intentional line breaks in support messages while neutralizing markup.
+      message: sanitizeStoredText(body.message, { maxLength: 2000, preserveNewlines: true }),
     };
 
     const validationError = validateContactPayload(payload);
