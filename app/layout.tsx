@@ -61,7 +61,7 @@ export default async function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){var s=localStorage.getItem('receipt-manager-theme');var d=window.matchMedia('(prefers-color-scheme: dark)').matches;var dark=s==='dark'||(s!=='light'&&d);document.documentElement.classList.toggle('dark',!!dark);})();`,
+            __html: `(function(){var dark=false;try{var s=window.localStorage.getItem('receipt-manager-theme');var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;dark=s==='dark'||(s!=='light'&&d);}catch(e){var d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;dark=!!d;}document.documentElement.classList.toggle('dark',!!dark);})();`,
           }}
         />
       </head>
