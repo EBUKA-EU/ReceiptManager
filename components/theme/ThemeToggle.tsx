@@ -95,14 +95,12 @@ export default function ThemeToggle() {
       </button>
       {open && (
         <div
-          role="menu"
           className="absolute right-0 top-full z-50 mt-1 min-w-[8rem] rounded-lg border border-border bg-background py-1 shadow-lg"
         >
           {themes.map((t) => (
             <button
               key={t.value}
               type="button"
-              role="menuitem"
               onClick={() => {
                 setTheme(t.value);
                 setOpen(false);
