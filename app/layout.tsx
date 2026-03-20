@@ -22,6 +22,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
+import ThemeProvider from '@/components/theme/ThemeProvider';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 // --- Font Configuration ---
@@ -56,11 +57,20 @@ export default async function RootLayout({
   } = await supabase.auth.getUser();
 
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){var s=localStorage.getItem('receipt-manager-theme');var d=window.matchMedia('(prefers-color-scheme: dark)').matches;var dark=s==='dark'||(s!=='light'&&d);document.documentElement.classList.toggle('dark',!!dark);})();`,
+          }}
+        />
+      </head>
       <body className="font-sans antialiased">
-        <Navbar initialIsAuthenticated={Boolean(user)} />
-        <main className="min-h-screen">{children}</main>
-        <Footer />
+        <ThemeProvider>
+          <Navbar initialIsAuthenticated={Boolean(user)} />
+          <main className="min-h-screen">{children}</main>
+          <Footer />
+        </ThemeProvider>
       </body>
     </html>
   );

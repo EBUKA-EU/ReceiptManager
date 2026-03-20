@@ -22,6 +22,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import type { User } from '@supabase/supabase-js';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import ThemeToggle from '@/components/theme/ThemeToggle';
 
 export default function Navbar({ initialIsAuthenticated }: { initialIsAuthenticated: boolean }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -172,6 +173,7 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
 
           {/* --- Desktop Auth Buttons --- */}
           <div className="hidden items-center gap-4 md:flex">
+            <ThemeToggle />
             {isAuthenticated ? (
               <>
                 <Link
@@ -273,6 +275,9 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
         {mobileMenuOpen && (
           <div className="border-t border-border pb-4 md:hidden">
             <div className="flex flex-col gap-2 pt-4">
+              <div className="px-3 py-2">
+                <ThemeToggle />
+              </div>
               <Link
                 href="/"
                 className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
