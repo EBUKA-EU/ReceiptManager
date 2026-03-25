@@ -42,6 +42,7 @@ export async function GET(request: NextRequest) {
 
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription',
+    client_reference_id: user.id,
     customer_email: user.email ?? undefined,
     success_url: `${appUrl}/pricing/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${appUrl}/pricing?checkout=cancelled`,
@@ -49,6 +50,12 @@ export async function GET(request: NextRequest) {
     metadata: {
       plan: 'pro',
       user_id: user.id,
+    },
+    subscription_data: {
+      metadata: {
+        plan: 'pro',
+        user_id: user.id,
+      },
     },
     line_items: stripePriceIdPro
       ? [
