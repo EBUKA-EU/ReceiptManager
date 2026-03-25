@@ -33,12 +33,21 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
 
   // Use shared role resolver to keep role checks consistent across server code.
   const userRole = await resolveUserRole(supabase, user);
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('plan_type, billing_state, subscription_status, subscription_current_period_end')
+    .eq('id', user.id)
+    .maybeSingle();
 
   // Derive role capabilities and selected view.
   const isAdmin = userRole === 'admin';
   // Non-admin users are forced into the user view even if they try ?view=admin.
   const activeView = isAdmin && view === 'admin' ? 'admin' : 'user';
   const isAdminView = activeView === 'admin';
+  const planType = profile?.plan_type ?? 'free';
+  const billingState = profile?.billing_state ?? planType;
+  const subscriptionStatus = profile?.subscription_status ?? 'active';
+  const isPaidPlan = planType === 'pro' || planType === 'enterprise';
 
   return (
     <div className="px-4 py-10 sm:px-6 lg:px-8">
@@ -216,17 +225,30 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
           <div className="mt-4">
             <div className="flex items-center gap-3">
               <span className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-                Free Plan
+                {planType.charAt(0).toUpperCase() + planType.slice(1)} Plan
+              </span>
+              <span className="inline-flex items-center rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground">
+                {subscriptionStatus}
               </span>
             </div>
             <p className="mt-4 text-sm text-muted-foreground">
-              You are currently on the Free plan. Upgrade to unlock premium features.
+              {billingState === 'cancelled'
+                ? `Your ${planType} subscription has been cancelled and is currently ${subscriptionStatus}.`
+                : isPaidPlan
+                  ? `Your ${planType} subscription is currently ${subscriptionStatus}.`
+                  : 'You are currently on the Free plan. Upgrade to unlock premium features.'}
             </p>
+            {profile?.subscription_current_period_end && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Current billing period ends on{' '}
+                {new Date(profile.subscription_current_period_end).toLocaleDateString()}.
+              </p>
+            )}
             <Link
               href="/pricing"
               className="mt-4 inline-block rounded-lg bg-primary px-6 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
             >
-              Upgrade to Pro
+              {isPaidPlan ? 'Manage Plan' : 'Upgrade to Pro'}
             </Link>
           </div>
         </section>
