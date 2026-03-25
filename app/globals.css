@@ -22,8 +22,10 @@
   --primary-foreground: #ffffff;
   --accent: #16a34a;
   --muted: #f5f5f5;
-  --muted-foreground: #737373;
+  /* ~4.5:1 on white for secondary text (WCAG AA body) */
+  --muted-foreground: #525252;
   --border: #e5e5e5;
+  --ring: #16a34a;
 }
 
 /* --- Tailwind Theme Integration --- */
@@ -38,27 +40,24 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-ring: var(--ring);
   --font-sans: var(--font-inter);
 }
 
 /* --- Dark Mode --- */
-/* STUDENT: Dark mode is an enhancement. Uncomment and customize the
-   dark mode colors below when you're ready to implement it.
-   See /docs/styling.md and STRETCH_GOALS.md for guidance. */
-/*
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --primary: #256d9e;
-    --primary-foreground: #ffffff;
-    --accent: #22c55e;
-    --muted: #262626;
-    --muted-foreground: #a3a3a3;
-    --border: #404040;
-  }
+/* Class-based dark mode: next-themes adds .dark to <html>. */
+:root.dark {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --primary: #22c55e;
+  --primary-foreground: #ffffff;
+  --accent: #22c55e;
+  --muted: #262626;
+  /* Stronger contrast on near-black for secondary text (WCAG AA) */
+  --muted-foreground: #c4c4c4;
+  --border: #404040;
+  --ring: #4ade80;
 }
-*/
 
 /* --- Base Styles --- */
 body {

@@ -22,6 +22,7 @@ import { Inter } from 'next/font/google';
 import './globals.css';
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
+import ThemeProviders from '@/components/theme/ThemeProviders';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 // --- Font Configuration ---
@@ -56,11 +57,13 @@ export default async function RootLayout({
   } = await supabase.auth.getUser();
 
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body className="font-sans antialiased">
-        <Navbar initialIsAuthenticated={Boolean(user)} />
-        <main className="min-h-screen">{children}</main>
-        <Footer />
+        <ThemeProviders>
+          <Navbar initialIsAuthenticated={Boolean(user)} />
+          <main className="min-h-screen">{children}</main>
+          <Footer />
+        </ThemeProviders>
       </body>
     </html>
   );
