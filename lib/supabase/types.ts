@@ -16,6 +16,8 @@ export type PlanType = 'free' | 'pro' | 'enterprise';
 
 export type SubscriptionStatus = 'active' | 'trialing' | 'past_due' | 'canceled' | 'incomplete';
 
+export type BillingState = PlanType | 'cancelled';
+
 export interface Database {
   public: {
     Tables: {
@@ -98,6 +100,10 @@ export interface Database {
           avatar_url: string | null;
           role: AppRole;
           plan_type: PlanType;
+          billing_state: BillingState;
+          subscription_status: SubscriptionStatus;
+          subscription_current_period_start: string | null;
+          subscription_current_period_end: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -107,6 +113,10 @@ export interface Database {
           avatar_url?: string | null;
           role?: AppRole;
           plan_type?: PlanType;
+          billing_state?: BillingState;
+          subscription_status?: SubscriptionStatus;
+          subscription_current_period_start?: string | null;
+          subscription_current_period_end?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -115,6 +125,10 @@ export interface Database {
           avatar_url?: string | null;
           role?: AppRole;
           plan_type?: PlanType;
+          billing_state?: BillingState;
+          subscription_status?: SubscriptionStatus;
+          subscription_current_period_start?: string | null;
+          subscription_current_period_end?: string | null;
           updated_at?: string;
         };
         Relationships: [];

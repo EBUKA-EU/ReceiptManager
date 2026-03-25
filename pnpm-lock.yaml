@@ -44,9 +44,12 @@ importers:
       stripe:
         specifier: ^18.4.0
         version: 18.5.0(@types/node@20.19.33)
+<<<<<<< HEAD
       tailwind-merge:
         specifier: ^3.5.0
         version: 3.5.0
+=======
+>>>>>>> 85254fb91250e92bc9295b9d57eb25971d65cd37
     devDependencies:
       '@commitlint/cli':
         specifier: ^20
