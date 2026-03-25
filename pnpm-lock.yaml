@@ -41,9 +41,9 @@ importers:
       react-dom:
         specifier: 19.2.3
         version: 19.2.3(react@19.2.3)
-      stripe:
-        specifier: ^18.4.0
-        version: 18.5.0(@types/node@20.19.33)
+      tailwind-merge:
+        specifier: ^3.5.0
+        version: 3.5.0
     devDependencies:
       '@commitlint/cli':
         specifier: ^20
