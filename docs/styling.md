@@ -149,6 +149,8 @@ Dark mode is listed as a **stretch goal** in `STRETCH_GOALS.md`. Here's an overv
 
 3. **For a toggle button** (not just system preference), you'll need to manage a theme state. Consider libraries like `next-themes` for this.
 
+**In this app:** Theme switching uses [`next-themes`](https://github.com/pacocoursey/next-themes) (`components/theme/ThemeProviders.tsx`, `components/theme/ThemeToggle.tsx`) with shadcn-style Radix components in `components/ui/`. Preferences are stored under the `receipt-manager-theme` localStorage key.
+
 ## Useful Resources
 
 - [Tailwind CSS Documentation](https://tailwindcss.com/docs)
