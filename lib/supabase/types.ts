@@ -2,6 +2,21 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type AppRole = 'user' | 'admin' | 'owner';
 
+/** Possible AI validation states for a receipt (issue #87). */
+export type ReceiptValidationStatus = 'pending' | 'valid' | 'invalid';
+
+/**
+ * AI-extracted fields stored in the ai_extracted_data JSONB column.
+ * All fields are optional — extraction may be partial depending on file quality.
+ */
+export interface ReceiptAiExtractedData {
+  merchant_name?: string;
+  amount?: number;
+  currency?: string;
+  date?: string;
+  [key: string]: Json | undefined;
+}
+
 export type AppPermission =
   | 'admin.dashboard.read'
   | 'profiles.read.non_admin'
@@ -174,6 +189,11 @@ export interface Database {
           deleted_at: string | null;
           deleted_by: string | null;
           delete_reason: string | null;
+          // AI validation fields (issue #87)
+          validation_status: ReceiptValidationStatus;
+          validation_reason: string | null;
+          validated_at: string | null;
+          ai_extracted_data: ReceiptAiExtractedData;
         };
         Insert: {
           id?: string;
@@ -190,6 +210,10 @@ export interface Database {
           deleted_at?: string | null;
           deleted_by?: string | null;
           delete_reason?: string | null;
+          validation_status?: ReceiptValidationStatus;
+          validation_reason?: string | null;
+          validated_at?: string | null;
+          ai_extracted_data?: ReceiptAiExtractedData;
         };
         Update: {
           merchant_name?: string;
@@ -203,6 +227,10 @@ export interface Database {
           deleted_at?: string | null;
           deleted_by?: string | null;
           delete_reason?: string | null;
+          validation_status?: ReceiptValidationStatus;
+          validation_reason?: string | null;
+          validated_at?: string | null;
+          ai_extracted_data?: ReceiptAiExtractedData;
         };
         Relationships: [
           {
