@@ -20,10 +20,7 @@
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
-import Navbar from '@/components/layout/Navbar';
-import Footer from '@/components/layout/Footer';
 import ThemeProviders from '@/components/theme/ThemeProviders';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 // --- Font Configuration ---
 // next/font automatically optimizes fonts — no external requests at runtime.
@@ -46,24 +43,15 @@ export const metadata: Metadata = {
     'Track, organize, and manage your receipts in one place. Simplify expenses and stay on top of spending.',
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body className="font-sans antialiased">
-        <ThemeProviders>
-          <Navbar initialIsAuthenticated={Boolean(user)} />
-          <main className="min-h-screen">{children}</main>
-          <Footer />
-        </ThemeProviders>
+        <ThemeProviders>{children}</ThemeProviders>
       </body>
     </html>
   );

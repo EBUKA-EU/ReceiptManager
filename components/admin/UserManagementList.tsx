@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 export type ManagedUser = {
   id: string;
   full_name: string | null;
+  email: string;
   role: string;
   created_at: string;
   updated_at: string;
@@ -13,7 +14,7 @@ export type ManagedUser = {
 
 type Props = {
   initialUsers: ManagedUser[];
-  actorRole: 'admin' | 'owner';
+  enableRoleActions?: boolean;
 };
 
 function formatDate(value: string) {
@@ -26,7 +27,7 @@ function formatDate(value: string) {
   });
 }
 
-export default function UserManagementList({ initialUsers, actorRole }: Props) {
+export default function UserManagementList({ initialUsers, enableRoleActions = false }: Props) {
   const router = useRouter();
   const [users, setUsers] = useState(initialUsers);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -120,49 +121,47 @@ export default function UserManagementList({ initialUsers, actorRole }: Props) {
           <thead>
             <tr className="border-b border-border">
               <th className="pb-3 font-medium text-muted-foreground">Name</th>
-              <th className="pb-3 font-medium text-muted-foreground">Role</th>
-              <th className="pb-3 font-medium text-muted-foreground">Joined</th>
+              <th className="pb-3 font-medium text-muted-foreground">Email</th>
+              {enableRoleActions && (
+                <th className="pb-3 font-medium text-muted-foreground">Role</th>
+              )}
               <th className="pb-3 font-medium text-muted-foreground">Actions</th>
             </tr>
           </thead>
           <tbody>
             {users.length > 0 ? (
               users.map((profile) => {
-                const isAdminOrOwner = profile.role === 'admin' || profile.role === 'owner';
-                const canEdit = actorRole === 'owner' || !isAdminOrOwner;
-                const canChangeRole = actorRole === 'owner' && profile.role !== 'owner';
-
                 return (
                   <tr key={profile.id} className="border-b border-border last:border-0">
                     <td className="py-3 text-foreground">
                       {profile.full_name?.trim() || 'Unnamed user'}
                     </td>
-                    <td className="py-3">
-                      <span
-                        className={`rounded-full px-2 py-1 text-xs font-medium ${
-                          isAdminOrOwner
-                            ? 'bg-primary/10 text-primary'
-                            : 'bg-muted text-muted-foreground'
-                        }`}
-                      >
-                        {profile.role}
-                      </span>
-                    </td>
-                    <td className="py-3 text-muted-foreground">{formatDate(profile.created_at)}</td>
+                    <td className="py-3 text-muted-foreground">{profile.email}</td>
+                    {enableRoleActions && (
+                      <td className="py-3">
+                        <span
+                          className={`rounded-full px-2 py-1 text-xs font-medium ${
+                            profile.role === 'admin' || profile.role === 'owner'
+                              ? 'bg-primary/10 text-primary'
+                              : 'bg-muted text-muted-foreground'
+                          }`}
+                        >
+                          {profile.role}
+                        </span>
+                      </td>
+                    )}
                     <td className="py-3">
                       <div className="flex gap-2">
-                        {canEdit && (
-                          <button
-                            onClick={() => {
-                              setEditTarget(profile);
-                              setEditName(profile.full_name ?? '');
-                            }}
-                            className="rounded-lg bg-muted px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
-                          >
-                            Edit
-                          </button>
-                        )}
-                        {canChangeRole && (
+                        <button
+                          onClick={() => {
+                            setEditTarget(profile);
+                            setEditName(profile.full_name ?? '');
+                          }}
+                          className="rounded-lg bg-muted px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
+                        >
+                          Edit
+                        </button>
+                        {enableRoleActions && profile.role !== 'owner' && (
                           <button
                             onClick={() => setRoleTarget(profile)}
                             disabled={actionLoading === profile.id}
@@ -171,9 +170,6 @@ export default function UserManagementList({ initialUsers, actorRole }: Props) {
                             {profile.role === 'admin' ? 'Revoke Admin' : 'Grant Admin'}
                           </button>
                         )}
-                        {!canEdit && !canChangeRole && (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
                       </div>
                     </td>
                   </tr>
@@ -181,7 +177,7 @@ export default function UserManagementList({ initialUsers, actorRole }: Props) {
               })
             ) : (
               <tr>
-                <td className="py-4 text-muted-foreground" colSpan={4}>
+                <td className="py-4 text-muted-foreground" colSpan={enableRoleActions ? 4 : 3}>
                   No users to display.
                 </td>
               </tr>
@@ -231,7 +227,7 @@ export default function UserManagementList({ initialUsers, actorRole }: Props) {
       )}
 
       {/* Role change confirmation modal (owner only) */}
-      {roleTarget && (
+      {enableRoleActions && roleTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <div className="mx-4 w-full max-w-md rounded-xl border border-border bg-background p-6 shadow-lg">
             <h3 className="text-lg font-semibold text-foreground">

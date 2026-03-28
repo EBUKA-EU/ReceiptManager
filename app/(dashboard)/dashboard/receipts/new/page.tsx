@@ -30,10 +30,10 @@ export default async function NewReceiptPage() {
             </p>
           </div>
           <Link
-            href="/dashboard"
+            href="/dashboard/receipts"
             className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
-            Back to dashboard
+            Back to Receipts
           </Link>
         </div>
 

@@ -68,7 +68,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   // Verify receipt exists and is currently soft-deleted
   const { data: receipt, error: fetchError } = await supabase
     .from('receipts')
-    .select('id, deleted_at, merchant_name')
+    .select('id, user_id, deleted_at, merchant_name')
     .eq('id', receiptId)
     .maybeSingle();
 
@@ -124,14 +124,19 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   // Write audit log via service role
   const serviceClient = createServiceRoleClient();
+  const { data: targetProfile } = await serviceClient
+    .from('profiles')
+    .select('full_name')
+    .eq('id', receipt.user_id)
+    .maybeSingle();
   await serviceClient.from('audit_logs').insert({
     actor_user_id: user.id,
     actor_role: actorRole,
     actor_name: actorName,
     action: 'receipt.restore',
-    target_type: 'receipt',
-    target_id: receiptId,
-    target_name: receipt.merchant_name,
+    target_type: 'user',
+    target_id: receipt.user_id,
+    target_name: targetProfile?.full_name?.trim() || 'Unnamed user',
     reason: `Restored soft-deleted receipt from ${receipt.merchant_name}`,
   });
 

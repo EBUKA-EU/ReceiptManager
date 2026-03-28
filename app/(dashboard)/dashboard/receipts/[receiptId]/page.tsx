@@ -124,10 +124,10 @@ export default async function ReceiptDetailsPage({ params }: ReceiptDetailsPageP
           </div>
           <div className="flex items-center gap-2">
             <Link
-              href="/dashboard"
+              href="/dashboard/receipts"
               className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
             >
-              Back to dashboard
+              Back to Receipts
             </Link>
             <Link
               href={`/dashboard/receipts/${receipt.id}/edit`}

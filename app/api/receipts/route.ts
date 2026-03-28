@@ -74,9 +74,9 @@ async function logReceiptCreateBlockedAudit(params: {
       actor_role: params.actorRole,
       actor_name: params.actorName,
       action: 'receipt.create.blocked_limit',
-      target_type: 'receipt',
-      target_id: 'n/a',
-      target_name: 'receipt_create_attempt',
+      target_type: 'user',
+      target_id: params.userId,
+      target_name: params.actorName,
       reason: `Receipt create blocked by plan limit during ${params.phase}.`,
       metadata: {
         plan: params.plan,

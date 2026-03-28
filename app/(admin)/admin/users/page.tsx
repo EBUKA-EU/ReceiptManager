@@ -1,17 +1,20 @@
-import type { Metadata } from 'next';
-import Link from 'next/link';
+﻿import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
+import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import UserManagementList, { type ManagedUser } from '@/components/admin/UserManagementList';
+import UsersTable, { type UserTableRow } from '@/components/admin/UsersTable';
+import PageHeader from '@/components/dashboard/PageHeader';
+import SectionCard from '@/components/dashboard/SectionCard';
 
 export const metadata: Metadata = {
-  title: 'User Management — Admin',
-  description: 'Manage user profiles and roles.',
+  title: 'Users — Admin',
+  description: 'Browse all users and account activity metadata.',
 };
 
 export default async function AdminUsersPage() {
   const supabase = await createServerSupabaseClient();
+  const adminClient = createServiceRoleClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -37,49 +40,47 @@ export default async function AdminUsersPage() {
   }
 
   const { data: users } = await query;
+  const { data: authUsersData } = await adminClient.auth.admin.listUsers({
+    page: 1,
+    perPage: 1000,
+  });
 
-  const managedUsers: ManagedUser[] = (users ?? []).map((u) => ({
+  // Fetch receipt counts per user
+  const { data: receiptCounts } = await supabase.from('receipts').select('user_id');
+
+  const emailByUserId: Record<string, string> = {};
+  for (const authUser of authUsersData?.users ?? []) {
+    emailByUserId[authUser.id] = authUser.email ?? '';
+  }
+
+  const receiptCountByUser: Record<string, number> = {};
+  for (const row of receiptCounts ?? []) {
+    receiptCountByUser[row.user_id] = (receiptCountByUser[row.user_id] ?? 0) + 1;
+  }
+
+  const tableUsers: UserTableRow[] = (users ?? []).map((u) => ({
     id: u.id,
     full_name: u.full_name,
+    email: emailByUserId[u.id] ?? '',
     role: u.role,
+    receipt_count: receiptCountByUser[u.id] ?? 0,
     created_at: u.created_at,
-    updated_at: u.updated_at,
   }));
 
   return (
-    <div className="px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">User Management</h1>
-            <p className="mt-2 text-muted-foreground">
-              {userRole === 'owner'
-                ? 'Manage all user profiles and admin roles.'
-                : 'View and edit non-admin user profiles.'}
-            </p>
-          </div>
-          <Link
-            href="/admin/dashboard"
-            className="rounded-lg bg-muted px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/80"
-          >
-            &larr; Back to Dashboard
-          </Link>
-          {userRole === 'owner' && (
-            <Link
-              href="/owner/dashboard"
-              className="rounded-lg border border-primary bg-background px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/10"
-            >
-              Owner Dashboard
-            </Link>
-          )}
-        </div>
-
-        <div className="mt-8 rounded-xl border border-border bg-background p-6">
-          <UserManagementList
-            initialUsers={managedUsers}
-            actorRole={userRole as 'admin' | 'owner'}
-          />
-        </div>
+    <div className="px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-8">
+        <PageHeader
+          title="Users"
+          description={
+            userRole === 'owner'
+              ? 'Browse all users with email, role, receipt count, and join date.'
+              : 'Browse non-admin users with email, receipt count, and join date.'
+          }
+        />
+        <SectionCard title="Users">
+          <UsersTable users={tableUsers} />
+        </SectionCard>
       </div>
     </div>
   );

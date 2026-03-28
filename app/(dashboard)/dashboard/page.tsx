@@ -1,11 +1,15 @@
-// Main authenticated dashboard page.
+// Main authenticated dashboard page — overview metrics and recent receipts.
 
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import ReceiptList, { type ReceiptListItem } from '@/components/receipts/ReceiptList';
+import { getUserDashboardData } from '@/lib/dashboard/user-queries';
+import ReceiptList from '@/components/receipts/ReceiptList';
+import AnalyticsCard from '@/components/dashboard/AnalyticsCard';
+import EmptyState from '@/components/dashboard/EmptyState';
+import PageHeader from '@/components/dashboard/PageHeader';
+import SectionCard from '@/components/dashboard/SectionCard';
 
 export const metadata: Metadata = {
   title: 'Dashboard',
@@ -19,182 +23,131 @@ function formatAmount(value: number, currency: string) {
   }).format(value);
 }
 
-export default async function DashboardPage() {
-  // Create a server-side Supabase client so we can read session and user data.
-  const supabase = await createServerSupabaseClient();
+function formatRelativeTime(value: string) {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  const diffMs = Date.now() - parsed.getTime();
+  const diffMinutes = Math.floor(diffMs / (1000 * 60));
+  if (diffMinutes < 1) return 'just now';
+  if (diffMinutes < 60) return `${diffMinutes}m ago`;
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) return `${diffDays}d ago`;
+  const diffMonths = Math.floor(diffDays / 30);
+  return diffMonths < 12 ? `${diffMonths}mo ago` : `${Math.floor(diffMonths / 12)}y ago`;
+}
 
-  // Resolve the currently authenticated user for route protection.
+export default async function DashboardPage() {
+  const supabase = await createServerSupabaseClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Guard the dashboard route so only logged-in users can access it.
   if (!user) {
     redirect('/login');
   }
 
-  // Fetch only this user's receipts, newest first, for the list component.
-  const { data: receipts, error: receiptsError } = await supabase
-    .from('receipts')
-    .select('id, merchant_name, amount, category, purchased_at, currency')
-    .eq('user_id', user.id)
-    .is('deleted_at', null)
-    .order('purchased_at', { ascending: false });
+  const { receipts, activityFeed, metrics } = await getUserDashboardData(supabase, user.id);
 
-  if (receiptsError) {
-    console.error('Failed to load receipts for dashboard:', receiptsError);
-    throw new Error('Failed to load receipts');
-  }
-
-  // Normalize nullable query output into the exact client component input type.
-  const safeReceipts: ReceiptListItem[] = (receipts ?? []).map((receipt) => ({
-    id: receipt.id,
-    merchant_name: receipt.merchant_name,
-    amount: receipt.amount,
-    category: receipt.category,
-    purchased_at: receipt.purchased_at,
-    currency: receipt.currency,
-  }));
-
-  const entitlements = await resolveUserEntitlements(user.id);
-  let usageQuery = supabase
-    .from('receipts')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-    .gte('created_at', entitlements.billingCycleStart);
-
-  if (entitlements.billingCycleEnd) {
-    usageQuery = usageQuery.lt('created_at', entitlements.billingCycleEnd);
-  }
-
-  const { count: usedThisMonthCount, error: usageCountError } = await usageQuery;
-
-  if (usageCountError) {
-    console.error('Failed to load monthly receipt usage:', usageCountError);
-    throw new Error('Failed to load monthly receipt usage');
-  }
-
-  const usedThisMonth = usedThisMonthCount ?? 0;
-  const hasReceiptLimit = entitlements.monthlyReceiptLimit !== null;
-  const isReceiptCreateBlocked = isReceiptLimitReached(
+  const {
+    totalReceipts,
+    primaryCurrency,
+    thisMonthSpend,
+    totalSpend,
+    topCategory,
+    receiptsInOtherCurrencies,
     usedThisMonth,
-    entitlements.monthlyReceiptLimit
-  );
+    entitlements,
+  } = metrics;
 
-  // Compute metrics from the authenticated user's receipts (Closes #39).
-  // For spend totals, sum only receipts in the primary currency to avoid
-  // mixing currencies (e.g. 50 EUR + 100 USD would incorrectly show as "$150").
-  const currencyCounts = safeReceipts.reduce<Record<string, number>>((acc, r) => {
-    const c = r.currency || 'USD';
-    acc[c] = (acc[c] ?? 0) + 1;
-    return acc;
-  }, {});
-  const primaryCurrency =
-    Object.entries(currencyCounts).sort(([, a], [, b]) => b - a)[0]?.[0] ?? 'USD';
-
-  const primaryReceipts = safeReceipts.filter((r) => (r.currency || 'USD') === primaryCurrency);
-  const receiptsInOtherCurrencies = safeReceipts.length - primaryReceipts.length;
-
-  const totalReceipts = safeReceipts.length;
-  const totalSpend = primaryReceipts.reduce((sum, r) => sum + r.amount, 0);
-
-  const now = new Date();
-  const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const thisMonthSpend = primaryReceipts.reduce((sum, r) => {
-    const purchasedAt = new Date(r.purchased_at);
-    return purchasedAt >= thisMonthStart ? sum + r.amount : sum;
-  }, 0);
-
-  // Top category by total spend in primary currency only.
-  const categoryTotals = primaryReceipts.reduce<Record<string, number>>((acc, r) => {
-    const cat = r.category?.trim() || 'Uncategorized';
-    acc[cat] = (acc[cat] ?? 0) + r.amount;
-    return acc;
-  }, {});
-  const topCategory = Object.entries(categoryTotals).sort(([, a], [, b]) => b - a)[0]?.[0] ?? '—';
+  const hasReceiptLimit = entitlements.monthlyReceiptLimit !== null;
+  const currencyLabel = primaryCurrency ? `(${primaryCurrency})` : '';
+  const currencyNote =
+    receiptsInOtherCurrencies > 0
+      ? `${receiptsInOtherCurrencies} receipt${receiptsInOtherCurrencies !== 1 ? 's' : ''} in other currencies excluded`
+      : undefined;
 
   return (
-    <div className="px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        {/* --- Header --- */}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
-            <p className="mt-2 text-muted-foreground">
-              Welcome back, {user.email}. Here&apos;s an overview of your receipts.
-            </p>
-            {hasReceiptLimit && entitlements.monthlyReceiptLimit !== null && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                Billing period uploads used: {usedThisMonth} / {entitlements.monthlyReceiptLimit}
-              </p>
-            )}
-          </div>
-          {isReceiptCreateBlocked ? (
-            <div className="flex flex-col items-end gap-2">
-              <button
-                type="button"
-                disabled
-                className="cursor-not-allowed rounded-lg bg-muted px-4 py-2 text-sm font-medium text-muted-foreground"
-                aria-disabled="true"
-              >
-                + Add receipt
-              </button>
-              <Link href="/pricing" className="text-xs font-medium text-primary hover:underline">
-                Limit reached. Upgrade to Pro
+    <div className="px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-8">
+        <PageHeader
+          title="Dashboard"
+          description={`Welcome back, ${user.email}. Here's an overview of your receipts.${
+            hasReceiptLimit && entitlements.monthlyReceiptLimit !== null
+              ? ` · Billing period: ${usedThisMonth} / ${entitlements.monthlyReceiptLimit} uploads used`
+              : ''
+          }`}
+        />
+
+        {/* Stat Cards */}
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <AnalyticsCard label="Total Receipts" value={totalReceipts} />
+          <AnalyticsCard
+            label={`This Month ${currencyLabel}`}
+            value={formatAmount(thisMonthSpend, primaryCurrency)}
+            note={currencyNote}
+          />
+          <AnalyticsCard label="Top Category" value={topCategory} />
+          <AnalyticsCard
+            label={`Total Spend ${currencyLabel}`}
+            value={formatAmount(totalSpend, primaryCurrency)}
+            note={currencyNote}
+          />
+        </div>
+
+        {/* Recent Receipts */}
+        <SectionCard title="Recent Receipts">
+          <ReceiptList initialReceipts={receipts.slice(0, 5)} />
+          {receipts.length > 5 && (
+            <p className="mt-4 text-sm text-muted-foreground">
+              To view all receipts, go to{' '}
+              <Link href="/dashboard/receipts" className="font-medium text-primary hover:underline">
+                Receipts
               </Link>
-            </div>
-          ) : (
-            <Link
-              href="/dashboard/receipts/new"
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              + Add receipt
-            </Link>
+              .
+            </p>
           )}
-        </div>
+        </SectionCard>
 
-        {/* --- Stat Cards --- */}
-        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-border bg-background p-6">
-            <p className="text-sm font-medium text-muted-foreground">Total Receipts</p>
-            <p className="mt-2 text-3xl font-bold text-foreground">{totalReceipts}</p>
-          </div>
-          <div className="rounded-xl border border-border bg-background p-6">
-            <p className="text-sm font-medium text-muted-foreground">
-              This Month {primaryCurrency && `(${primaryCurrency})`}
-            </p>
-            <p className="mt-2 text-3xl font-bold text-foreground">
-              {formatAmount(thisMonthSpend, primaryCurrency)}
-            </p>
-            {receiptsInOtherCurrencies > 0 && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {receiptsInOtherCurrencies} receipt
-                {receiptsInOtherCurrencies !== 1 ? 's' : ''} in other currencies excluded
-              </p>
-            )}
-          </div>
-          <div className="rounded-xl border border-border bg-background p-6">
-            <p className="text-sm font-medium text-muted-foreground">Top Category</p>
-            <p className="mt-2 text-3xl font-bold text-foreground">{topCategory}</p>
-          </div>
-          <div className="rounded-xl border border-border bg-background p-6">
-            <p className="text-sm font-medium text-muted-foreground">
-              Total Spend {primaryCurrency && `(${primaryCurrency})`}
-            </p>
-            <p className="mt-2 text-3xl font-bold text-foreground">
-              {formatAmount(totalSpend, primaryCurrency)}
-            </p>
-            {receiptsInOtherCurrencies > 0 && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {receiptsInOtherCurrencies} receipt
-                {receiptsInOtherCurrencies !== 1 ? 's' : ''} in other currencies excluded
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Render existing receipts with empty state + edit/delete actions. */}
-        <ReceiptList initialReceipts={safeReceipts} />
+        <SectionCard title="Recent Activity">
+          {activityFeed.length > 0 ? (
+            <>
+              <ul className="space-y-3">
+                {activityFeed.slice(0, 5).map((activity) => (
+                  <li
+                    key={activity.id}
+                    className="flex items-center gap-4 rounded-lg bg-muted/50 p-4"
+                  >
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm">
+                      {activity.type === 'signup' ? '👤' : '🧾'}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-foreground">{activity.description}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {formatRelativeTime(activity.timestamp)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {activityFeed.length > 5 && (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  To view all activities, go to{' '}
+                  <Link
+                    href="/dashboard/activity"
+                    className="font-medium text-primary hover:underline"
+                  >
+                    My Activities
+                  </Link>
+                  .
+                </p>
+              )}
+            </>
+          ) : (
+            <EmptyState message="No activity recorded yet." />
+          )}
+        </SectionCard>
       </div>
     </div>
   );
