@@ -20,17 +20,18 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import type { User } from '@supabase/supabase-js';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import ThemeToggle from '@/components/theme/ThemeToggle';
 
-export default function Navbar({ initialIsAuthenticated }: { initialIsAuthenticated: boolean }) {
+export default function Navbar({
+  initialIsAuthenticated,
+  hideProfile = false,
+}: {
+  initialIsAuthenticated: boolean;
+  hideProfile?: boolean;
+}) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(initialIsAuthenticated);
-  // Tracks whether the current authenticated user can see admin navigation links.
-  const [isAdmin, setIsAdmin] = useState(false);
-  // Tracks whether the current authenticated user is an owner (super-admin).
-  const [isOwner, setIsOwner] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const router = useRouter();
@@ -39,64 +40,16 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
   useEffect(() => {
     let mounted = true;
 
-    // Resolves admin status from auth metadata with DB fallback for consistency.
-    const setAdminStatusForUser = async (user: User | null) => {
-      if (!user) {
-        if (mounted) {
-          setIsAdmin(false);
-        }
-        return;
-      }
-
-      let userRole = user.app_metadata?.role;
-      const normalizedRole = typeof userRole === 'string' ? userRole.trim().toLowerCase() : null;
-      const hasValidMetadataRole =
-        normalizedRole === 'admin' || normalizedRole === 'owner' || normalizedRole === 'user';
-
-      if (hasValidMetadataRole) {
-        userRole = normalizedRole;
-      }
-
-      // Some sessions may not include role in app_metadata, so read profiles.role.
-      if (!hasValidMetadataRole) {
-        const { data: profile, error } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .maybeSingle();
-
-        if (error) {
-          console.error('Failed to resolve user role in Navbar:', error);
-          // Deterministic fallback: hide admin UI when role cannot be resolved.
-          userRole = 'user';
-        } else {
-          userRole = profile?.role ?? 'user';
-        }
-      }
-
-      if (mounted) {
-        // Only admins and owners should see the additional Admin Dashboard menu item.
-        setIsAdmin(userRole === 'admin' || userRole === 'owner');
-        setIsOwner(userRole === 'owner');
-      }
-    };
-
-    // Load initial auth + admin state once on mount.
     supabase.auth.getSession().then(({ data }) => {
       if (mounted) {
         setIsAuthenticated(Boolean(data.session));
       }
-
-      void setAdminStatusForUser(data.session?.user ?? null);
     });
 
-    // Keep auth and role-driven nav items synchronized as auth state changes.
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setIsAuthenticated(Boolean(session));
-
-      void setAdminStatusForUser(session?.user ?? null);
     });
 
     return () => {
@@ -117,9 +70,6 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
       }
 
       setIsAuthenticated(false);
-      // Clear role-based UI state after logout.
-      setIsAdmin(false);
-      setIsOwner(false);
       document.cookie = 'rm_remember_choice=; path=/; max-age=0; samesite=lax';
       document.cookie = 'rm_ephemeral_session=; path=/; max-age=0; samesite=lax';
       document.cookie = 'rm_last_activity_at=; path=/; max-age=0; samesite=lax';
@@ -173,7 +123,6 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
 
           {/* --- Desktop Auth Buttons --- */}
           <div className="hidden items-center gap-4 md:flex">
-            <ThemeToggle />
             {isAuthenticated ? (
               <>
                 <Link
@@ -182,30 +131,14 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
                 >
                   Dashboard
                 </Link>
-                {/* Admin shortcut is shown only for users with admin role. */}
-                {isAdmin && (
+                {!hideProfile && (
                   <Link
-                    href="/admin/dashboard"
+                    href="/profile"
                     className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    Admin Dashboard
+                    Profile
                   </Link>
                 )}
-                {/* Owner dashboard is shown only for users with owner role. */}
-                {isOwner && (
-                  <Link
-                    href="/owner/dashboard"
-                    className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    Owner Dashboard
-                  </Link>
-                )}
-                <Link
-                  href="/profile"
-                  className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-                >
-                  Profile
-                </Link>
                 <button
                   type="button"
                   onClick={handleSignOut}
@@ -231,6 +164,7 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
                 </Link>
               </>
             )}
+            <ThemeToggle />
           </div>
 
           {/* --- Mobile Menu Button --- */}
@@ -275,9 +209,6 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
         {mobileMenuOpen && (
           <div className="border-t border-border pb-4 md:hidden">
             <div className="flex flex-col gap-2 pt-4">
-              <div className="px-3 py-2">
-                <ThemeToggle />
-              </div>
               <Link
                 href="/"
                 className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -316,33 +247,15 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
                   >
                     Dashboard
                   </Link>
-                  {/* Mirror admin-only link in mobile navigation. */}
-                  {isAdmin && (
+                  {!hideProfile && (
                     <Link
-                      href="/admin/dashboard"
+                      href="/profile"
                       className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                       onClick={() => setMobileMenuOpen(false)}
                     >
-                      Admin Dashboard
+                      Profile
                     </Link>
                   )}
-                  {/* Mirror owner-only link in mobile navigation. */}
-                  {isOwner && (
-                    <Link
-                      href="/owner/dashboard"
-                      className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                      onClick={() => setMobileMenuOpen(false)}
-                    >
-                      Owner Dashboard
-                    </Link>
-                  )}
-                  <Link
-                    href="/profile"
-                    className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                    onClick={() => setMobileMenuOpen(false)}
-                  >
-                    Profile
-                  </Link>
                   <button
                     type="button"
                     onClick={handleSignOut}
@@ -370,6 +283,9 @@ export default function Navbar({ initialIsAuthenticated }: { initialIsAuthentica
                   </Link>
                 </>
               )}
+              <div className="px-3 py-2">
+                <ThemeToggle />
+              </div>
             </div>
           </div>
         )}

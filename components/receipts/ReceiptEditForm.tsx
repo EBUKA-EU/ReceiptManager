@@ -168,7 +168,7 @@ export default function ReceiptEditForm({ receipt }: ReceiptEditFormProps) {
       setSuccessMessage(successText);
       router.refresh();
       setTimeout(() => {
-        router.push('/dashboard');
+        router.push('/dashboard/receipts');
       }, 400);
     } catch {
       // Handle network/runtime failure separately from API validation errors.
@@ -356,7 +356,7 @@ export default function ReceiptEditForm({ receipt }: ReceiptEditFormProps) {
 
         <button
           type="button"
-          onClick={() => router.push('/dashboard')}
+          onClick={() => router.push('/dashboard/receipts')}
           disabled={isSubmitting}
           className="rounded-lg border border-border px-5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
         >

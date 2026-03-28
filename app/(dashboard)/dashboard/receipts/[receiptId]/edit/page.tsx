@@ -50,7 +50,7 @@ export default async function EditReceiptPage({ params }: EditReceiptPageProps) 
     // Page shell for the edit flow.
     <div className="px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-3xl">
-        {/* Header with context and navigation back to dashboard. */}
+        {/* Header with context and navigation back to receipts. */}
         <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold text-foreground">Edit Receipt</h1>
@@ -59,10 +59,10 @@ export default async function EditReceiptPage({ params }: EditReceiptPageProps) 
             </p>
           </div>
           <Link
-            href="/dashboard"
+            href="/dashboard/receipts"
             className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
-            Back to dashboard
+            Back to Receipts
           </Link>
         </div>
 
