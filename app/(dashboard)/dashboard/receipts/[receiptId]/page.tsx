@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import ReceiptPdfPreviewClient from '@/components/receipts/ReceiptPdfPreviewClient';
 
 const RECEIPTS_BUCKET = 'receipts-private';
 
@@ -208,13 +209,8 @@ export default async function ReceiptDetailsPage({ params }: ReceiptDetailsPageP
           )}
 
           {previewUrl && showPdfPreview && (
-            <div className="mt-4 rounded-lg border border-border bg-muted/20 p-2">
-              <object data={previewUrl} type="application/pdf" className="h-[520px] w-full rounded">
-                <p className="p-3 text-sm text-muted-foreground">
-                  PDF preview is unavailable in this browser. Use the buttons below to open or
-                  download the file.
-                </p>
-              </object>
+            <div className="mt-4">
+              <ReceiptPdfPreviewClient url={previewUrl} />
             </div>
           )}
 

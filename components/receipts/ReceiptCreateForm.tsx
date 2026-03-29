@@ -1,8 +1,14 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+
+const ReceiptPdfPreview = dynamic(() => import('@/components/receipts/ReceiptPdfPreview'), {
+  ssr: false,
+  loading: () => <p className="p-2 text-xs text-muted-foreground">Loading PDF preview...</p>,
+});
 
 const acceptedMimeTypes = ['image/jpeg', 'image/png', 'application/pdf'] as const;
 const ACCEPTED_STR = 'image/jpeg, image/png, application/pdf';
@@ -91,6 +97,7 @@ export default function ReceiptCreateForm() {
     setFieldErrors({});
     setSubmitError(null);
     setUpgradeUrl(null);
+    setSuccessMessage(null);
     setStep('form');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -220,8 +227,9 @@ export default function ReceiptCreateForm() {
         return;
       }
 
-      setSuccessMessage('Receipt created successfully. You can add another below.');
+      // resetForm clears successMessage, so set it after to ensure it persists.
       resetForm();
+      setSuccessMessage('Receipt created successfully. You can add another below.');
       router.refresh();
     } catch {
       setSubmitError('Network error while creating receipt.');
@@ -529,18 +537,7 @@ export default function ReceiptCreateForm() {
                           className="max-h-40 rounded-lg border border-border object-contain"
                         />
                       ) : filePreview && file.type === 'application/pdf' ? (
-                        <div className="w-full max-w-2xl rounded-lg border border-border bg-background p-2">
-                          <object
-                            data={filePreview}
-                            type="application/pdf"
-                            className="h-72 w-full rounded"
-                          >
-                            <p className="p-2 text-xs text-muted-foreground">
-                              PDF preview is unavailable in this browser. You can still submit this
-                              receipt.
-                            </p>
-                          </object>
-                        </div>
+                        <ReceiptPdfPreview file={file} />
                       ) : (
                         <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-3">
                           <svg
