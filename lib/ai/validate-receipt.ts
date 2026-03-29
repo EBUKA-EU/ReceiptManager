@@ -144,8 +144,9 @@ Be strict. When genuinely unsure, prefer INVALID over VALID.`;
 
 // ---------------------------------------------------------------------------
 // Core validation function.
-// - PDFs: text is extracted first with pdfjs-dist, then sent as a text prompt.
-//   This is necessary because vision models cannot parse raw PDF binary data.
+// - PDFs: text is first extracted (via extractPdfText / pdf-parse), then sent
+//   as a text prompt. This is necessary because vision models cannot parse
+//   raw PDF binary data.
 // - Images (JPEG/PNG): sent directly as base64 to a vision-capable model.
 // ---------------------------------------------------------------------------
 export async function validateReceiptFile(
@@ -165,8 +166,8 @@ export async function validateReceiptFile(
       // Fall back to marking as pending rather than falsely rejecting.
       return {
         isValid: true,
-        status: 'valid',
-        reason: 'PDF contains no extractable text (possibly a scanned document). Accepted as-is.',
+        status: 'pending',
+        reason: 'PDF contains no extractable text (possibly a scanned document). Upload accepted, but receipt validation is pending.',
         extractedData: {},
       };
     }

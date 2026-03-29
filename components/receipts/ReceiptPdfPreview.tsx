@@ -16,7 +16,9 @@ export default function ReceiptPdfPreview({ file, url }: ReceiptPdfPreviewProps)
     async function renderPdf() {
       try {
         const pdfjsLib = await import('pdfjs-dist');
-        pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
+        const pdfjsWorker = await import('pdfjs-dist/build/pdf.worker.min.mjs');
+        (pdfjsLib as any).GlobalWorkerOptions.workerSrc =
+          (pdfjsWorker as any).default ?? (pdfjsWorker as any);
 
         const arrayBuffer = url
           ? await fetch(url).then((r) => r.arrayBuffer())
@@ -28,7 +30,13 @@ export default function ReceiptPdfPreview({ file, url }: ReceiptPdfPreviewProps)
         setPageCount(pdf.numPages);
 
         const container = containerRef.current;
-        if (!container) return;
+        if (!container) {
+          if (!cancelled) {
+            setError('Failed to render PDF preview: container not available.');
+            setLoading(false);
+          }
+          return;
+        }
 
         // Clear any previously rendered canvases (e.g. when file changes).
         container.innerHTML = '';
