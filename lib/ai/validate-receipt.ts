@@ -167,7 +167,8 @@ export async function validateReceiptFile(
       return {
         isValid: true,
         status: 'pending',
-        reason: 'PDF contains no extractable text (possibly a scanned document). Upload accepted, but receipt validation is pending.',
+        reason:
+          'PDF contains no extractable text (possibly a scanned document). Upload accepted, but receipt validation is pending.',
         extractedData: {},
       };
     }
