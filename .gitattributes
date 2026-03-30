@@ -1,0 +1,6 @@
+# Tell GitHub Linguist to exclude vendor/generated files from the language bar.
+# These are third-party bundles, not project source code.
+public/pdf.worker.min.mjs    linguist-vendored
+public/tesseract-worker.min.js linguist-vendored
+public/tesseract-core/**     linguist-vendored
+scripts/copy-tesseract-assets.mjs linguist-generated

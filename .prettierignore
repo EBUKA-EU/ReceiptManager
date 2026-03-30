@@ -14,6 +14,8 @@ next-env.d.ts
 
 # Vendor / minified assets copied into public
 public/pdf.worker.min.mjs
+public/tesseract-worker.min.js
+public/tesseract-core/
 
 # Environment variable templates (no parser)
 .env.example

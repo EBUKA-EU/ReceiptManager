@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { useReceiptOcr } from '@/hooks/use-receipt-ocr';
+
 const ReceiptPdfPreview = dynamic(() => import('@/components/receipts/ReceiptPdfPreview'), {
   ssr: false,
   loading: () => <p className="p-2 text-xs text-muted-foreground">Loading PDF preview...</p>,
@@ -75,9 +77,48 @@ export default function ReceiptCreateForm() {
   const [upgradeUrl, setUpgradeUrl] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [step, setStep] = useState<'form' | 'preview'>('form');
+  const [ocrMessage, setOcrMessage] = useState<string | null>(null);
 
   const filePreviewRef = useRef<string | null>(null);
   filePreviewRef.current = filePreview;
+
+  const {
+    isProcessing: isScanning,
+    progress: ocrProgress,
+    ocrError,
+    extractedData: ocrResult,
+    processFile: runOcr,
+    resetOcr,
+  } = useReceiptOcr();
+
+  // Auto-fill empty form fields when an OCR result arrives
+  useEffect(() => {
+    if (!ocrResult) return;
+    let filled = 0;
+    if (ocrResult.merchantName && !merchantName.trim()) {
+      setMerchantName(ocrResult.merchantName);
+      filled++;
+    }
+    if (ocrResult.amount && !amount.trim()) {
+      setAmount(ocrResult.amount);
+      filled++;
+    }
+    if (ocrResult.date && !purchasedAt) {
+      setPurchasedAt(ocrResult.date);
+      filled++;
+    }
+    if (ocrResult.category && !category) {
+      setCategory(ocrResult.category);
+      filled++;
+    }
+    setOcrMessage(
+      filled > 0
+        ? `OCR complete — ${filled} field${filled > 1 ? 's' : ''} auto-filled. Please verify before continuing.`
+        : 'OCR complete — no fields could be auto-filled. Please fill them in manually.'
+    );
+    // Only trigger when ocrResult reference changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ocrResult]);
 
   useEffect(() => {
     return () => {
@@ -99,6 +140,8 @@ export default function ReceiptCreateForm() {
     setUpgradeUrl(null);
     setSuccessMessage(null);
     setStep('form');
+    setOcrMessage(null);
+    resetOcr();
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -139,6 +182,10 @@ export default function ReceiptCreateForm() {
     if (filePreview) URL.revokeObjectURL(filePreview);
     // Create a preview URL for both image and PDF files so preview step can render the file.
     setFilePreview(URL.createObjectURL(selected));
+    // Kick off OCR immediately — works for both images and PDFs.
+    setOcrMessage(null);
+    resetOcr();
+    runOcr(selected);
   };
 
   const clearFile = () => {
@@ -146,6 +193,8 @@ export default function ReceiptCreateForm() {
     if (filePreview) URL.revokeObjectURL(filePreview);
     setFilePreview(null);
     setFieldErrors((prev) => ({ ...prev, file: undefined }));
+    setOcrMessage(null);
+    resetOcr();
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -278,116 +327,18 @@ export default function ReceiptCreateForm() {
 
       {step === 'form' ? (
         <form onSubmit={handleContinue} className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="md:col-span-1">
-            <label className="block text-sm font-medium text-foreground" htmlFor="merchant_name">
-              Merchant name
-            </label>
-            <input
-              id="merchant_name"
-              required
-              value={merchantName}
-              onChange={(e) => {
-                setMerchantName(e.target.value);
-                setFieldErrors((prev) => ({ ...prev, merchant_name: undefined }));
-              }}
-              className={`${inputBase} ${fieldErrors.merchant_name ? inputError : inputNormal}`}
-              placeholder="e.g. Costco, Starbucks"
-              disabled={isSubmitting}
-            />
-            {fieldErrors.merchant_name && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.merchant_name}</p>
-            )}
-          </div>
-
-          <div className="md:col-span-1">
-            <label className="block text-sm font-medium text-foreground" htmlFor="amount">
-              Amount (USD)
-            </label>
-            <input
-              id="amount"
-              type="number"
-              min="0"
-              step="0.01"
-              required
-              value={amount}
-              onChange={(e) => {
-                setAmount(e.target.value);
-                setFieldErrors((prev) => ({ ...prev, amount: undefined }));
-              }}
-              className={`${inputBase} ${fieldErrors.amount ? inputError : inputNormal}`}
-              placeholder="24.95"
-              disabled={isSubmitting}
-            />
-            {fieldErrors.amount && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.amount}</p>
-            )}
-          </div>
-
-          <div className="md:col-span-1">
-            <label className="block text-sm font-medium text-foreground" htmlFor="category">
-              Category
-            </label>
-            <select
-              id="category"
-              required
-              value={category}
-              onChange={(e) => {
-                setCategory(e.target.value);
-                setFieldErrors((prev) => ({ ...prev, category: undefined }));
-              }}
-              className={`${inputBase} ${fieldErrors.category ? inputError : inputNormal}`}
-              disabled={isSubmitting}
-            >
-              <option value="">Select a category</option>
-              {RECEIPT_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-            {fieldErrors.category && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.category}</p>
-            )}
-          </div>
-
-          <div className="md:col-span-1">
-            <label className="block text-sm font-medium text-foreground" htmlFor="purchased_at">
-              Purchase date
-            </label>
-            <input
-              id="purchased_at"
-              type="date"
-              required
-              value={purchasedAt}
-              onChange={(e) => {
-                setPurchasedAt(e.target.value);
-                setFieldErrors((prev) => ({ ...prev, purchased_at: undefined }));
-              }}
-              className={`${inputBase} ${fieldErrors.purchased_at ? inputError : inputNormal}`}
-              disabled={isSubmitting}
-            />
-            {fieldErrors.purchased_at && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.purchased_at}</p>
-            )}
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="block text-sm font-medium text-foreground" htmlFor="notes">
-              Notes <span className="text-muted-foreground">(optional)</span>
-            </label>
-            <textarea
-              id="notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className={`${inputBase} ${inputNormal} min-h-24`}
-              placeholder="Optional details"
-              disabled={isSubmitting}
-            />
-          </div>
-
+          <p className="md:col-span-2 text-xs text-muted-foreground">
+            Required fields are marked with{' '}
+            <span aria-hidden="true" className="text-red-500">
+              *
+            </span>
+          </p>
           <div className="md:col-span-2">
             <label htmlFor="receipt_file" className="block text-sm font-medium text-foreground">
-              Receipt file
+              Receipt file{' '}
+              <span aria-hidden="true" className="text-red-500">
+                *
+              </span>
             </label>
             <div className="mt-2">
               <div
@@ -475,7 +426,172 @@ export default function ReceiptCreateForm() {
                 )}
               </div>
               {fieldErrors.file && <p className="mt-1 text-sm text-red-600">{fieldErrors.file}</p>}
+
+              {/* Auto OCR status — shown while scanning or after completion */}
+              {file && (isScanning || ocrMessage || ocrError) && (
+                <div className="mt-3 flex flex-col gap-2" role="status" aria-live="polite">
+                  {isScanning && (
+                    <>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <svg
+                          className="h-4 w-4 animate-spin"
+                          xmlns="http://www.w3.org/2000/svg"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          aria-hidden="true"
+                        >
+                          <circle
+                            className="opacity-25"
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="4"
+                          />
+                          <path
+                            className="opacity-75"
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                          />
+                        </svg>
+                        Scanning receipt… {ocrProgress > 0 ? `${ocrProgress}%` : ''}
+                      </div>
+                      {ocrProgress > 0 && (
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                          <div
+                            className="h-full rounded-full bg-primary transition-all duration-200"
+                            style={{ width: `${ocrProgress}%` }}
+                          />
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {!isScanning && ocrMessage && !ocrError && (
+                    <p className="text-sm text-emerald-700">{ocrMessage}</p>
+                  )}
+                  {ocrError && <p className="text-sm text-amber-600">{ocrError}</p>}
+                </div>
+              )}
             </div>
+          </div>
+
+          <div className="md:col-span-1">
+            <label className="block text-sm font-medium text-foreground" htmlFor="merchant_name">
+              Merchant name{' '}
+              <span aria-hidden="true" className="text-red-500">
+                *
+              </span>
+            </label>
+            <input
+              id="merchant_name"
+              required
+              value={merchantName}
+              onChange={(e) => {
+                setMerchantName(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, merchant_name: undefined }));
+              }}
+              className={`${inputBase} ${fieldErrors.merchant_name ? inputError : inputNormal}`}
+              placeholder="e.g. Costco, Starbucks"
+              disabled={isSubmitting}
+            />
+            {fieldErrors.merchant_name && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.merchant_name}</p>
+            )}
+          </div>
+
+          <div className="md:col-span-1">
+            <label className="block text-sm font-medium text-foreground" htmlFor="amount">
+              Amount (USD){' '}
+              <span aria-hidden="true" className="text-red-500">
+                *
+              </span>
+            </label>
+            <input
+              id="amount"
+              type="number"
+              min="0"
+              step="0.01"
+              required
+              value={amount}
+              onChange={(e) => {
+                setAmount(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, amount: undefined }));
+              }}
+              className={`${inputBase} ${fieldErrors.amount ? inputError : inputNormal}`}
+              placeholder="24.95"
+              disabled={isSubmitting}
+            />
+            {fieldErrors.amount && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.amount}</p>
+            )}
+          </div>
+
+          <div className="md:col-span-1">
+            <label className="block text-sm font-medium text-foreground" htmlFor="category">
+              Category{' '}
+              <span aria-hidden="true" className="text-red-500">
+                *
+              </span>
+            </label>
+            <select
+              id="category"
+              required
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, category: undefined }));
+              }}
+              className={`${inputBase} ${fieldErrors.category ? inputError : inputNormal}`}
+              disabled={isSubmitting}
+            >
+              <option value="">Select a category</option>
+              {RECEIPT_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+            {fieldErrors.category && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.category}</p>
+            )}
+          </div>
+
+          <div className="md:col-span-1">
+            <label className="block text-sm font-medium text-foreground" htmlFor="purchased_at">
+              Purchase date{' '}
+              <span aria-hidden="true" className="text-red-500">
+                *
+              </span>
+            </label>
+            <input
+              id="purchased_at"
+              type="date"
+              required
+              value={purchasedAt}
+              onChange={(e) => {
+                setPurchasedAt(e.target.value);
+                setFieldErrors((prev) => ({ ...prev, purchased_at: undefined }));
+              }}
+              className={`${inputBase} ${fieldErrors.purchased_at ? inputError : inputNormal}`}
+              disabled={isSubmitting}
+            />
+            {fieldErrors.purchased_at && (
+              <p className="mt-1 text-sm text-red-600">{fieldErrors.purchased_at}</p>
+            )}
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-foreground" htmlFor="notes">
+              Notes <span className="text-muted-foreground">(optional)</span>
+            </label>
+            <textarea
+              id="notes"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className={`${inputBase} ${inputNormal} min-h-24`}
+              placeholder="Optional details"
+              disabled={isSubmitting}
+            />
           </div>
 
           <div className="md:col-span-2">
