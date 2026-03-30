@@ -1,10 +1,11 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
 import { sanitizeStoredOptionalText, sanitizeStoredText } from '@/lib/security/sanitize';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
-import type { Database } from '@/lib/supabase/types';
+import type { Database, ReceiptAiExtractedData } from '@/lib/supabase/types';
 
 const RECEIPTS_BUCKET = 'receipts-private';
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'application/pdf']);
@@ -336,9 +337,66 @@ export async function POST(request: NextRequest) {
     const extension = getFileExtension(candidateFile.name, candidateFile.type);
     receiptPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
 
+    // Buffer the file contents once — this buffer is reused for AI validation
+    // and then for the storage upload, avoiding stream-consumption issues.
+    const fileBuffer = Buffer.from(await candidateFile.arrayBuffer());
+
+    // -----------------------------------------------------------------------
+    // AI Validation — run BEFORE uploading to storage so invalid files never
+    // reach the bucket. If the AI service is unavailable, the upload is still
+    // allowed with a 'pending' validation status.
+    // -----------------------------------------------------------------------
+    let validationStatus: 'pending' | 'valid' | 'invalid' = 'pending';
+    let validationReason: string | null = null;
+    let validatedAt: string | null = null;
+    let aiExtractedData: ReceiptAiExtractedData = {};
+
+    try {
+      const validation = await validateReceiptFile(fileBuffer, candidateFile.type);
+      validationStatus = validation.status;
+      validationReason = validation.reason;
+      validatedAt = new Date().toISOString();
+      aiExtractedData = validation.extractedData;
+
+      if (!validation.isValid) {
+        return jsonWithAuthCookies(
+          response,
+          {
+            error: 'Invalid Receipt',
+            message: `The uploaded file was rejected: ${validation.reason}`,
+            code: 'AI_VALIDATION_FAILED',
+          },
+          { status: 422 }
+        );
+      }
+    } catch (aiError) {
+      // Only allow the upload to proceed silently when the API key is not
+      // configured at all (e.g. local dev without OpenRouter). Any other
+      // failure (bad key, model error, network) should surface to the user.
+      const isKeyMissing =
+        aiError instanceof Error && aiError.message.includes('OPENROUTER_API_KEY');
+
+      if (isKeyMissing) {
+        console.warn('AI validation skipped — OPENROUTER_API_KEY not configured.');
+      } else {
+        console.error('AI validation failed:', aiError);
+        return jsonWithAuthCookies(
+          response,
+          {
+            error: 'Validation Error',
+            message:
+              'We could not validate your receipt at this time. Please try again in a moment.',
+            code: 'AI_VALIDATION_UNAVAILABLE',
+          },
+          { status: 503 }
+        );
+      }
+    }
+
+    // Upload the buffered file to Supabase Storage.
     const { error: uploadError } = await supabase.storage
       .from(RECEIPTS_BUCKET)
-      .upload(receiptPath, candidateFile, {
+      .upload(receiptPath, fileBuffer, {
         contentType: candidateFile.type,
         upsert: false,
       });
@@ -364,6 +422,10 @@ export async function POST(request: NextRequest) {
         notes,
         purchased_at: purchasedAtIso,
         receipt_image_url: receiptPath,
+        validation_status: validationStatus,
+        validation_reason: validationReason,
+        validated_at: validatedAt,
+        ai_extracted_data: aiExtractedData,
       })
       .select('id, merchant_name, amount, receipt_image_url')
       .single();
