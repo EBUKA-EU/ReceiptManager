@@ -12,8 +12,10 @@ const root = resolve(fileURLToPath(import.meta.url), '..', '..');
 function copy(src, dest) {
   try {
     copyFileSync(src, dest);
-  } catch {
+  } catch (err) {
     // If the source doesn't exist (e.g. CI installs with --no-optional), skip silently.
+    if (err && err.code === 'ENOENT') return;
+    throw err;
   }
 }
 

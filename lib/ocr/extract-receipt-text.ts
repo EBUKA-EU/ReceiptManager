@@ -1,25 +1,29 @@
 import Tesseract from 'tesseract.js';
 
 /**
- * Extracts raw text from an uploaded receipt file (image or PDF) using
- * Tesseract.js entirely client-side — no file data leaves the browser.
+ * Extracts raw text from an uploaded receipt file (image or PDF) entirely
+ * client-side — no file data leaves the browser.
  *
- * For PDFs, page 1 is rendered to a canvas via pdfjs-dist (already a
- * project dependency) at 2× scale before being passed to Tesseract so
- * that fine print on receipts is captured reliably.
+ * For images, Tesseract.js is used to perform OCR in the browser.
  *
- * The worker is served from /tesseract-worker.min.js (copied to public/
- * via the postinstall script) to satisfy the CSP worker-src 'self' directive
- * and avoid loading anything from CDN.
+ * For PDFs, page 1 is parsed with pdfjs-dist and the embedded text layer
+ * is read directly via getTextContent; no canvas rendering or Tesseract/OCR
+ * is involved. This mirrors the ReceiptPdfPreview pipeline and avoids
+ * any interaction between the two.
+ *
+ * The Tesseract worker is served from /tesseract-worker.min.js (copied to
+ * public/ via the postinstall script) to satisfy the CSP worker-src 'self'
+ * directive and avoid loading anything from a CDN.
  */
 
 /** Shared options that point Tesseract at the locally-hosted worker and core.
  *
- * Setting corePath to a path that ends in ".js" causes the worker to load
- * that exact file instead of doing CDN-based feature detection, ensuring all
- * assets are served from the same origin and satisfy the CSP worker-src 'self'
- * directive. tesseract-core-simd-lstm.wasm.js is the best variant available
- * in tesseract.js-core v6 and works on all modern browsers.
+ * In tesseract.js v7, corePath is set to a directory that contains the
+ * pre-bundled core variants. The worker will pick an appropriate variant
+ * (for example, relaxedsimd, simd, or a fallback) based on browser
+ * capabilities, and all required assets are served from the same origin.
+ * This avoids any CDN access and ensures compatibility with a strict
+ * CSP worker-src 'self' directive.
  */
 const TESSERACT_OPTIONS = {
   workerPath: '/tesseract-worker.min.js',
