@@ -3,7 +3,12 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
 import { sanitizeStoredOptionalText, sanitizeStoredText } from '@/lib/security/sanitize';
-import { checkRateLimit, recordAllowed, RATE_LIMIT_COOLDOWN_MS } from '@/lib/security/rate-limit';
+import {
+  checkRateLimit,
+  recordAllowed,
+  releaseInFlight,
+  RATE_LIMIT_COOLDOWN_MS,
+} from '@/lib/security/rate-limit';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database, ReceiptAiExtractedData } from '@/lib/supabase/types';
@@ -343,7 +348,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const entitlements = await resolveUserEntitlements(user.id);
+    const entitlements = earlyEntitlements;
 
     if (entitlements.monthlyReceiptLimit !== null) {
       let usageQuery = supabase
@@ -370,6 +375,7 @@ export async function POST(request: NextRequest) {
       }
 
       if (isReceiptLimitReached(currentCycleReceiptCount ?? 0, entitlements.monthlyReceiptLimit)) {
+        releaseInFlight(user.id);
         await logReceiptCreateBlockedAudit({
           userId: user.id,
           actorRole,
@@ -420,6 +426,7 @@ export async function POST(request: NextRequest) {
       aiExtractedData = validation.extractedData;
 
       if (!validation.isValid) {
+        releaseInFlight(user.id);
         return jsonWithAuthCookies(
           response,
           {
@@ -441,6 +448,7 @@ export async function POST(request: NextRequest) {
         console.warn('AI validation skipped — OPENROUTER_API_KEY not configured.');
       } else {
         console.error('AI validation failed:', aiError);
+        releaseInFlight(user.id);
         return jsonWithAuthCookies(
           response,
           {
@@ -463,6 +471,7 @@ export async function POST(request: NextRequest) {
       });
 
     if (uploadError) {
+      releaseInFlight(user.id);
       return jsonWithAuthCookies(
         response,
         {
@@ -502,6 +511,7 @@ export async function POST(request: NextRequest) {
           insertError.details?.toLowerCase()?.includes('monthly receipt limit reached'));
 
       if (isLimitReachedDbError) {
+        releaseInFlight(user.id);
         await logReceiptCreateBlockedAudit({
           userId: user.id,
           actorRole,
@@ -537,7 +547,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Record the successful create so the cooldown window starts now.
+    // Record the successful create — releases the in-flight lock and starts
+    // the cooldown window.
     recordAllowed(user.id);
 
     return jsonWithAuthCookies(

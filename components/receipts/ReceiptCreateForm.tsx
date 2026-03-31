@@ -135,6 +135,7 @@ export default function ReceiptCreateForm() {
   }, []);
 
   const startRateLimitCountdown = (retryAfterMs: number) => {
+    if (retryAfterMs <= 0) return;
     if (rateLimitTimerRef.current) clearInterval(rateLimitTimerRef.current);
     const seconds = Math.ceil(retryAfterMs / 1000);
     setRateLimitSecondsLeft(seconds);
@@ -298,6 +299,9 @@ export default function ReceiptCreateForm() {
       };
 
       if (!response.ok) {
+        if (response.status === 429 && typeof payload.retry_after_ms === 'number') {
+          startRateLimitCountdown(payload.retry_after_ms);
+        }
         setSubmitError(payload.message ?? payload.error ?? 'Failed to create receipt.');
         const safeUpgradeUrl = getSafeInternalPath((payload as any).upgrade_url);
         setUpgradeUrl(safeUpgradeUrl);
@@ -306,7 +310,7 @@ export default function ReceiptCreateForm() {
 
       // Start the per-plan cooldown using the window returned by the server.
       const cooldownMs = payload.cooldown_ms ?? 120_000;
-      const cooldownMinutes = Math.round(cooldownMs / 60_000);
+      const cooldownMinutes = Math.ceil(cooldownMs / 60_000);
 
       // resetForm clears successMessage, so set it after to ensure it persists.
       resetForm();
