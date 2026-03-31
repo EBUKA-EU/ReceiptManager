@@ -1,0 +1,220 @@
+import ExcelJS from 'exceljs';
+import { createServerClient } from '@supabase/ssr';
+import { type NextRequest, NextResponse } from 'next/server';
+import { resolveUserEntitlements } from '@/lib/billing/entitlements';
+import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
+import type { Database } from '@/lib/supabase/types';
+
+function createAuthedClient(request: NextRequest, response: NextResponse) {
+  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value, options }) => {
+          response.cookies.set(name, value, options);
+        });
+      },
+    },
+  });
+}
+
+/** Propagates any Supabase auth Set-Cookie headers into a JSON error response. */
+function jsonWithAuthCookies(
+  authResponse: NextResponse,
+  body: unknown,
+  init?: { status?: number }
+) {
+  const jsonResponse = NextResponse.json(body, init);
+  authResponse.headers.forEach((value, key) => {
+    if (key.toLowerCase() === 'set-cookie') {
+      jsonResponse.headers.append(key, value);
+    }
+  });
+  return jsonResponse;
+}
+
+/**
+ * Validates that the value is a YYYY-MM-DD date string and parses it as UTC.
+ * Returns a Date on success, or null if the format is invalid.
+ */
+function parseYMD(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null;
+  }
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return parsed;
+}
+
+/**
+ * GET /api/receipts/export
+ *
+ * Downloads an XLSX file of the authenticated user's receipts within the
+ * requested date range.  Only accessible to pro and enterprise plan users.
+ *
+ * Query params:
+ *   startDate – ISO 8601 date string (inclusive lower bound on purchased_at)
+ *   endDate   – ISO 8601 date string (inclusive upper bound on purchased_at)
+ */
+export async function GET(request: NextRequest) {
+  // Bootstrap auth client so session cookies can be refreshed.
+  const authResponse = NextResponse.next();
+  const supabase = createAuthedClient(request, authResponse);
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return jsonWithAuthCookies(authResponse, { error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // --- Pro / enterprise gate ---
+  const entitlements = await resolveUserEntitlements(user.id);
+
+  if (entitlements.plan === 'free') {
+    return jsonWithAuthCookies(
+      authResponse,
+      { error: 'Receipt export is a pro feature. Please upgrade your plan.' },
+      { status: 403 }
+    );
+  }
+
+  // --- Validate query params ---
+  const { searchParams } = new URL(request.url);
+  const startDateParam = searchParams.get('startDate');
+  const endDateParam = searchParams.get('endDate');
+
+  if (!startDateParam || !endDateParam) {
+    return jsonWithAuthCookies(
+      authResponse,
+      { error: 'startDate and endDate query parameters are required (YYYY-MM-DD format).' },
+      { status: 400 }
+    );
+  }
+
+  const startDate = parseYMD(startDateParam);
+  const endDate = parseYMD(endDateParam);
+
+  if (!startDate || !endDate) {
+    return jsonWithAuthCookies(
+      authResponse,
+      { error: 'startDate and endDate must be valid dates in YYYY-MM-DD format.' },
+      { status: 400 }
+    );
+  }
+
+  if (endDate < startDate) {
+    return jsonWithAuthCookies(
+      authResponse,
+      { error: 'endDate must be on or after startDate.' },
+      { status: 400 }
+    );
+  }
+
+  // Set endDate to end-of-day UTC so the upper bound is inclusive for the full day.
+  endDate.setUTCHours(23, 59, 59, 999);
+
+  // --- Fetch user-owned receipts within date range ---
+  const { data: receipts, error: dbError } = await supabase
+    .from('receipts')
+    .select('id, merchant_name, category, amount, currency, purchased_at')
+    .eq('user_id', user.id)
+    .is('deleted_at', null)
+    .gte('purchased_at', startDate.toISOString())
+    .lte('purchased_at', endDate.toISOString())
+    .order('purchased_at', { ascending: true });
+
+  if (dbError) {
+    console.error('Receipt export DB error:', dbError);
+    return jsonWithAuthCookies(
+      authResponse,
+      { error: 'Failed to retrieve receipts.' },
+      { status: 500 }
+    );
+  }
+
+  // --- Build XLSX workbook ---
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'Receipt Manager';
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet('Receipts');
+
+  sheet.columns = [
+    { header: 'Date', key: 'date', width: 18 },
+    { header: 'Merchant', key: 'merchant', width: 30 },
+    { header: 'Category', key: 'category', width: 20 },
+    { header: 'Amount', key: 'amount', width: 14 },
+    { header: 'Currency', key: 'currency', width: 10 },
+  ];
+
+  // Style the header row.
+  const headerRow = sheet.getRow(1);
+  headerRow.font = { bold: true };
+  headerRow.fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'FFE0E0E0' },
+  };
+  headerRow.commit();
+
+  // Accumulate per-currency totals to avoid misleading cross-currency sums.
+  const totalsByCurrency = new Map<string, number>();
+
+  for (const receipt of receipts ?? []) {
+    sheet.addRow({
+      date: new Date(receipt.purchased_at).toISOString().split('T')[0],
+      merchant: receipt.merchant_name,
+      category: receipt.category ?? '',
+      amount: receipt.amount,
+      currency: receipt.currency,
+    });
+    totalsByCurrency.set(
+      receipt.currency,
+      (totalsByCurrency.get(receipt.currency) ?? 0) + receipt.amount
+    );
+  }
+
+  // Add one totals row per currency so cross-currency sums are never mixed.
+  for (const [currency, total] of totalsByCurrency) {
+    const totalsRow = sheet.addRow({
+      date: '',
+      merchant: `TOTAL (${currency})`,
+      category: '',
+      amount: total,
+      currency,
+    });
+    totalsRow.font = { bold: true };
+    totalsRow.commit();
+  }
+
+  // --- Stream the buffer as a downloadable response ---
+  const buffer = await workbook.xlsx.writeBuffer();
+
+  const safeStart = startDateParam.replace(/[^0-9-]/g, '').slice(0, 10);
+  const safeEnd = endDateParam.replace(/[^0-9-]/g, '').slice(0, 10);
+  const filename = `receipts-${safeStart}-to-${safeEnd}.xlsx`;
+
+  const xlsxResponse = new NextResponse(buffer as ArrayBuffer, {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Cache-Control': 'no-store',
+    },
+  });
+
+  // Propagate any Supabase auth session Set-Cookie headers onto the download response.
+  authResponse.headers.forEach((value, key) => {
+    if (key.toLowerCase() === 'set-cookie') {
+      xlsxResponse.headers.append(key, value);
+    }
+  });
+
+  return xlsxResponse;
+}
