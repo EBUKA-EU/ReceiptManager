@@ -16,9 +16,8 @@ export default function ReceiptPdfPreview({ file, url }: ReceiptPdfPreviewProps)
     async function renderPdf() {
       try {
         const pdfjsLib = await import('pdfjs-dist');
-        const pdfjsWorker = await import('pdfjs-dist/build/pdf.worker.min.mjs');
-        (pdfjsLib as any).GlobalWorkerOptions.workerSrc =
-          (pdfjsWorker as any).default ?? (pdfjsWorker as any);
+        // pdfjs v5 requires a string URL, not a module object.
+        (pdfjsLib as any).GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
         const arrayBuffer = url
           ? await fetch(url).then((r) => r.arrayBuffer())

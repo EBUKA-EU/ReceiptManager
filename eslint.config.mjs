@@ -24,7 +24,15 @@ const eslintConfig = defineConfig([
     },
   },
   // Override default ignores
-  globalIgnores(['.next/**', 'out/**', 'build/**', 'coverage/**', 'next-env.d.ts']),
+  globalIgnores([
+    '.next/**',
+    'out/**',
+    'build/**',
+    'coverage/**',
+    'next-env.d.ts',
+    'public/tesseract-core/**',
+    'public/tesseract-worker.min.js',
+  ]),
 ]);
 
 export default eslintConfig;
