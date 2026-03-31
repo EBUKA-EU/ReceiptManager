@@ -20,9 +20,34 @@ function createAuthedClient(request: NextRequest, response: NextResponse) {
   });
 }
 
-function isValidIsoDate(value: string): boolean {
-  const parsed = new Date(value);
-  return !Number.isNaN(parsed.getTime());
+/** Propagates any Supabase auth Set-Cookie headers into a JSON error response. */
+function jsonWithAuthCookies(
+  authResponse: NextResponse,
+  body: unknown,
+  init?: { status?: number }
+) {
+  const jsonResponse = NextResponse.json(body, init);
+  authResponse.headers.forEach((value, key) => {
+    if (key.toLowerCase() === 'set-cookie') {
+      jsonResponse.headers.append(key, value);
+    }
+  });
+  return jsonResponse;
+}
+
+/**
+ * Validates that the value is a YYYY-MM-DD date string and parses it as UTC.
+ * Returns a Date on success, or null if the format is invalid.
+ */
+function parseYMD(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null;
+  }
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime())) {
+    return null;
+  }
+  return parsed;
 }
 
 /**
@@ -45,14 +70,15 @@ export async function GET(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return jsonWithAuthCookies(authResponse, { error: 'Unauthorized' }, { status: 401 });
   }
 
   // --- Pro / enterprise gate ---
   const entitlements = await resolveUserEntitlements(user.id);
 
   if (entitlements.plan === 'free') {
-    return NextResponse.json(
+    return jsonWithAuthCookies(
+      authResponse,
       { error: 'Receipt export is a pro feature. Please upgrade your plan.' },
       { status: 403 }
     );
@@ -64,27 +90,33 @@ export async function GET(request: NextRequest) {
   const endDateParam = searchParams.get('endDate');
 
   if (!startDateParam || !endDateParam) {
-    return NextResponse.json(
-      { error: 'startDate and endDate query parameters are required (ISO 8601 format).' },
+    return jsonWithAuthCookies(
+      authResponse,
+      { error: 'startDate and endDate query parameters are required (YYYY-MM-DD format).' },
       { status: 400 }
     );
   }
 
-  if (!isValidIsoDate(startDateParam) || !isValidIsoDate(endDateParam)) {
-    return NextResponse.json(
-      { error: 'startDate and endDate must be valid ISO 8601 date strings.' },
+  const startDate = parseYMD(startDateParam);
+  const endDate = parseYMD(endDateParam);
+
+  if (!startDate || !endDate) {
+    return jsonWithAuthCookies(
+      authResponse,
+      { error: 'startDate and endDate must be valid dates in YYYY-MM-DD format.' },
       { status: 400 }
     );
   }
-
-  const startDate = new Date(startDateParam);
-  const endDate = new Date(endDateParam);
 
   if (endDate < startDate) {
-    return NextResponse.json({ error: 'endDate must be on or after startDate.' }, { status: 400 });
+    return jsonWithAuthCookies(
+      authResponse,
+      { error: 'endDate must be on or after startDate.' },
+      { status: 400 }
+    );
   }
 
-  // Set endDate to end-of-day so the upper bound is inclusive for the full day.
+  // Set endDate to end-of-day UTC so the upper bound is inclusive for the full day.
   endDate.setUTCHours(23, 59, 59, 999);
 
   // --- Fetch user-owned receipts within date range ---
@@ -99,7 +131,11 @@ export async function GET(request: NextRequest) {
 
   if (dbError) {
     console.error('Receipt export DB error:', dbError);
-    return NextResponse.json({ error: 'Failed to retrieve receipts.' }, { status: 500 });
+    return jsonWithAuthCookies(
+      authResponse,
+      { error: 'Failed to retrieve receipts.' },
+      { status: 500 }
+    );
   }
 
   // --- Build XLSX workbook ---
@@ -127,7 +163,8 @@ export async function GET(request: NextRequest) {
   };
   headerRow.commit();
 
-  let totalAmount = 0;
+  // Accumulate per-currency totals to avoid misleading cross-currency sums.
+  const totalsByCurrency = new Map<string, number>();
 
   for (const receipt of receipts ?? []) {
     sheet.addRow({
@@ -137,19 +174,24 @@ export async function GET(request: NextRequest) {
       amount: receipt.amount,
       currency: receipt.currency,
     });
-    totalAmount += receipt.amount;
+    totalsByCurrency.set(
+      receipt.currency,
+      (totalsByCurrency.get(receipt.currency) ?? 0) + receipt.amount
+    );
   }
 
-  // Totals row.
-  const totalsRow = sheet.addRow({
-    date: '',
-    merchant: 'TOTAL',
-    category: '',
-    amount: totalAmount,
-    currency: '',
-  });
-  totalsRow.font = { bold: true };
-  totalsRow.commit();
+  // Add one totals row per currency so cross-currency sums are never mixed.
+  for (const [currency, total] of totalsByCurrency) {
+    const totalsRow = sheet.addRow({
+      date: '',
+      merchant: `TOTAL (${currency})`,
+      category: '',
+      amount: total,
+      currency,
+    });
+    totalsRow.font = { bold: true };
+    totalsRow.commit();
+  }
 
   // --- Stream the buffer as a downloadable response ---
   const buffer = await workbook.xlsx.writeBuffer();
@@ -158,7 +200,7 @@ export async function GET(request: NextRequest) {
   const safeEnd = endDateParam.replace(/[^0-9-]/g, '').slice(0, 10);
   const filename = `receipts-${safeStart}-to-${safeEnd}.xlsx`;
 
-  return new NextResponse(buffer as ArrayBuffer, {
+  const xlsxResponse = new NextResponse(buffer as ArrayBuffer, {
     status: 200,
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -166,4 +208,13 @@ export async function GET(request: NextRequest) {
       'Cache-Control': 'no-store',
     },
   });
+
+  // Propagate any Supabase auth session Set-Cookie headers onto the download response.
+  authResponse.headers.forEach((value, key) => {
+    if (key.toLowerCase() === 'set-cookie') {
+      xlsxResponse.headers.append(key, value);
+    }
+  });
+
+  return xlsxResponse;
 }
