@@ -50,6 +50,10 @@ type CreateReceiptResponse = {
   };
   message?: string;
   upgrade_url?: string;
+  /** Milliseconds before the next receipt creation is allowed (included in 201 response). */
+  cooldown_ms?: number;
+  /** Milliseconds to wait before the next receipt creation is allowed (HTTP 429). */
+  retry_after_ms?: number;
 };
 
 type FieldErrors = {
@@ -78,6 +82,9 @@ export default function ReceiptCreateForm() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [step, setStep] = useState<'form' | 'preview'>('form');
   const [ocrMessage, setOcrMessage] = useState<string | null>(null);
+  /** Seconds remaining until the rate-limit cooldown expires (0 = not limited). */
+  const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState(0);
+  const rateLimitTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const filePreviewRef = useRef<string | null>(null);
   filePreviewRef.current = filePreview;
@@ -123,8 +130,25 @@ export default function ReceiptCreateForm() {
   useEffect(() => {
     return () => {
       if (filePreviewRef.current) URL.revokeObjectURL(filePreviewRef.current);
+      if (rateLimitTimerRef.current) clearInterval(rateLimitTimerRef.current);
     };
   }, []);
+
+  const startRateLimitCountdown = (retryAfterMs: number) => {
+    if (rateLimitTimerRef.current) clearInterval(rateLimitTimerRef.current);
+    const seconds = Math.ceil(retryAfterMs / 1000);
+    setRateLimitSecondsLeft(seconds);
+    rateLimitTimerRef.current = setInterval(() => {
+      setRateLimitSecondsLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(rateLimitTimerRef.current!);
+          rateLimitTimerRef.current = null;
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
 
   const resetForm = () => {
     setMerchantName('');
@@ -234,6 +258,7 @@ export default function ReceiptCreateForm() {
 
   const handleContinue = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isRateLimited) return;
     setFieldErrors({});
     setSubmitError(null);
     setUpgradeUrl(null);
@@ -267,7 +292,10 @@ export default function ReceiptCreateForm() {
         body: formData,
       });
 
-      const payload = (await response.json()) as CreateReceiptResponse & { error?: string };
+      const payload = (await response.json()) as CreateReceiptResponse & {
+        error?: string;
+        code?: string;
+      };
 
       if (!response.ok) {
         setSubmitError(payload.message ?? payload.error ?? 'Failed to create receipt.');
@@ -276,9 +304,18 @@ export default function ReceiptCreateForm() {
         return;
       }
 
+      // Start the per-plan cooldown using the window returned by the server.
+      const cooldownMs = payload.cooldown_ms ?? 120_000;
+      const cooldownMinutes = Math.round(cooldownMs / 60_000);
+
       // resetForm clears successMessage, so set it after to ensure it persists.
       resetForm();
-      setSuccessMessage('Receipt created successfully. You can add another below.');
+      setSuccessMessage(
+        `Receipt created successfully! You can add another receipt in ${cooldownMinutes} minute${
+          cooldownMinutes !== 1 ? 's' : ''
+        }.`
+      );
+      startRateLimitCountdown(cooldownMs);
       router.refresh();
     } catch {
       setSubmitError('Network error while creating receipt.');
@@ -291,6 +328,8 @@ export default function ReceiptCreateForm() {
     'mt-2 block w-full rounded-lg border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 disabled:cursor-not-allowed disabled:opacity-60';
   const inputError = 'border-red-500 focus:border-red-500 focus:ring-red-500';
   const inputNormal = 'border-border focus:border-primary focus:ring-primary';
+
+  const isRateLimited = rateLimitSecondsLeft > 0;
 
   return (
     <section className="mt-8 rounded-xl border border-border bg-background p-6">
@@ -321,7 +360,13 @@ export default function ReceiptCreateForm() {
           role="status"
           className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
         >
-          {successMessage}
+          <p>{successMessage}</p>
+          {isRateLimited && (
+            <p className="mt-1 font-medium tabular-nums">
+              Ready in: {Math.floor(rateLimitSecondsLeft / 60)}m{' '}
+              {String(rateLimitSecondsLeft % 60).padStart(2, '0')}s
+            </p>
+          )}
         </div>
       )}
 
@@ -597,9 +642,12 @@ export default function ReceiptCreateForm() {
           <div className="md:col-span-2">
             <button
               type="submit"
-              className="rounded-lg bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              disabled={isSubmitting || isRateLimited}
+              className="rounded-lg bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Continue
+              {isRateLimited
+                ? `Continue — ready in ${Math.floor(rateLimitSecondsLeft / 60)}m ${String(rateLimitSecondsLeft % 60).padStart(2, '0')}s`
+                : 'Continue'}
             </button>
           </div>
         </form>
@@ -692,7 +740,7 @@ export default function ReceiptCreateForm() {
             <button
               type="button"
               onClick={handleConfirmCreate}
-              disabled={isSubmitting}
+              disabled={isSubmitting || isRateLimited}
               className="rounded-lg bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? (

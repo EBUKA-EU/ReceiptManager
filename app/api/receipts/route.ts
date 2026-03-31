@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
 import { sanitizeStoredOptionalText, sanitizeStoredText } from '@/lib/security/sanitize';
+import { checkRateLimit, recordAllowed, RATE_LIMIT_COOLDOWN_MS } from '@/lib/security/rate-limit';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database, ReceiptAiExtractedData } from '@/lib/supabase/types';
@@ -90,6 +91,32 @@ async function logReceiptCreateBlockedAudit(params: {
     });
   } catch (error) {
     console.error('Failed to write blocked create audit log:', error);
+  }
+}
+
+async function logRateLimitAbuseAudit(params: {
+  userId: string;
+  actorRole: string;
+  actorName: string;
+  plan: string;
+}) {
+  try {
+    const serviceClient = createServiceRoleClient();
+    await serviceClient.from('audit_logs').insert({
+      actor_user_id: params.userId,
+      actor_role: params.actorRole,
+      actor_name: params.actorName,
+      action: 'receipt.create.rate_limit_abuse',
+      target_type: 'user',
+      target_id: params.userId,
+      target_name: params.actorName,
+      reason: 'Repeated receipt creation attempts within the rate-limit cooldown window.',
+      metadata: {
+        plan: params.plan,
+      },
+    });
+  } catch (error) {
+    console.error('Failed to write rate-limit abuse audit log:', error);
   }
 }
 
@@ -182,6 +209,40 @@ export async function POST(request: NextRequest) {
       .maybeSingle();
     const actorName = actorProfile?.full_name?.trim() || user.email || 'Unknown user';
     const actorRole = actorProfile?.role ?? 'user';
+
+    // -----------------------------------------------------------------------
+    // Rate limiting — check before any expensive processing.  We resolve
+    // entitlements here so the cooldown window can differ by plan.  If the
+    // full entitlements object is needed later it is resolved again; the
+    // extra query is cheap compared to the file-upload + AI validation path.
+    // -----------------------------------------------------------------------
+    const earlyEntitlements = await resolveUserEntitlements(user.id);
+    const rateLimit = checkRateLimit(user.id, earlyEntitlements.plan);
+
+    if (!rateLimit.allowed) {
+      if (rateLimit.isAbuse) {
+        await logRateLimitAbuseAudit({
+          userId: user.id,
+          actorRole,
+          actorName,
+          plan: earlyEntitlements.plan,
+        });
+      }
+
+      const retryAfterSec = Math.ceil((rateLimit.retryAfterMs ?? 0) / 1000);
+      const jsonRes = jsonWithAuthCookies(
+        response,
+        {
+          error: 'Too Many Requests',
+          message: `You are creating receipts too quickly. Please wait ${retryAfterSec} seconds before trying again.`,
+          code: 'RATE_LIMIT_EXCEEDED',
+          retry_after_ms: rateLimit.retryAfterMs,
+        },
+        { status: 429 }
+      );
+      jsonRes.headers.set('Retry-After', String(retryAfterSec));
+      return jsonRes;
+    }
 
     const formData = await request.formData();
 
@@ -476,11 +537,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Record the successful create so the cooldown window starts now.
+    recordAllowed(user.id);
+
     return jsonWithAuthCookies(
       response,
       {
         data: receipt,
         message: 'Receipt created successfully.',
+        cooldown_ms: RATE_LIMIT_COOLDOWN_MS[earlyEntitlements.plan] ?? RATE_LIMIT_COOLDOWN_MS.free,
       },
       { status: 201 }
     );
