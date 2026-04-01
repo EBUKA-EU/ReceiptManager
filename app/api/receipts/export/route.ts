@@ -57,8 +57,8 @@ function parseYMD(value: string): Date | null {
  * requested date range.  Only accessible to pro and enterprise plan users.
  *
  * Query params:
- *   startDate – ISO 8601 date string (inclusive lower bound on purchased_at)
- *   endDate   – ISO 8601 date string (inclusive upper bound on purchased_at)
+ *   startDate - ISO 8601 date string (inclusive lower bound on purchased_at)
+ *   endDate   - ISO 8601 date string (inclusive upper bound on purchased_at)
  */
 export async function GET(request: NextRequest) {
   // Bootstrap auth client so session cookies can be refreshed.
@@ -145,16 +145,34 @@ export async function GET(request: NextRequest) {
 
   const sheet = workbook.addWorksheet('Receipts');
 
+  // Define column keys and widths without auto-generating a header row so we
+  // can insert a descriptive heading above the column headers.
   sheet.columns = [
-    { header: 'Date', key: 'date', width: 18 },
-    { header: 'Merchant', key: 'merchant', width: 30 },
-    { header: 'Category', key: 'category', width: 20 },
-    { header: 'Amount', key: 'amount', width: 14 },
-    { header: 'Currency', key: 'currency', width: 10 },
+    { key: 'date', width: 18 },
+    { key: 'merchant', width: 30 },
+    { key: 'category', width: 20 },
+    { key: 'amount', width: 14 },
+    { key: 'currency', width: 10 },
   ];
 
-  // Style the header row.
-  const headerRow = sheet.getRow(1);
+  // --- Report heading ---
+  const titleRow = sheet.addRow(['Receipt Expense Report']);
+  titleRow.font = { bold: true, size: 16 };
+  titleRow.getCell(1).alignment = { horizontal: 'center' };
+  sheet.mergeCells('A1:E1');
+  titleRow.commit();
+
+  const subtitleRow = sheet.addRow([`Date Range: ${startDateParam} to ${endDateParam}`]);
+  subtitleRow.font = { italic: true, size: 11 };
+  subtitleRow.getCell(1).alignment = { horizontal: 'center' };
+  sheet.mergeCells('A2:E2');
+  subtitleRow.commit();
+
+  // Blank spacer between the heading and the column headers.
+  sheet.addRow([]);
+
+  // Column header row.
+  const headerRow = sheet.addRow(['Date', 'Merchant', 'Category', 'Amount', 'Currency']);
   headerRow.font = { bold: true };
   headerRow.fill = {
     type: 'pattern',
@@ -195,12 +213,14 @@ export async function GET(request: NextRequest) {
 
   // --- Stream the buffer as a downloadable response ---
   const buffer = await workbook.xlsx.writeBuffer();
+  // Convert to Uint8Array which is a valid BodyInit (ArrayBufferView).
+  const uint8Array = new Uint8Array(buffer instanceof ArrayBuffer ? buffer : (buffer as Buffer));
 
   const safeStart = startDateParam.replace(/[^0-9-]/g, '').slice(0, 10);
   const safeEnd = endDateParam.replace(/[^0-9-]/g, '').slice(0, 10);
   const filename = `receipts-${safeStart}-to-${safeEnd}.xlsx`;
 
-  const xlsxResponse = new NextResponse(buffer as ArrayBuffer, {
+  const xlsxResponse = new NextResponse(uint8Array, {
     status: 200,
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

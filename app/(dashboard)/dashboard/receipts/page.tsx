@@ -8,6 +8,7 @@ import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/en
 import ReceiptList, { type ReceiptListItem } from '@/components/receipts/ReceiptList';
 import PageHeader from '@/components/dashboard/PageHeader';
 import SectionCard from '@/components/dashboard/SectionCard';
+import ExportReceiptsButton from '@/components/receipts/ExportReceiptsButton';
 
 export const metadata: Metadata = {
   title: 'My Receipts',
@@ -68,28 +69,31 @@ export default async function DashboardReceiptsPage() {
               : `${receipts.length} total receipt${receipts.length !== 1 ? 's' : ''}`
           }
         >
-          {isBlocked ? (
-            <div className="flex flex-col items-end gap-1">
-              <button
-                type="button"
-                disabled
-                className="cursor-not-allowed rounded-lg bg-muted px-4 py-2 text-sm font-medium text-muted-foreground"
-                aria-disabled="true"
+          <div className="flex flex-wrap items-start gap-2">
+            <ExportReceiptsButton isPro={entitlements.plan !== 'free'} />
+            {isBlocked ? (
+              <div className="flex flex-col items-end gap-1">
+                <button
+                  type="button"
+                  disabled
+                  className="cursor-not-allowed rounded-lg bg-muted px-4 py-2 text-sm font-medium text-muted-foreground"
+                  aria-disabled="true"
+                >
+                  + Add receipt
+                </button>
+                <Link href="/pricing" className="text-xs font-medium text-primary hover:underline">
+                  Limit reached — Upgrade to Pro
+                </Link>
+              </div>
+            ) : (
+              <Link
+                href="/dashboard/receipts/new"
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 + Add receipt
-              </button>
-              <Link href="/pricing" className="text-xs font-medium text-primary hover:underline">
-                Limit reached — Upgrade to Pro
               </Link>
-            </div>
-          ) : (
-            <Link
-              href="/dashboard/receipts/new"
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              + Add receipt
-            </Link>
-          )}
+            )}
+          </div>
         </PageHeader>
 
         <SectionCard title="Receipts">
