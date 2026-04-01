@@ -85,6 +85,8 @@ export interface Database {
           status: 'new' | 'resolved';
           source_ip: string | null;
           user_agent: string | null;
+          user_id: string | null;
+          read_at: string | null;
           created_at: string;
         };
         Insert: {
@@ -95,6 +97,8 @@ export interface Database {
           status?: 'new' | 'resolved';
           source_ip?: string | null;
           user_agent?: string | null;
+          user_id?: string | null;
+          read_at?: string | null;
           created_at?: string;
         };
         Update: {
@@ -104,9 +108,19 @@ export interface Database {
           status?: 'new' | 'resolved';
           source_ip?: string | null;
           user_agent?: string | null;
+          user_id?: string | null;
+          read_at?: string | null;
           created_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'contact_messages_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'users';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       profiles: {
         Row: {
