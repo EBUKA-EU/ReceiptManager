@@ -3,6 +3,7 @@
 // which then polls the API for real-time updates.
 
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -16,6 +17,10 @@ export const metadata: Metadata = {
 };
 
 const PAGE_SIZE = 20;
+
+function truncateMessage(text: string, max = 100) {
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+}
 
 export default async function AdminContactMessagesPage() {
   const supabase = await createServerSupabaseClient();
