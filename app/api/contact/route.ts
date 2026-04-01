@@ -70,8 +70,13 @@ export async function POST(request: NextRequest) {
     const userAgent = request.headers.get('user-agent');
 
     // Detect whether the sender is an authenticated user or a guest.
+    // We use a proper NextResponse container so that Supabase can persist
+    // refreshed session cookies (e.g. when the access token has expired but a
+    // refresh token is present). Without this, auth.getUser() may return null
+    // for recently-refreshed sessions, incorrectly treating them as guests.
     // Best-effort: failures silently fall back to null (guest treatment).
     let userId: string | null = null;
+    const authResponse = NextResponse.next();
     try {
       const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
       if (anonKey) {
@@ -80,7 +85,11 @@ export async function POST(request: NextRequest) {
             getAll() {
               return request.cookies.getAll();
             },
-            setAll() {},
+            setAll(cookiesToSet) {
+              cookiesToSet.forEach(({ name, value, options }) => {
+                authResponse.cookies.set(name, value, options);
+              });
+            },
           },
         });
         const {
@@ -113,12 +122,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json(
-      {
-        message: 'Message submitted successfully. We have received your request.',
-      },
+    // Merge any refreshed session cookies into the success response.
+    const successResponse = NextResponse.json(
+      { message: 'Message submitted successfully. We have received your request.' },
       { status: 200 }
     );
+    authResponse.headers.forEach((value, key) => {
+      if (key.toLowerCase() === 'set-cookie') {
+        successResponse.headers.append(key, value);
+      }
+    });
+    return successResponse;
   } catch (error) {
     console.error('Contact form submission failed:', error);
 

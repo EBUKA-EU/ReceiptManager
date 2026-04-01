@@ -138,6 +138,20 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   // Use service role to bypass RLS for the UPDATE.
   const adminClient = createServiceRoleClient();
 
+  // Fetch actor name and the current message (for audit target info) in parallel.
+  const [{ data: actorProfile }, { data: targetMessage }] = await Promise.all([
+    supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
+    adminClient.from('contact_messages').select('id, email, name').eq('id', id).maybeSingle(),
+  ]);
+
+  if (!targetMessage) {
+    return jsonWithAuthCookies(
+      response,
+      { error: 'Not Found', message: 'Contact message not found.' },
+      { status: 404 }
+    );
+  }
+
   const { data: updated, error } = await adminClient
     .from('contact_messages')
     .update({ status: body.status })
@@ -160,6 +174,19 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       { status: 404 }
     );
   }
+
+  // Audit log — keep admin status changes traceable.
+  const actorName = actorProfile?.full_name?.trim() || 'Unknown admin';
+  await adminClient.from('audit_logs').insert({
+    actor_user_id: user.id,
+    actor_role: actorRole,
+    actor_name: actorName,
+    action: 'contact_message.update_status',
+    target_type: 'contact_message',
+    target_id: id,
+    target_name: `${targetMessage.name} <${targetMessage.email}>`,
+    reason: `Status changed to "${body.status}"`,
+  });
 
   return jsonWithAuthCookies(response, { data: updated });
 }
