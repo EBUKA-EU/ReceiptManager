@@ -1,0 +1,154 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+
+type Props = {
+  isPro: boolean;
+};
+
+export default function ExportReceiptsButton({ isPro }: Props) {
+  const today = new Date().toISOString().slice(0, 10);
+  const threeMonthsAgo = new Date();
+  threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+  const defaultStart = threeMonthsAgo.toISOString().slice(0, 10);
+
+  const [open, setOpen] = useState(false);
+  const [startDate, setStartDate] = useState(defaultStart);
+  const [endDate, setEndDate] = useState(today);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!isPro) {
+    return (
+      <div className="flex flex-col items-end gap-1">
+        <button
+          type="button"
+          disabled
+          className="cursor-not-allowed rounded-lg bg-muted px-4 py-2 text-sm font-medium text-muted-foreground"
+          aria-disabled="true"
+        >
+          Export Excel
+        </button>
+        <Link href="/pricing" className="text-xs font-medium text-primary hover:underline">
+          Pro feature — Upgrade to export
+        </Link>
+      </div>
+    );
+  }
+
+  async function handleExport() {
+    setError(null);
+
+    if (!startDate || !endDate) {
+      setError('Please select both a start and end date.');
+      return;
+    }
+
+    if (endDate < startDate) {
+      setError('End date must be on or after start date.');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const url = `/api/receipts/export?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`;
+      const res = await fetch(url);
+
+      if (!res.ok) {
+        const payload = (await res.json()) as { message?: string };
+        throw new Error(payload.message ?? 'Export failed. Please try again.');
+      }
+
+      // Trigger browser file download from the binary response.
+      const blob = await res.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      const disposition = res.headers.get('content-disposition') ?? '';
+      const filenameMatch = disposition.match(/filename="([^"]+)"/);
+      anchor.href = objectUrl;
+      anchor.download = filenameMatch?.[1] ?? `receipts-${startDate}-to-${endDate}.xlsx`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(objectUrl);
+      setOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          setOpen((v) => !v);
+          setError(null);
+        }}
+        className="rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+      >
+        Export Excel
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full z-10 mt-2 w-72 rounded-xl border border-border bg-background p-4 shadow-lg">
+          <h3 className="mb-3 text-sm font-semibold text-foreground">Export date range</h3>
+
+          <div className="space-y-3">
+            <div>
+              <label htmlFor="export-start" className="mb-1 block text-xs text-muted-foreground">
+                From
+              </label>
+              <input
+                id="export-start"
+                type="date"
+                value={startDate}
+                max={today}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="export-end" className="mb-1 block text-xs text-muted-foreground">
+                To
+              </label>
+              <input
+                id="export-end"
+                type="date"
+                value={endDate}
+                max={today}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              />
+            </div>
+
+            {error && <p className="text-xs text-destructive">{error}</p>}
+
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleExport}
+                disabled={loading}
+                className="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+              >
+                {loading ? 'Generating…' : 'Download'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
