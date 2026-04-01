@@ -18,9 +18,12 @@
 // =============================================================================
 
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Inter, Geist } from 'next/font/google';
 import './globals.css';
 import ThemeProviders from '@/components/theme/ThemeProviders';
+import { cn } from '@/lib/utils';
+
+const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
 
 // --- Font Configuration ---
 // next/font automatically optimizes fonts — no external requests at runtime.
@@ -49,7 +52,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={cn('font-sans', geist.variable)} suppressHydrationWarning>
       <body className="font-sans antialiased">
         <ThemeProviders>{children}</ThemeProviders>
       </body>
