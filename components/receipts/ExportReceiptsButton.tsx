@@ -7,11 +7,18 @@ type Props = {
   isPro: boolean;
 };
 
+function formatDateForInput(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export default function ExportReceiptsButton({ isPro }: Props) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = formatDateForInput(new Date());
   const threeMonthsAgo = new Date();
   threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
-  const defaultStart = threeMonthsAgo.toISOString().slice(0, 10);
+  const defaultStart = formatDateForInput(threeMonthsAgo);
 
   const [open, setOpen] = useState(false);
   const [startDate, setStartDate] = useState(defaultStart);
@@ -57,8 +64,22 @@ export default function ExportReceiptsButton({ isPro }: Props) {
       const res = await fetch(url);
 
       if (!res.ok) {
-        const payload = (await res.json()) as { message?: string };
-        throw new Error(payload.message ?? 'Export failed. Please try again.');
+        let message = 'Export failed. Please try again.';
+        try {
+          const contentType = res.headers.get('content-type') ?? '';
+          if (contentType.includes('application/json')) {
+            const payload = (await res.json()) as { error?: string; message?: string };
+            message = payload.error || payload.message || message;
+          } else {
+            const text = await res.text();
+            if (text.trim()) {
+              message = text;
+            }
+          }
+        } catch {
+          // Ignore parsing errors and fall back to the default message.
+        }
+        throw new Error(message);
       }
 
       // Trigger browser file download from the binary response.
@@ -71,9 +92,11 @@ export default function ExportReceiptsButton({ isPro }: Props) {
       anchor.download = filenameMatch?.[1] ?? `receipts-${startDate}-to-${endDate}.xlsx`;
       document.body.appendChild(anchor);
       anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(objectUrl);
       setOpen(false);
+      setTimeout(() => {
+        anchor.remove();
+        URL.revokeObjectURL(objectUrl);
+      }, 0);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
     } finally {
