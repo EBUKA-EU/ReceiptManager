@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { createServerClient } from '@supabase/ssr';
 import { sanitizeEmail, sanitizeProfileName, sanitizeStoredText } from '@/lib/security/sanitize';
 import type { Database } from '@/lib/supabase/types';
 
@@ -68,6 +69,29 @@ export async function POST(request: NextRequest) {
     const sourceIp = forwardedFor ? forwardedFor.split(',')[0]?.trim() : null;
     const userAgent = request.headers.get('user-agent');
 
+    // Detect whether the sender is an authenticated user or a guest.
+    // Best-effort: failures silently fall back to null (guest treatment).
+    let userId: string | null = null;
+    try {
+      const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      if (anonKey) {
+        const authClient = createServerClient(supabaseUrl, anonKey, {
+          cookies: {
+            getAll() {
+              return request.cookies.getAll();
+            },
+            setAll() {},
+          },
+        });
+        const {
+          data: { user: authedUser },
+        } = await authClient.auth.getUser();
+        userId = authedUser?.id ?? null;
+      }
+    } catch {
+      // Auth detection is best-effort — guest submissions continue unaffected.
+    }
+
     const supabase = createClient<Database>(supabaseUrl, serviceRoleKey);
 
     const { error } = await supabase.from('contact_messages').insert({
@@ -76,6 +100,7 @@ export async function POST(request: NextRequest) {
       message: payload.message,
       source_ip: sourceIp || null,
       user_agent: userAgent,
+      user_id: userId,
     });
 
     if (error) {

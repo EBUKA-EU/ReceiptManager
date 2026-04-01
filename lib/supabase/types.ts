@@ -85,6 +85,7 @@ export interface Database {
           status: 'new' | 'resolved';
           source_ip: string | null;
           user_agent: string | null;
+          user_id: string | null;
           created_at: string;
         };
         Insert: {
@@ -95,6 +96,7 @@ export interface Database {
           status?: 'new' | 'resolved';
           source_ip?: string | null;
           user_agent?: string | null;
+          user_id?: string | null;
           created_at?: string;
         };
         Update: {
@@ -104,6 +106,7 @@ export interface Database {
           status?: 'new' | 'resolved';
           source_ip?: string | null;
           user_agent?: string | null;
+          user_id?: string | null;
           created_at?: string;
         };
         Relationships: [];

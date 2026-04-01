@@ -1,6 +1,7 @@
 // /admin/contact-messages — support message inbox.
 
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -28,6 +29,10 @@ function formatRelativeTime(value: string) {
   return diffMonths < 12 ? `${diffMonths}mo ago` : `${Math.floor(diffMonths / 12)}y ago`;
 }
 
+function truncateMessage(text: string, max = 100) {
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+}
+
 export default async function AdminContactMessagesPage() {
   const supabase = await createServerSupabaseClient();
   const {
@@ -41,7 +46,7 @@ export default async function AdminContactMessagesPage() {
 
   const { data: messages } = await supabase
     .from('contact_messages')
-    .select('id, name, email, message, status, created_at')
+    .select('id, name, email, message, status, user_id, created_at')
     .order('created_at', { ascending: false })
     .limit(100);
 
@@ -64,8 +69,10 @@ export default async function AdminContactMessagesPage() {
                     <th className="pb-3 font-medium text-muted-foreground">Name</th>
                     <th className="pb-3 font-medium text-muted-foreground">Email</th>
                     <th className="pb-3 font-medium text-muted-foreground">Message</th>
+                    <th className="pb-3 font-medium text-muted-foreground">Sender</th>
                     <th className="pb-3 font-medium text-muted-foreground">Status</th>
                     <th className="pb-3 font-medium text-muted-foreground">Received</th>
+                    <th className="pb-3 font-medium text-muted-foreground">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -73,11 +80,19 @@ export default async function AdminContactMessagesPage() {
                     <tr key={msg.id} className="border-b border-border last:border-0">
                       <td className="py-3 text-foreground">{msg.name}</td>
                       <td className="py-3 text-muted-foreground">{msg.email}</td>
-                      <td
-                        className="max-w-xs truncate py-3 text-muted-foreground"
-                        title={msg.message}
-                      >
-                        {msg.message}
+                      <td className="max-w-xs py-3 text-muted-foreground" title={msg.message}>
+                        {truncateMessage(msg.message)}
+                      </td>
+                      <td className="py-3">
+                        <span
+                          className={`rounded-full px-2 py-1 text-xs font-medium ${
+                            msg.user_id
+                              ? 'bg-primary/10 text-primary'
+                              : 'bg-muted text-muted-foreground'
+                          }`}
+                        >
+                          {msg.user_id ? 'user' : 'guest'}
+                        </span>
                       </td>
                       <td className="py-3">
                         <span
@@ -92,6 +107,14 @@ export default async function AdminContactMessagesPage() {
                       </td>
                       <td className="py-3 text-muted-foreground">
                         {formatRelativeTime(msg.created_at)}
+                      </td>
+                      <td className="py-3">
+                        <Link
+                          href={`/admin/contact-messages/${msg.id}`}
+                          className="rounded-md px-3 py-1 text-xs font-medium text-primary underline-offset-2 hover:underline"
+                        >
+                          View
+                        </Link>
                       </td>
                     </tr>
                   ))}

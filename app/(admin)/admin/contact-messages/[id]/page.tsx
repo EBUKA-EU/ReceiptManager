@@ -1,0 +1,152 @@
+// /admin/contact-messages/[id] — full detail view for a single contact message.
+
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound, redirect } from 'next/navigation';
+import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+import PageHeader from '@/components/dashboard/PageHeader';
+import SectionCard from '@/components/dashboard/SectionCard';
+import ContactMessageActions from '@/components/admin/ContactMessageActions';
+
+export const metadata: Metadata = {
+  title: 'Contact Message — Admin',
+  description: 'View full contact message details.',
+};
+
+function formatDate(value: string) {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toLocaleString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+type PageProps = { params: Promise<{ id: string }> };
+
+export default async function ContactMessageDetailPage({ params }: PageProps) {
+  const { id } = await params;
+
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) redirect(`/login?next=/admin/contact-messages/${id}`);
+
+  const userRole = await resolveUserRole(supabase, user);
+  if (!isAdminOrOwner(userRole)) redirect('/dashboard');
+
+  const { data: msg } = await supabase
+    .from('contact_messages')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (!msg) notFound();
+
+  const senderLabel = msg.user_id ? 'Authenticated User' : 'Guest';
+
+  return (
+    <div className="px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-3xl space-y-6">
+        <PageHeader title="Contact Message">
+          <Link
+            href="/admin/contact-messages"
+            className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted"
+          >
+            ← Back to Inbox
+          </Link>
+        </PageHeader>
+
+        <SectionCard title="Sender Details">
+          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Name
+              </dt>
+              <dd className="mt-1 text-foreground">{msg.name}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Email
+              </dt>
+              <dd className="mt-1 text-foreground">{msg.email}</dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Sender Type
+              </dt>
+              <dd className="mt-1">
+                <span
+                  className={`rounded-full px-2 py-1 text-xs font-medium ${
+                    msg.user_id ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
+                  }`}
+                >
+                  {senderLabel}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Received
+              </dt>
+              <dd className="mt-1 text-foreground">{formatDate(msg.created_at)}</dd>
+            </div>
+          </dl>
+        </SectionCard>
+
+        <SectionCard title="Message">
+          <p className="whitespace-pre-wrap leading-relaxed text-foreground">{msg.message}</p>
+        </SectionCard>
+
+        <SectionCard title="Status">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="mb-2 text-sm text-muted-foreground">Current status:</p>
+              <span
+                className={`rounded-full px-3 py-1 text-sm font-medium ${
+                  msg.status === 'new'
+                    ? 'bg-yellow-500/10 text-yellow-600'
+                    : 'bg-green-500/10 text-green-600'
+                }`}
+              >
+                {msg.status === 'new' ? 'New' : 'Resolved'}
+              </span>
+            </div>
+            <ContactMessageActions messageId={msg.id} currentStatus={msg.status} />
+          </div>
+        </SectionCard>
+
+        {(msg.source_ip || msg.user_agent) && (
+          <SectionCard title="Technical Details">
+            <dl className="space-y-3">
+              {msg.source_ip && (
+                <div>
+                  <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    Source IP
+                  </dt>
+                  <dd className="mt-1 font-mono text-sm text-foreground">{msg.source_ip}</dd>
+                </div>
+              )}
+              {msg.user_agent && (
+                <div>
+                  <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    User Agent
+                  </dt>
+                  <dd className="mt-1 break-all font-mono text-sm text-muted-foreground">
+                    {msg.user_agent}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </SectionCard>
+        )}
+      </div>
+    </div>
+  );
+}
