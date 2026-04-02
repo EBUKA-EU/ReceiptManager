@@ -93,11 +93,29 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
   // Mark as read on first view
   if (!message.read_at) {
-    await serviceClient
+    const { data: updatedMessage, error: updateError } = await serviceClient
       .from('contact_messages')
       .update({ read_at: new Date().toISOString() })
       .eq('id', id)
-      .is('read_at', null);
+      .is('read_at', null)
+      .select('*')
+      .maybeSingle();
+
+    if (updateError) {
+      return jsonWithAuthCookies(
+        response,
+        { error: 'Database Error', message: updateError.message },
+        { status: 500 }
+      );
+    }
+
+    // Prefer the updated row from the database, but fall back to the original
+    // message with a locally set read_at timestamp if none was returned.
+    const nowIso = new Date().toISOString();
+    const effectiveMessage =
+      updatedMessage ?? { ...message, read_at: message.read_at ?? nowIso };
+
+    return jsonWithAuthCookies(response, { data: effectiveMessage });
   }
 
   return jsonWithAuthCookies(response, { data: message });
