@@ -52,7 +52,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
   return (
     <div className="px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-3xl">
-        <h1 className="text-3xl font-bold text-foreground">Account Settings</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Account Settings</h1>
         <p className="mt-2 text-muted-foreground">
           {isAdminView
             ? 'Manage your personal profile and admin configuration in one place.'

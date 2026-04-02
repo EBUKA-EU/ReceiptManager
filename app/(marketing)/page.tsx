@@ -15,6 +15,22 @@
 
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import {
+  Upload,
+  FolderOpen,
+  Search,
+  BarChart3,
+  Download,
+  ShieldCheck,
+  ArrowRight,
+  CheckCircle2,
+  Briefcase,
+  Building2,
+  BadgeDollarSign,
+  Users,
+  Lightbulb,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 export const metadata: Metadata = {
   title: 'Receipt Manager — Track receipts, simplify expenses',
@@ -25,14 +41,8 @@ export const metadata: Metadata = {
 function CheckItem({ children }: { children: React.ReactNode }) {
   return (
     <li className="flex items-start gap-2">
-      <span className="mt-0.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-primary">
-        <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-          <path
-            fillRule="evenodd"
-            d="M16.704 5.29a1 1 0 010 1.414l-7.2 7.2a1 1 0 01-1.414 0l-3.2-3.2a1 1 0 111.414-1.414l2.493 2.493 6.493-6.493a1 1 0 011.414 0z"
-            clipRule="evenodd"
-          />
-        </svg>
+      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+        <CheckCircle2 className="h-3.5 w-3.5" />
       </span>
       <span className="text-sm text-muted-foreground">{children}</span>
     </li>
@@ -99,14 +109,16 @@ export default function HomePage() {
                   href="/signup"
                   className="group inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:-translate-y-0.5 hover:bg-primary/90 sm:w-auto"
                 >
+                  <Upload className="h-4 w-4" />
                   Upload Receipt
-                  <span className="transition-transform group-hover:translate-x-0.5">→</span>
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </Link>
 
                 <Link
                   href="/pricing"
-                  className="inline-flex w-full items-center justify-center rounded-xl border border-border bg-background/70 px-6 py-3 text-sm font-medium text-foreground shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:bg-muted sm:w-auto"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-background/70 px-6 py-3 text-sm font-medium text-foreground shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:bg-muted sm:w-auto"
                 >
+                  <BadgeDollarSign className="h-4 w-4" />
                   View Pricing
                 </Link>
               </div>
@@ -212,56 +224,59 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {[
               {
-                icon: '📥',
+                icon: Upload,
                 title: 'Quick receipt upload',
                 desc: 'Capture receipts in seconds and keep them safely stored.',
               },
               {
-                icon: '🗂️',
+                icon: FolderOpen,
                 title: 'Organization that makes sense',
                 desc: 'Sort by category so reporting is painless later.',
               },
               {
-                icon: '🔎',
+                icon: Search,
                 title: 'Find any receipt fast',
                 desc: 'Search and filter by vendor, date, category, and amount.',
               },
               {
-                icon: '📊',
+                icon: BarChart3,
                 title: 'Track spending clearly',
                 desc: 'See spending patterns and totals across time periods.',
               },
               {
-                icon: '⬇️',
+                icon: Download,
                 title: 'Export clean reports',
                 desc: 'Download summaries for accountants, taxes, audits, and claims.',
               },
               {
-                icon: '🔐',
+                icon: ShieldCheck,
                 title: 'Private and secure',
                 desc: 'Designed to protect your data and keep things trustworthy.',
               },
-            ].map((f) => (
-              <div
-                key={f.title}
-                className="group relative rounded-2xl border border-border bg-background/70 p-6 shadow-sm backdrop-blur transition-all hover:-translate-y-1 hover:shadow-xl"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-2xl ring-1 ring-primary/10">
-                    {f.icon}
-                  </div>
-                  <div>
-                    <h3 className="text-base font-semibold text-foreground">{f.title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-muted-foreground">{f.desc}</p>
-                  </div>
-                </div>
-
-                <div className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-transparent transition-all group-hover:ring-primary/10" />
-              </div>
-            ))}
+            ].map((f) => {
+              const Icon = f.icon;
+              return (
+                <Card
+                  key={f.title}
+                  className="group relative border-border bg-background/70 backdrop-blur transition-all hover:-translate-y-1 hover:shadow-xl"
+                >
+                  <CardHeader>
+                    <div className="flex items-start gap-4">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary ring-1 ring-primary/10">
+                        <Icon className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <CardTitle>{f.title}</CardTitle>
+                        <CardDescription className="mt-2 leading-6">{f.desc}</CardDescription>
+                      </div>
+                    </div>
+                  </CardHeader>
+                </Card>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -280,39 +295,50 @@ export default function HomePage() {
 
               <div className="mt-8 grid gap-4 sm:grid-cols-2">
                 {[
-                  { label: 'Freelancers', value: 'Track deductible expenses' },
-                  { label: 'Small businesses', value: 'Keep audit-ready records' },
-                  { label: 'Employees', value: 'Submit reimbursements faster' },
-                  { label: 'Families', value: 'Budget with less guesswork' },
+                  { label: 'Freelancers', value: 'Track deductible expenses', icon: Briefcase },
+                  { label: 'Small businesses', value: 'Keep audit-ready records', icon: Building2 },
+                  {
+                    label: 'Employees',
+                    value: 'Submit reimbursements faster',
+                    icon: BadgeDollarSign,
+                  },
+                  { label: 'Families', value: 'Budget with less guesswork', icon: Users },
                 ].map((x) => (
-                  <div
-                    key={x.label}
-                    className="rounded-2xl border border-border bg-background/70 p-5 shadow-sm"
-                  >
-                    <p className="text-sm font-semibold text-foreground">{x.label}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{x.value}</p>
-                  </div>
+                  <Card key={x.label} className="border-border bg-background/70">
+                    <CardContent className="flex items-start gap-3">
+                      <x.icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">{x.label}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">{x.value}</p>
+                      </div>
+                    </CardContent>
+                  </Card>
                 ))}
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-background/70 p-8 shadow-lg backdrop-blur">
-              <h3 className="text-base font-semibold text-foreground">
-                What you can do immediately
-              </h3>
-              <ul className="mt-5 space-y-3">
-                <CheckItem>Upload receipts and keep them organized</CheckItem>
-                <CheckItem>Track totals by category and date range</CheckItem>
-                <CheckItem>Export reports for taxes and reimbursements</CheckItem>
-              </ul>
+            <Card className="border-border bg-background/70 backdrop-blur shadow-lg">
+              <CardHeader>
+                <CardTitle>What you can do immediately</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-3">
+                  <CheckItem>Upload receipts and keep them organized</CheckItem>
+                  <CheckItem>Track totals by category and date range</CheckItem>
+                  <CheckItem>Export reports for taxes and reimbursements</CheckItem>
+                </ul>
 
-              <div className="mt-8 rounded-xl border border-border bg-muted/30 p-5">
-                <p className="text-sm font-medium text-foreground">Tip</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Upload receipts as you go — you’ll never scramble at month-end again.
-                </p>
-              </div>
-            </div>
+                <div className="mt-8 flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-5">
+                  <Lightbulb className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Tip</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Upload receipts as you go — you&apos;ll never scramble at month-end again.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
       </section>
@@ -341,14 +367,16 @@ export default function HomePage() {
                   href="/signup"
                   className="group inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-7 py-3 text-sm font-medium text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:-translate-y-0.5 hover:bg-primary/90"
                 >
+                  <Upload className="h-4 w-4" />
                   Upload Receipt
-                  <span className="transition-transform group-hover:translate-x-0.5">→</span>
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </Link>
 
                 <Link
                   href="/pricing"
-                  className="inline-flex items-center justify-center rounded-xl border border-border bg-background/70 px-7 py-3 text-sm font-medium text-foreground shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:bg-muted"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background/70 px-7 py-3 text-sm font-medium text-foreground shadow-sm backdrop-blur transition-all hover:-translate-y-0.5 hover:bg-muted"
                 >
+                  <BadgeDollarSign className="h-4 w-4" />
                   View Pricing
                 </Link>
               </div>

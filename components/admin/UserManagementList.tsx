@@ -2,6 +2,10 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { CalendarDays, Mail, PencilLine, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 export type ManagedUser = {
   id: string;
@@ -16,6 +20,25 @@ type Props = {
   initialUsers: ManagedUser[];
   enableRoleActions?: boolean;
 };
+
+function getInitials(name: string | null) {
+  const value = name?.trim();
+  if (!value) return 'U';
+  const initials = value
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('');
+
+  return initials || 'U';
+}
+
+function getRoleClasses(role: string) {
+  if (role === 'owner') return 'border-amber-500/20 bg-amber-500/10 text-amber-700';
+  if (role === 'admin') return 'border-primary/20 bg-primary/10 text-primary';
+  return 'border-border bg-muted text-muted-foreground';
+}
 
 function formatDate(value: string) {
   const parsed = new Date(value);
@@ -39,6 +62,10 @@ export default function UserManagementList({ initialUsers, enableRoleActions = f
 
   // Role modal state (owner only)
   const [roleTarget, setRoleTarget] = useState<ManagedUser | null>(null);
+
+  const totalAdmins = users.filter((user) => user.role === 'admin').length;
+  const totalOwners = users.filter((user) => user.role === 'owner').length;
+  const totalStandardUsers = users.filter((user) => user.role === 'user').length;
 
   async function handleEditSave() {
     if (!editTarget || !editName.trim()) return;
@@ -104,7 +131,31 @@ export default function UserManagementList({ initialUsers, enableRoleActions = f
   }
 
   return (
-    <div>
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 text-center shadow-sm sm:text-left">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <UsersRound className="h-3.5 w-3.5 text-primary" />
+            Visible Accounts
+          </div>
+          <p className="mt-3 text-2xl font-semibold text-foreground">{users.length}</p>
+        </div>
+        <div className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 text-center shadow-sm sm:text-left">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+            Elevated Access
+          </div>
+          <p className="mt-3 text-2xl font-semibold text-foreground">{totalAdmins + totalOwners}</p>
+        </div>
+        <div className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 text-center shadow-sm sm:text-left">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <UserRound className="h-3.5 w-3.5 text-primary" />
+            Standard Users
+          </div>
+          <p className="mt-3 text-2xl font-semibold text-foreground">{totalStandardUsers}</p>
+        </div>
+      </div>
+
       {/* Error display */}
       {actionError && (
         <div className="mb-4 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
@@ -115,75 +166,104 @@ export default function UserManagementList({ initialUsers, enableRoleActions = f
         </div>
       )}
 
-      {/* Users table */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-border">
-              <th className="pb-3 font-medium text-muted-foreground">Name</th>
-              <th className="pb-3 font-medium text-muted-foreground">Email</th>
-              {enableRoleActions && (
-                <th className="pb-3 font-medium text-muted-foreground">Role</th>
-              )}
-              <th className="pb-3 font-medium text-muted-foreground">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.length > 0 ? (
-              users.map((profile) => {
-                return (
-                  <tr key={profile.id} className="border-b border-border last:border-0">
-                    <td className="py-3 text-foreground">
-                      {profile.full_name?.trim() || 'Unnamed user'}
-                    </td>
-                    <td className="py-3 text-muted-foreground">{profile.email}</td>
-                    {enableRoleActions && (
-                      <td className="py-3">
-                        <span
-                          className={`rounded-full px-2 py-1 text-xs font-medium ${
-                            profile.role === 'admin' || profile.role === 'owner'
-                              ? 'bg-primary/10 text-primary'
-                              : 'bg-muted text-muted-foreground'
-                          }`}
-                        >
-                          {profile.role}
+      <div className="rounded-3xl border border-border bg-background/95 p-3 shadow-sm sm:p-4">
+        <div
+          className={cn(
+            'hidden items-center gap-4 rounded-2xl border border-border bg-muted/30 px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground md:grid',
+            enableRoleActions
+              ? 'md:grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_auto_minmax(180px,auto)]'
+              : 'md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(180px,auto)]'
+          )}
+        >
+          <span>Account</span>
+          <span>Contact</span>
+          {enableRoleActions && <span>Role</span>}
+          <span className="md:text-right">Actions</span>
+        </div>
+
+        <div className="mt-3 space-y-3">
+          {users.length > 0 ? (
+            users.map((profile) => {
+              const displayName = profile.full_name?.trim() || 'Unnamed user';
+
+              return (
+                <article
+                  key={profile.id}
+                  className={cn(
+                    'rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 shadow-sm',
+                    'md:grid md:items-center md:gap-4 md:px-5 md:py-4',
+                    enableRoleActions
+                      ? 'md:grid-cols-[minmax(0,1.8fr)_minmax(0,1.2fr)_auto_minmax(180px,auto)]'
+                      : 'md:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(180px,auto)]'
+                  )}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-sm font-semibold text-primary ring-1 ring-primary/15">
+                      {getInitials(profile.full_name)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-base font-semibold text-foreground">{displayName}</p>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5">
+                          <CalendarDays className="h-4 w-4" />
+                          Joined {formatDate(profile.created_at)}
                         </span>
-                      </td>
-                    )}
-                    <td className="py-3">
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => {
-                            setEditTarget(profile);
-                            setEditName(profile.full_name ?? '');
-                          }}
-                          className="rounded-lg bg-muted px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
-                        >
-                          Edit
-                        </button>
-                        {enableRoleActions && profile.role !== 'owner' && (
-                          <button
-                            onClick={() => setRoleTarget(profile)}
-                            disabled={actionLoading === profile.id}
-                            className="rounded-lg bg-primary/10 px-3 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/20 disabled:opacity-50"
-                          >
-                            {profile.role === 'admin' ? 'Revoke Admin' : 'Grant Admin'}
-                          </button>
-                        )}
+                        <span className="inline-flex items-center gap-1.5">
+                          <PencilLine className="h-4 w-4" />
+                          Updated {formatDate(profile.updated_at)}
+                        </span>
                       </div>
-                    </td>
-                  </tr>
-                );
-              })
-            ) : (
-              <tr>
-                <td className="py-4 text-muted-foreground" colSpan={enableRoleActions ? 4 : 3}>
-                  No users to display.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 min-w-0 md:mt-0">
+                    <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                      <Mail className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{profile.email}</span>
+                    </div>
+                  </div>
+
+                  {enableRoleActions && (
+                    <div className="mt-4 md:mt-0 md:justify-self-start">
+                      <Badge
+                        variant="outline"
+                        className={cn('capitalize', getRoleClasses(profile.role))}
+                      >
+                        {profile.role}
+                      </Badge>
+                    </div>
+                  )}
+
+                  <div className="mt-4 flex flex-col gap-2 sm:flex-row md:mt-0 md:justify-end">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setEditTarget(profile);
+                        setEditName(profile.full_name ?? '');
+                      }}
+                      className="w-full sm:w-auto"
+                    >
+                      Edit
+                    </Button>
+                    {enableRoleActions && profile.role !== 'owner' && (
+                      <Button
+                        onClick={() => setRoleTarget(profile)}
+                        disabled={actionLoading === profile.id}
+                        className="w-full sm:w-auto"
+                      >
+                        {profile.role === 'admin' ? 'Revoke Admin' : 'Grant Admin'}
+                      </Button>
+                    )}
+                  </div>
+                </article>
+              );
+            })
+          ) : (
+            <div className="rounded-3xl border border-dashed border-border bg-muted/20 px-4 py-10 text-center text-sm text-muted-foreground">
+              No users to display.
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Edit name modal */}
@@ -205,22 +285,21 @@ export default function UserManagementList({ initialUsers, enableRoleActions = f
               />
             </label>
             <div className="mt-4 flex justify-end gap-2">
-              <button
+              <Button
+                variant="ghost"
                 onClick={() => {
                   setEditTarget(null);
                   setEditName('');
                 }}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={handleEditSave}
                 disabled={!editName.trim() || actionLoading === editTarget.id}
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
                 {actionLoading === editTarget.id ? 'Saving…' : 'Save'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -239,29 +318,22 @@ export default function UserManagementList({ initialUsers, enableRoleActions = f
                 : `This will promote ${roleTarget.full_name?.trim() || 'this user'} to admin, granting elevated permissions.`}
             </p>
             <div className="mt-4 flex justify-end gap-2">
-              <button
-                onClick={() => setRoleTarget(null)}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted"
-              >
+              <Button variant="ghost" onClick={() => setRoleTarget(null)}>
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={() =>
                   handleRoleChange(roleTarget.id, roleTarget.role === 'admin' ? 'revoke' : 'grant')
                 }
                 disabled={actionLoading === roleTarget.id}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${
-                  roleTarget.role === 'admin'
-                    ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90'
-                    : 'bg-primary text-primary-foreground hover:bg-primary/90'
-                }`}
+                variant={roleTarget.role === 'admin' ? 'destructive' : 'default'}
               >
                 {actionLoading === roleTarget.id
                   ? 'Processing…'
                   : roleTarget.role === 'admin'
                     ? 'Revoke Admin'
                     : 'Grant Admin'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

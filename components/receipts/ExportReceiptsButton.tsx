@@ -28,11 +28,11 @@ export default function ExportReceiptsButton({ isPro }: Props) {
 
   if (!isPro) {
     return (
-      <div className="flex flex-col items-end gap-1">
+      <div className="flex w-full flex-col items-center gap-1 sm:w-auto sm:items-end">
         <button
           type="button"
           disabled
-          className="cursor-not-allowed rounded-lg bg-muted px-4 py-2 text-sm font-medium text-muted-foreground"
+          className="w-full cursor-not-allowed rounded-lg bg-muted px-4 py-2 text-sm font-medium text-muted-foreground sm:w-auto"
           aria-disabled="true"
         >
           Export Excel
@@ -105,20 +105,20 @@ export default function ExportReceiptsButton({ isPro }: Props) {
   }
 
   return (
-    <div className="relative">
+    <div className="relative w-full sm:w-auto">
       <button
         type="button"
         onClick={() => {
           setOpen((v) => !v);
           setError(null);
         }}
-        className="rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+        className="w-full rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:w-auto"
       >
         Export Excel
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-10 mt-2 w-72 rounded-xl border border-border bg-background p-4 shadow-lg">
+        <div className="absolute left-1/2 top-full z-10 mt-2 w-[min(20rem,calc(100vw-2rem))] -translate-x-1/2 rounded-xl border border-border bg-background p-4 shadow-lg sm:left-auto sm:right-0 sm:w-72 sm:translate-x-0">
           <h3 className="mb-3 text-sm font-semibold text-foreground">Export date range</h3>
 
           <div className="space-y-3">

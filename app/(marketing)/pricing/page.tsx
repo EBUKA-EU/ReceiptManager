@@ -1,5 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Check } from 'lucide-react';
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 
 export const metadata: Metadata = {
   title: 'Pricing',
@@ -85,64 +95,53 @@ export default async function PricingPage({ searchParams }: PricingPageProps) {
           </div>
         )}
 
-        <div className="mt-16 grid grid-cols-1 gap-8 md:grid-cols-3">
+        <div className="mt-16 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
           {tiers.map((tier) => (
-            <div
+            <Card
               key={tier.name}
-              className={`rounded-2xl border p-8 ${
+              className={
                 tier.highlighted
                   ? 'border-primary bg-primary/5 shadow-lg'
                   : 'border-border bg-background'
-              }`}
+              }
             >
-              {tier.highlighted && (
-                <span className="mb-4 inline-block rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">
-                  Most Popular
-                </span>
-              )}
-              <h2 className="text-xl font-semibold text-foreground">{tier.name}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">{tier.description}</p>
+              <CardHeader>
+                {tier.highlighted && <Badge className="mb-2 w-fit">Most Popular</Badge>}
+                <CardTitle className="text-xl">{tier.name}</CardTitle>
+                <CardDescription>{tier.description}</CardDescription>
+                <div className="mt-4">
+                  <span className="text-4xl font-bold text-foreground">{tier.price}</span>
+                  {tier.period && <span className="text-muted-foreground">{tier.period}</span>}
+                </div>
+              </CardHeader>
 
-              <div className="mt-6">
-                <span className="text-4xl font-bold text-foreground">{tier.price}</span>
-                {tier.period && <span className="text-muted-foreground">{tier.period}</span>}
-              </div>
-
-              <ul className="mt-8 space-y-3">
-                {tier.features.map((feature) => (
-                  <li
-                    key={feature}
-                    className="flex items-start gap-3 text-sm text-muted-foreground"
-                  >
-                    <svg
-                      className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      strokeWidth={2}
-                      stroke="currentColor"
+              <CardContent>
+                <ul className="space-y-3">
+                  {tier.features.map((feature) => (
+                    <li
+                      key={feature}
+                      className="flex items-start gap-3 text-sm text-muted-foreground"
                     >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M4.5 12.75l6 6 9-13.5"
-                      />
-                    </svg>
-                    {feature}
-                  </li>
-                ))}
-              </ul>
+                      <Check className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
 
-              <Link
-                href={tier.href}
-                className={`mt-8 block w-full rounded-lg px-4 py-3 text-center text-sm font-medium transition-colors ${
-                  tier.highlighted
-                    ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                    : 'border border-border text-foreground hover:bg-muted'
-                }`}
-              >
-                {tier.cta}
-              </Link>
-            </div>
+              <CardFooter>
+                <Link
+                  href={tier.href}
+                  className={`block w-full rounded-lg px-4 py-3 text-center text-sm font-medium transition-colors ${
+                    tier.highlighted
+                      ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+                      : 'border border-border text-foreground hover:bg-muted'
+                  }`}
+                >
+                  {tier.cta}
+                </Link>
+              </CardFooter>
+            </Card>
           ))}
         </div>
       </div>

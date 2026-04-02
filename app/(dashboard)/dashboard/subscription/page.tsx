@@ -48,7 +48,7 @@ export default async function SubscriptionPage() {
         <PageHeader title="Subscription" description="Manage your billing plan and usage limits." />
 
         {/* Current plan overview */}
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
           <AnalyticsCard
             label="Current Plan"
             value={planType.charAt(0).toUpperCase() + planType.slice(1)}
@@ -64,7 +64,7 @@ export default async function SubscriptionPage() {
         {/* Plan details */}
         <SectionCard title="Plan Details">
           <div className="space-y-4">
-            <div className="flex items-start justify-between">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
               <div>
                 <p className="font-medium text-foreground capitalize">{planType} Plan</p>
                 {periodEnd && (

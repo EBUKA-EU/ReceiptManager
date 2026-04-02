@@ -22,13 +22,24 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import ThemeToggle from '@/components/theme/ThemeToggle';
+import { Bell, Menu, X } from 'lucide-react';
 
 export default function Navbar({
   initialIsAuthenticated,
   hideProfile = false,
+  mobileMode = 'default',
+  onOpenSidebar,
+  onOpenAccount,
+  notificationHref = '/dashboard/activity',
+  userInitials = 'U',
 }: {
   initialIsAuthenticated: boolean;
   hideProfile?: boolean;
+  mobileMode?: 'default' | 'dashboard';
+  onOpenSidebar?: () => void;
+  onOpenAccount?: () => void;
+  notificationHref?: string;
+  userInitials?: string;
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(initialIsAuthenticated);
@@ -89,9 +100,48 @@ export default function Navbar({
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between">
           {/* --- Logo --- */}
-          <Link href="/" className="flex items-center gap-2">
+          <Link
+            href="/"
+            className={
+              mobileMode === 'dashboard'
+                ? 'hidden items-center gap-2 md:flex'
+                : 'flex items-center gap-2'
+            }
+          >
             <Image src="/logo.svg" alt="Receipt Manager logo" width={200} height={40} priority />
           </Link>
+
+          {mobileMode === 'dashboard' && (
+            <div className="flex w-full items-center justify-between md:hidden">
+              <button
+                type="button"
+                className="inline-flex items-center justify-center rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                onClick={onOpenSidebar}
+                aria-label="Open navigation menu"
+              >
+                <Menu className="h-6 w-6" />
+              </button>
+
+              <div className="flex items-center gap-2">
+                <Link
+                  href={notificationHref}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-muted text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+                  aria-label="View notifications"
+                >
+                  <Bell className="h-4 w-4" />
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={onOpenAccount}
+                  className="inline-flex items-center justify-center rounded-full border border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-muted/80"
+                  aria-label="Open account menu"
+                >
+                  {userInitials}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* --- Desktop Navigation --- */}
           <div className="hidden items-center gap-8 md:flex">
@@ -126,6 +176,13 @@ export default function Navbar({
             {isAuthenticated ? (
               <>
                 <Link
+                  href={notificationHref}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  aria-label="View notifications"
+                >
+                  <Bell className="h-4 w-4" />
+                </Link>
+                <Link
                   href="/dashboard"
                   className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
@@ -133,7 +190,7 @@ export default function Navbar({
                 </Link>
                 {!hideProfile && (
                   <Link
-                    href="/profile"
+                    href="/dashboard/profile"
                     className="text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                   >
                     Profile
@@ -168,89 +225,58 @@ export default function Navbar({
           </div>
 
           {/* --- Mobile Menu Button --- */}
-          <button
-            type="button"
-            className="inline-flex items-center justify-center rounded-md p-2 text-muted-foreground hover:text-foreground md:hidden"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-expanded={mobileMenuOpen}
-            aria-label="Toggle navigation menu"
-          >
-            {mobileMenuOpen ? (
-              // X icon
-              <svg
-                className="h-6 w-6"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={1.5}
-                stroke="currentColor"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            ) : (
-              // Hamburger icon
-              <svg
-                className="h-6 w-6"
-                fill="none"
-                viewBox="0 0 24 24"
-                strokeWidth={1.5}
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5"
-                />
-              </svg>
-            )}
-          </button>
+          {mobileMode === 'default' && (
+            <button
+              type="button"
+              className="inline-flex items-center justify-center rounded-md p-2 text-muted-foreground hover:text-foreground md:hidden"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-expanded={mobileMenuOpen}
+              aria-label="Toggle navigation menu"
+            >
+              {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            </button>
+          )}
         </div>
 
         {/* --- Mobile Menu --- */}
-        {mobileMenuOpen && (
+        {mobileMode === 'default' && mobileMenuOpen && (
           <div className="border-t border-border pb-4 md:hidden">
-            <div className="flex flex-col gap-2 pt-4">
+            <div className="flex flex-col items-center gap-2 pt-4 text-center">
               <Link
                 href="/"
-                className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="w-full rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 Home
               </Link>
               <Link
                 href="/pricing"
-                className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="w-full rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 Pricing
               </Link>
               <Link
                 href="/about"
-                className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="w-full rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                 onClick={() => setMobileMenuOpen(false)}
               >
                 About
-              </Link>
-              <Link
-                href="/contact"
-                className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                onClick={() => setMobileMenuOpen(false)}
-              >
-                Contact
               </Link>
               <hr className="my-2 border-border" />
               {isAuthenticated ? (
                 <>
                   <Link
                     href="/dashboard"
-                    className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="w-full rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     Dashboard
                   </Link>
                   {!hideProfile && (
                     <Link
-                      href="/profile"
-                      className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                      href="/dashboard/profile"
+                      className="w-full rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                       onClick={() => setMobileMenuOpen(false)}
                     >
                       Profile
@@ -260,7 +286,7 @@ export default function Navbar({
                     type="button"
                     onClick={handleSignOut}
                     disabled={isLoggingOut}
-                    className="mx-3 rounded-lg border border-border px-4 py-2 text-center text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+                    className="w-full rounded-lg border border-border px-4 py-2 text-center text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {isLoggingOut ? 'Logging out...' : 'Log out'}
                   </button>
@@ -269,23 +295,20 @@ export default function Navbar({
                 <>
                   <Link
                     href="/login"
-                    className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="w-full rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     Log in
                   </Link>
                   <Link
                     href="/signup"
-                    className="mx-3 rounded-lg bg-primary px-4 py-2 text-center text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                    className="w-full rounded-lg bg-primary px-4 py-2 text-center text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                     onClick={() => setMobileMenuOpen(false)}
                   >
                     Sign up
                   </Link>
                 </>
               )}
-              <div className="px-3 py-2">
-                <ThemeToggle />
-              </div>
             </div>
           </div>
         )}

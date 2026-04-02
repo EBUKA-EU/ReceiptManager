@@ -1,12 +1,12 @@
 ﻿import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { Crown, Users, WalletCards } from 'lucide-react';
 import { resolveUserRole } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { getOwnerDashboardData } from '@/lib/dashboard/owner-queries';
 import AnalyticsCard from '@/components/dashboard/AnalyticsCard';
-import PageHeader from '@/components/dashboard/PageHeader';
 import SectionCard from '@/components/dashboard/SectionCard';
 import EmptyState from '@/components/dashboard/EmptyState';
 
@@ -14,6 +14,13 @@ export const metadata: Metadata = {
   title: 'Owner Dashboard',
   description: 'Owner-only dashboard for role governance, analytics, and system management.',
 };
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+  }).format(value);
+}
 
 function formatRelativeTime(value: string) {
   const parsed = new Date(value);
@@ -53,6 +60,8 @@ export default async function OwnerDashboardPage() {
     totalReceiptsCount,
     recentSignupsCount,
     contactMessagesCount,
+    proUsersCount,
+    totalRevenue,
     adminCount,
     ownerCount,
     activityFeed,
@@ -63,19 +72,75 @@ export default async function OwnerDashboardPage() {
   return (
     <div className="px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-8">
-        <PageHeader
-          title="Owner Dashboard"
-          description="Full system oversight — analytics, moderation, and role governance."
-        />
+        <section className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/12 via-background to-muted/40 p-6 shadow-sm sm:p-8">
+          <div className="pointer-events-none absolute right-0 top-0 h-40 w-40 rounded-full bg-primary/10 blur-3xl" />
+          <div className="pointer-events-none absolute bottom-0 left-0 h-28 w-28 rounded-full bg-primary/10 blur-2xl" />
+
+          <div className="relative flex flex-col items-center gap-4 text-center sm:items-start sm:text-left">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground backdrop-blur">
+              <Crown className="h-3.5 w-3.5 text-primary" />
+              Owner Overview
+            </div>
+
+            <div className="space-y-3">
+              <h1 className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl lg:text-5xl">
+                Full platform control,
+                <span className="block bg-gradient-to-r from-foreground via-foreground to-primary bg-clip-text text-transparent">
+                  with billing visibility.
+                </span>
+              </h1>
+
+              <p className="mx-auto max-w-2xl text-sm leading-6 text-muted-foreground sm:mx-0 sm:text-base">
+                Track governance, user growth, paid adoption, and monthly recurring revenue from a
+                single owner command center.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+              <div className="inline-flex items-center gap-2 rounded-2xl border border-border bg-background/85 px-4 py-2 text-sm text-foreground shadow-sm backdrop-blur">
+                <Users className="h-4 w-4 text-primary" />
+                <span>{proUsersCount} active Pro users</span>
+              </div>
+              <div className="inline-flex items-center gap-2 rounded-2xl border border-border bg-background/85 px-4 py-2 text-sm text-foreground shadow-sm backdrop-blur">
+                <WalletCards className="h-4 w-4 text-primary" />
+                <span>{formatCurrency(totalRevenue)} current monthly revenue</span>
+              </div>
+            </div>
+          </div>
+        </section>
 
         {/* Stat Cards */}
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
           <AnalyticsCard label="Total Users" value={totalUsersCount} />
+          <AnalyticsCard
+            label="Total Revenue"
+            value={formatCurrency(totalRevenue)}
+            note="Monthly recurring revenue"
+          />
           <AnalyticsCard label="Admins" value={adminCount} />
           <AnalyticsCard label="Owners" value={ownerCount} />
-          <AnalyticsCard label="Total Receipts" value={totalReceiptsCount} />
-          <AnalyticsCard label="Recent Signups" value={recentSignupsCount} note="Last 30 days" />
-          <AnalyticsCard label="Contact Messages" value={contactMessagesCount} />
+          <AnalyticsCard
+            label="Pro Users"
+            value={proUsersCount}
+            note="Active and trialing subscriptions"
+            className="hidden sm:block"
+          />
+          <AnalyticsCard
+            label="Total Receipts"
+            value={totalReceiptsCount}
+            className="hidden sm:block"
+          />
+          <AnalyticsCard
+            label="Recent Signups"
+            value={recentSignupsCount}
+            note="Last 30 days"
+            className="hidden sm:block"
+          />
+          <AnalyticsCard
+            label="Contact Messages"
+            value={contactMessagesCount}
+            className="hidden sm:block"
+          />
         </div>
 
         {/* Recent Activity Feed */}

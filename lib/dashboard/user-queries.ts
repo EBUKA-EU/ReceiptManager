@@ -137,30 +137,33 @@ export async function getUserDashboardData(
   }
 
   const usedThisMonth = usedThisMonthCount ?? 0;
+  const receiptRows = rawReceipts ?? [];
 
   // Determine primary currency by frequency
-  const currencyCounts = receipts.reduce<Record<string, number>>((acc, r) => {
-    const c = r.currency || 'USD';
+  const currencyCounts = receiptRows.reduce<Record<string, number>>((acc, receipt) => {
+    const c = receipt.currency || 'USD';
     acc[c] = (acc[c] ?? 0) + 1;
     return acc;
   }, {});
   const primaryCurrency =
     Object.entries(currencyCounts).sort(([, a], [, b]) => b - a)[0]?.[0] ?? 'USD';
 
-  const primaryReceipts = receipts.filter((r) => (r.currency || 'USD') === primaryCurrency);
-  const receiptsInOtherCurrencies = receipts.length - primaryReceipts.length;
+  const primaryReceipts = receiptRows.filter(
+    (receipt) => (receipt.currency || 'USD') === primaryCurrency
+  );
+  const receiptsInOtherCurrencies = receiptRows.length - primaryReceipts.length;
 
   const now = new Date();
   const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const thisMonthSpend = primaryReceipts.reduce((sum, r) => {
-    return new Date(r.purchased_at) >= thisMonthStart ? sum + r.amount : sum;
+  const thisMonthSpend = primaryReceipts.reduce((sum, receipt) => {
+    return new Date(receipt.created_at) >= thisMonthStart ? sum + receipt.amount : sum;
   }, 0);
 
-  const totalSpend = primaryReceipts.reduce((sum, r) => sum + r.amount, 0);
+  const totalSpend = primaryReceipts.reduce((sum, receipt) => sum + receipt.amount, 0);
 
-  const categoryTotals = primaryReceipts.reduce<Record<string, number>>((acc, r) => {
-    const cat = r.category?.trim() || 'Uncategorized';
-    acc[cat] = (acc[cat] ?? 0) + r.amount;
+  const categoryTotals = primaryReceipts.reduce<Record<string, number>>((acc, receipt) => {
+    const cat = receipt.category?.trim() || 'Uncategorized';
+    acc[cat] = (acc[cat] ?? 0) + receipt.amount;
     return acc;
   }, {});
   const topCategory = Object.entries(categoryTotals).sort(([, a], [, b]) => b - a)[0]?.[0] ?? '—';

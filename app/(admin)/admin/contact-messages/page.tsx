@@ -3,7 +3,6 @@
 // which then polls the API for real-time updates.
 
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -17,10 +16,6 @@ export const metadata: Metadata = {
 };
 
 const PAGE_SIZE = 20;
-
-function truncateMessage(text: string, max = 100) {
-  return text.length > max ? `${text.slice(0, max)}…` : text;
-}
 
 export default async function AdminContactMessagesPage() {
   const supabase = await createServerSupabaseClient();
@@ -55,7 +50,7 @@ export default async function AdminContactMessagesPage() {
       <div className="mx-auto max-w-7xl space-y-8">
         <PageHeader
           title="Contact Messages"
-          description="View support messages submitted via the contact form."
+          description={`${totalCount} total message${totalCount !== 1 ? 's' : ''} · ${unreadCount ?? 0} unread`}
         />
         <SectionCard title="Inbox">
           <ContactMessagesList

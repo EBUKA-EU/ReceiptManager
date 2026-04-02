@@ -24,8 +24,17 @@ export default async function AdminGroupLayout({ children }: { children: React.R
     redirect('/dashboard');
   }
 
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('full_name')
+    .eq('id', user.id)
+    .maybeSingle();
+  const userFullName =
+    profile?.full_name?.trim() ||
+    (typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '');
+
   return (
-    <DashboardShell role={role} userEmail={user.email ?? ''}>
+    <DashboardShell role={role} userEmail={user.email ?? ''} userFullName={userFullName}>
       {children}
     </DashboardShell>
   );

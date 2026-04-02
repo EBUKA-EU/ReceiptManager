@@ -1,10 +1,19 @@
-// Minimal layout for authentication pages (login, signup).
-// No Navbar or Footer — keeps auth flows focused and distraction-free.
+// Layout for authentication pages (login, signup).
+// Keeps the shared top navigation visible for unauthenticated users.
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+import Navbar from '@/components/layout/Navbar';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4">
-      {children}
-    </div>
+    <>
+      <Navbar initialIsAuthenticated={Boolean(user)} />
+      <main className="min-h-screen bg-background">{children}</main>
+    </>
   );
 }
