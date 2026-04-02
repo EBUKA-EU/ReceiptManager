@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { createServerClient } from '@supabase/ssr';
 import { sanitizeEmail, sanitizeProfileName, sanitizeStoredText } from '@/lib/security/sanitize';
+import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -29,10 +31,9 @@ function validateContactPayload(payload: ContactPayload) {
 
 export async function POST(request: NextRequest) {
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-    if (!supabaseUrl || !serviceRoleKey) {
+    if (!serviceRoleKey) {
       return NextResponse.json(
         {
           error: 'Configuration Error',
@@ -68,6 +69,31 @@ export async function POST(request: NextRequest) {
     const sourceIp = forwardedFor ? forwardedFor.split(',')[0]?.trim() : null;
     const userAgent = request.headers.get('user-agent');
 
+    // Detect whether the sender is an authenticated user or a guest.
+    // Best-effort: failures silently fall back to null (guest treatment).
+    let userId: string | null = null;
+    const authResponse = NextResponse.next();
+    try {
+      const authClient = createServerClient(supabaseUrl, supabaseAnonKey, {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              authResponse.cookies.set(name, value, options);
+            });
+          },
+        },
+      });
+      const {
+        data: { user: authedUser },
+      } = await authClient.auth.getUser();
+      userId = authedUser?.id ?? null;
+    } catch {
+      // Auth detection is best-effort — guest submissions continue unaffected.
+    }
+
     const supabase = createClient<Database>(supabaseUrl, serviceRoleKey);
 
     const { error } = await supabase.from('contact_messages').insert({
@@ -76,24 +102,36 @@ export async function POST(request: NextRequest) {
       message: payload.message,
       source_ip: sourceIp || null,
       user_agent: userAgent,
+      user_id: userId,
     });
 
     if (error) {
-      return NextResponse.json(
+      const errorResponse = NextResponse.json(
         {
           error: 'Database Insert Error',
           message: error.message,
         },
         { status: 500 }
       );
+      authResponse.headers.forEach((value, key) => {
+        if (key.toLowerCase() === 'set-cookie') {
+          errorResponse.headers.append(key, value);
+        }
+      });
+      return errorResponse;
     }
 
-    return NextResponse.json(
-      {
-        message: 'Message submitted successfully. We have received your request.',
-      },
+    // Merge any refreshed session cookies into the success response.
+    const successResponse = NextResponse.json(
+      { message: 'Message submitted successfully. We have received your request.' },
       { status: 200 }
     );
+    authResponse.headers.forEach((value, key) => {
+      if (key.toLowerCase() === 'set-cookie') {
+        successResponse.headers.append(key, value);
+      }
+    });
+    return successResponse;
   } catch (error) {
     console.error('Contact form submission failed:', error);
 
