@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
 import { sanitizeEmail, sanitizeProfileName, sanitizeStoredText } from '@/lib/security/sanitize';
+import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -30,10 +31,9 @@ function validateContactPayload(payload: ContactPayload) {
 
 export async function POST(request: NextRequest) {
   try {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-    if (!supabaseUrl || !serviceRoleKey) {
+    if (!serviceRoleKey) {
       return NextResponse.json(
         {
           error: 'Configuration Error',
@@ -70,33 +70,26 @@ export async function POST(request: NextRequest) {
     const userAgent = request.headers.get('user-agent');
 
     // Detect whether the sender is an authenticated user or a guest.
-    // We use a proper NextResponse container so that Supabase can persist
-    // refreshed session cookies (e.g. when the access token has expired but a
-    // refresh token is present). Without this, auth.getUser() may return null
-    // for recently-refreshed sessions, incorrectly treating them as guests.
     // Best-effort: failures silently fall back to null (guest treatment).
     let userId: string | null = null;
     const authResponse = NextResponse.next();
     try {
-      const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-      if (anonKey) {
-        const authClient = createServerClient(supabaseUrl, anonKey, {
-          cookies: {
-            getAll() {
-              return request.cookies.getAll();
-            },
-            setAll(cookiesToSet) {
-              cookiesToSet.forEach(({ name, value, options }) => {
-                authResponse.cookies.set(name, value, options);
-              });
-            },
+      const authClient = createServerClient(supabaseUrl, supabaseAnonKey, {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
           },
-        });
-        const {
-          data: { user: authedUser },
-        } = await authClient.auth.getUser();
-        userId = authedUser?.id ?? null;
-      }
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value, options }) => {
+              authResponse.cookies.set(name, value, options);
+            });
+          },
+        },
+      });
+      const {
+        data: { user: authedUser },
+      } = await authClient.auth.getUser();
+      userId = authedUser?.id ?? null;
     } catch {
       // Auth detection is best-effort — guest submissions continue unaffected.
     }
@@ -113,13 +106,19 @@ export async function POST(request: NextRequest) {
     });
 
     if (error) {
-      return NextResponse.json(
+      const errorResponse = NextResponse.json(
         {
           error: 'Database Insert Error',
           message: error.message,
         },
         { status: 500 }
       );
+      authResponse.headers.forEach((value, key) => {
+        if (key.toLowerCase() === 'set-cookie') {
+          errorResponse.headers.append(key, value);
+        }
+      });
+      return errorResponse;
     }
 
     // Merge any refreshed session cookies into the success response.

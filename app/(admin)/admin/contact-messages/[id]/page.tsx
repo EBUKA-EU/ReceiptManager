@@ -1,10 +1,12 @@
 // /admin/contact-messages/[id] — full detail view for a single contact message.
+// Auto-marks the message as read when an admin opens it for the first time.
 
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { createServiceRoleClient } from '@/lib/supabase/admin';
 import PageHeader from '@/components/dashboard/PageHeader';
 import SectionCard from '@/components/dashboard/SectionCard';
 import ContactMessageActions from '@/components/admin/ContactMessageActions';
@@ -48,6 +50,18 @@ export default async function ContactMessageDetailPage({ params }: PageProps) {
     .maybeSingle();
 
   if (!msg) notFound();
+
+  // Auto-mark as read the first time an admin opens the message.
+  // Uses the service role client to bypass RLS. Only updates if read_at is null
+  // to avoid resetting the timestamp on subsequent views.
+  if (!msg.read_at) {
+    const serviceClient = createServiceRoleClient();
+    await serviceClient
+      .from('contact_messages')
+      .update({ read_at: new Date().toISOString() })
+      .eq('id', id)
+      .is('read_at', null);
+  }
 
   const senderLabel = msg.user_id ? 'Authenticated User' : 'Guest';
 

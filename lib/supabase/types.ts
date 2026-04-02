@@ -86,6 +86,7 @@ export interface Database {
           source_ip: string | null;
           user_agent: string | null;
           user_id: string | null;
+          read_at: string | null;
           created_at: string;
         };
         Insert: {
@@ -97,6 +98,7 @@ export interface Database {
           source_ip?: string | null;
           user_agent?: string | null;
           user_id?: string | null;
+          read_at?: string | null;
           created_at?: string;
         };
         Update: {
@@ -107,6 +109,7 @@ export interface Database {
           source_ip?: string | null;
           user_agent?: string | null;
           user_id?: string | null;
+          read_at?: string | null;
           created_at?: string;
         };
         Relationships: [];

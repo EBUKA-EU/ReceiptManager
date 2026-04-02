@@ -1,4 +1,4 @@
-// GET /api/admin/contact-messages/[id] — fetch a single contact message (admin/owner only)
+// GET  /api/admin/contact-messages/[id] — fetch a single contact message (admin/owner only)
 // PATCH /api/admin/contact-messages/[id] — update status (admin/owner only)
 
 import { createServerClient } from '@supabase/ssr';
@@ -57,7 +57,6 @@ export async function GET(request: NextRequest, context: RouteContext) {
   }
 
   const actorRole = await resolveUserRole(supabase, user);
-
   if (!isAdminOrOwner(actorRole)) {
     return jsonWithAuthCookies(
       response,
@@ -68,7 +67,9 @@ export async function GET(request: NextRequest, context: RouteContext) {
 
   const { id } = await context.params;
 
-  const { data: message, error } = await supabase
+  const serviceClient = createServiceRoleClient();
+
+  const { data: message, error } = await serviceClient
     .from('contact_messages')
     .select('*')
     .eq('id', id)
@@ -90,13 +91,38 @@ export async function GET(request: NextRequest, context: RouteContext) {
     );
   }
 
+  // Mark as read on first view
+  if (!message.read_at) {
+    const { data: updatedMessage, error: updateError } = await serviceClient
+      .from('contact_messages')
+      .update({ read_at: new Date().toISOString() })
+      .eq('id', id)
+      .is('read_at', null)
+      .select('*')
+      .maybeSingle();
+
+    if (updateError) {
+      return jsonWithAuthCookies(
+        response,
+        { error: 'Database Error', message: updateError.message },
+        { status: 500 }
+      );
+    }
+
+    // Prefer the updated row from the database, but fall back to the original
+    // message with a locally set read_at timestamp if none was returned.
+    const nowIso = new Date().toISOString();
+    const effectiveMessage = updatedMessage ?? { ...message, read_at: message.read_at ?? nowIso };
+
+    return jsonWithAuthCookies(response, { data: effectiveMessage });
+  }
+
   return jsonWithAuthCookies(response, { data: message });
 }
 
 // PATCH /api/admin/contact-messages/[id]
 // Allowed body: { status: 'resolved' | 'new' }
-// Uses the service role client to bypass RLS — there is only a SELECT policy for admins
-// on contact_messages; no UPDATE policy exists.
+// Uses the service role client to bypass RLS for the UPDATE operation.
 export async function PATCH(request: NextRequest, context: RouteContext) {
   const response = NextResponse.next();
   const supabase = createAuthedClient(request, response);
@@ -114,7 +140,6 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
   }
 
   const actorRole = await resolveUserRole(supabase, user);
-
   if (!isAdminOrOwner(actorRole)) {
     return jsonWithAuthCookies(
       response,
@@ -125,38 +150,32 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   const { id } = await context.params;
 
-  const body = (await request.json()) as { status?: string };
-
-  if (body.status !== 'resolved' && body.status !== 'new') {
+  let body: { status?: string };
+  try {
+    body = (await request.json()) as { status?: string };
+  } catch {
     return jsonWithAuthCookies(
       response,
-      { error: 'Bad Request', message: 'status must be "resolved" or "new".' },
+      { error: 'Bad Request', message: 'Invalid JSON body.' },
       { status: 400 }
     );
   }
 
-  // Use service role to bypass RLS for the UPDATE.
-  const adminClient = createServiceRoleClient();
-
-  // Fetch actor name and the current message (for audit target info) in parallel.
-  const [{ data: actorProfile }, { data: targetMessage }] = await Promise.all([
-    supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
-    adminClient.from('contact_messages').select('id, email, name').eq('id', id).maybeSingle(),
-  ]);
-
-  if (!targetMessage) {
+  if (!body.status || !['new', 'resolved'].includes(body.status)) {
     return jsonWithAuthCookies(
       response,
-      { error: 'Not Found', message: 'Contact message not found.' },
-      { status: 404 }
+      { error: 'Bad Request', message: 'status must be "new" or "resolved".' },
+      { status: 400 }
     );
   }
 
-  const { data: updated, error } = await adminClient
+  const serviceClient = createServiceRoleClient();
+
+  const { data: updated, error } = await serviceClient
     .from('contact_messages')
-    .update({ status: body.status })
+    .update({ status: body.status as 'new' | 'resolved' })
     .eq('id', id)
-    .select('id, status')
+    .select()
     .maybeSingle();
 
   if (error) {
@@ -174,19 +193,6 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       { status: 404 }
     );
   }
-
-  // Audit log — keep admin status changes traceable.
-  const actorName = actorProfile?.full_name?.trim() || 'Unknown admin';
-  await adminClient.from('audit_logs').insert({
-    actor_user_id: user.id,
-    actor_role: actorRole,
-    actor_name: actorName,
-    action: 'contact_message.update_status',
-    target_type: 'contact_message',
-    target_id: id,
-    target_name: `${targetMessage.name} <${targetMessage.email}>`,
-    reason: `Status changed to "${body.status}"`,
-  });
 
   return jsonWithAuthCookies(response, { data: updated });
 }

@@ -27,8 +27,14 @@ export default function ContactMessageActions({ messageId, currentStatus }: Prop
       });
 
       if (!res.ok) {
-        const payload = (await res.json()) as { message?: string };
-        throw new Error(payload.message ?? 'Failed to update status.');
+        let message = 'Failed to update status.';
+        try {
+          const payload = (await res.json()) as { error?: string; message?: string };
+          message = payload.error ?? payload.message ?? message;
+        } catch {
+          // Non-JSON body — keep fallback.
+        }
+        throw new Error(message);
       }
 
       setStatus(newStatus);
