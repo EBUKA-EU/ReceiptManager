@@ -54,7 +54,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={cn('font-sans', 'font-sans', geist.variable)}
+      className={cn('font-sans', geist.variable, inter.variable)}
       suppressHydrationWarning
     >
       <body className="font-sans antialiased">
