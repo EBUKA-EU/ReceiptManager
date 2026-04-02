@@ -2,6 +2,7 @@
 
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { Mail } from 'lucide-react';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import PageHeader from '@/components/dashboard/PageHeader';
@@ -57,47 +58,90 @@ export default async function AdminContactMessagesPage() {
         />
         <SectionCard title="Inbox">
           {msgs.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border">
-                    <th className="pb-3 font-medium text-muted-foreground">Name</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Email</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Message</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Status</th>
-                    <th className="pb-3 font-medium text-muted-foreground">Received</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {msgs.map((msg) => (
-                    <tr key={msg.id} className="border-b border-border last:border-0">
-                      <td className="py-3 text-foreground">{msg.name}</td>
-                      <td className="py-3 text-muted-foreground">{msg.email}</td>
-                      <td
-                        className="max-w-xs truncate py-3 text-muted-foreground"
+            <>
+              <div className="space-y-4 md:hidden">
+                {msgs.map((msg) => (
+                  <article
+                    key={msg.id}
+                    className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-5 text-center shadow-sm"
+                  >
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
+                        <Mail className="h-5 w-5" />
+                      </div>
+
+                      <div>
+                        <p className="text-lg font-semibold text-foreground">{msg.name}</p>
+                        <p className="mt-1 truncate text-sm text-muted-foreground">{msg.email}</p>
+                      </div>
+
+                      <span
+                        className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${
+                          msg.status === 'new'
+                            ? 'bg-yellow-500/10 text-yellow-600'
+                            : 'bg-green-500/10 text-green-600'
+                        }`}
+                      >
+                        {msg.status}
+                      </span>
+
+                      <p
+                        className="max-w-full truncate text-sm text-muted-foreground"
                         title={msg.message}
                       >
                         {msg.message}
-                      </td>
-                      <td className="py-3">
-                        <span
-                          className={`rounded-full px-2 py-1 text-xs font-medium ${
-                            msg.status === 'new'
-                              ? 'bg-yellow-500/10 text-yellow-600'
-                              : 'bg-green-500/10 text-green-600'
-                          }`}
-                        >
-                          {msg.status}
-                        </span>
-                      </td>
-                      <td className="py-3 text-muted-foreground">
+                      </p>
+
+                      <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
                         {formatRelativeTime(msg.created_at)}
-                      </td>
+                      </p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th className="pb-3 font-medium text-muted-foreground">Name</th>
+                      <th className="pb-3 font-medium text-muted-foreground">Email</th>
+                      <th className="pb-3 font-medium text-muted-foreground">Message</th>
+                      <th className="pb-3 font-medium text-muted-foreground">Status</th>
+                      <th className="pb-3 font-medium text-muted-foreground">Received</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {msgs.map((msg) => (
+                      <tr key={msg.id} className="border-b border-border last:border-0">
+                        <td className="py-3 text-foreground">{msg.name}</td>
+                        <td className="py-3 text-muted-foreground">{msg.email}</td>
+                        <td
+                          className="max-w-xs truncate py-3 text-muted-foreground"
+                          title={msg.message}
+                        >
+                          {msg.message}
+                        </td>
+                        <td className="py-3">
+                          <span
+                            className={`rounded-full px-2 py-1 text-xs font-medium ${
+                              msg.status === 'new'
+                                ? 'bg-yellow-500/10 text-yellow-600'
+                                : 'bg-green-500/10 text-green-600'
+                            }`}
+                          >
+                            {msg.status}
+                          </span>
+                        </td>
+                        <td className="py-3 text-muted-foreground">
+                          {formatRelativeTime(msg.created_at)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           ) : (
             <EmptyState message="No contact messages yet." />
           )}

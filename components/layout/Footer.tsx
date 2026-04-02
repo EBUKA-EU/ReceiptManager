@@ -32,7 +32,7 @@ export default function Footer() {
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           {/* --- Brand --- */}
-          <div className="col-span-1 md:col-span-1">
+          <div className="col-span-1 text-center md:col-span-1 md:text-left">
             <h3 className="text-lg font-semibold text-foreground">Receipt Manager</h3>
             <p className="mt-2 text-sm text-muted-foreground">
               Track, organize, and manage your receipts in one place. Built for everyone. Stay ready
@@ -69,7 +69,7 @@ export default function Footer() {
           </div>
 
           {/* Product */}
-          <div>
+          <div className="text-center md:text-left">
             <h4 className="text-xs font-semibold uppercase tracking-wide text-foreground">
               Product
             </h4>
@@ -98,7 +98,7 @@ export default function Footer() {
           </div>
 
           {/* Resources */}
-          <div>
+          <div className="text-center md:text-left">
             <h4 className="text-xs font-semibold uppercase tracking-wide text-foreground">
               Resources
             </h4>
@@ -126,7 +126,7 @@ export default function Footer() {
           </div>
 
           {/* Support */}
-          <div>
+          <div className="text-center md:text-left">
             <h4 className="text-xs font-semibold uppercase tracking-wide text-foreground">
               Support
             </h4>

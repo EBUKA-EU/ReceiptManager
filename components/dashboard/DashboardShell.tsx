@@ -8,12 +8,27 @@ import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { getNavGroupsForRole } from '@/config/navigation';
 import type { AppRole } from '@/lib/supabase/types';
-import { Menu, X, LogOut, ChevronRight, PanelLeftClose, PanelLeftOpen, Camera } from 'lucide-react';
+import {
+  BadgeDollarSign,
+  Camera,
+  ChevronDown,
+  ChevronRight,
+  Home,
+  Info,
+  LogOut,
+  Mail,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  User,
+  X,
+} from 'lucide-react';
 import Navbar from '@/components/layout/Navbar';
 
 type DashboardShellProps = {
   role: AppRole;
   userEmail: string;
+  userFullName: string;
   children: React.ReactNode;
 };
 
@@ -24,16 +39,53 @@ const ROLE_BADGE: Record<AppRole, { label: string; className: string }> = {
   owner: { label: 'Owner', className: 'bg-amber-500/10 text-amber-600' },
 };
 
-export default function DashboardShell({ role, userEmail, children }: DashboardShellProps) {
-  const [isMobileOpen, setIsMobileOpen] = useState(false);
+export default function DashboardShell({
+  role,
+  userEmail,
+  userFullName,
+  children,
+}: DashboardShellProps) {
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isMobileAccountOpen, setIsMobileAccountOpen] = useState(false);
+  const [mobileGroupState, setMobileGroupState] = useState<Record<string, boolean>>({});
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const navGroups = getNavGroupsForRole(role);
+  const mobileNavGroups = navGroups.map((group) => ({
+    ...group,
+    items:
+      group.title === 'My Dashboard'
+        ? group.items.filter(
+            (item) => item.href !== '/dashboard/profile' && item.href !== '/dashboard/settings'
+          )
+        : group.items,
+  }));
   const badge = ROLE_BADGE[role] ?? ROLE_BADGE.user;
-  const userInitial = userEmail.charAt(0).toUpperCase() || 'U';
+  const userInitials =
+    userFullName
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((namePart) => namePart.charAt(0).toUpperCase())
+      .join('') ||
+    userEmail.slice(0, 2).toUpperCase() ||
+    'U';
+
+  const mobilePrimaryLinks = [
+    { label: 'Home', href: '/', icon: Home },
+    { label: 'Pricing', href: '/pricing', icon: BadgeDollarSign },
+    { label: 'About', href: '/about', icon: Info },
+  ];
+  const notificationHref = role === 'user' ? '/dashboard/activity' : '/admin/activity';
+
+  function closeMobilePanels() {
+    setIsMobileSidebarOpen(false);
+    setIsMobileAccountOpen(false);
+  }
 
   async function handleSignOut() {
+    closeMobilePanels();
     const supabase = createBrowserSupabaseClient();
     await supabase.auth.signOut();
     // Clear session cookies
@@ -69,7 +121,7 @@ export default function DashboardShell({ role, userEmail, children }: DashboardS
                 isSidebarCollapsed ? 'h-14 w-14 text-lg' : 'h-24 w-24 text-2xl'
               )}
             >
-              {userInitial}
+              {userInitials}
             </div>
             <button
               type="button"
@@ -99,7 +151,7 @@ export default function DashboardShell({ role, userEmail, children }: DashboardS
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      onClick={() => setIsMobileOpen(false)}
+                      onClick={closeMobilePanels}
                       className={cn(
                         'flex items-center rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                         isSidebarCollapsed ? 'justify-center' : 'gap-3',
@@ -129,7 +181,7 @@ export default function DashboardShell({ role, userEmail, children }: DashboardS
         {!isSidebarCollapsed && (
           <div className="mb-3 flex items-center gap-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-muted-foreground">
-              {userInitial}
+              {userInitials}
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium text-foreground">{userEmail}</p>
@@ -163,7 +215,15 @@ export default function DashboardShell({ role, userEmail, children }: DashboardS
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       {/* ---- Global Navbar ---- */}
-      <Navbar initialIsAuthenticated={true} hideProfile />
+      <Navbar
+        initialIsAuthenticated={true}
+        hideProfile
+        mobileMode="dashboard"
+        onOpenSidebar={() => setIsMobileSidebarOpen(true)}
+        onOpenAccount={() => setIsMobileAccountOpen(true)}
+        notificationHref={notificationHref}
+        userInitials={userInitials}
+      />
 
       {/* ---- Below-nav: sidebar + content ---- */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -189,56 +249,177 @@ export default function DashboardShell({ role, userEmail, children }: DashboardS
           {sidebarContent}
         </aside>
 
-        {/* ---- Mobile drawer backdrop ---- */}
-        {isMobileOpen && (
-          <div
-            className="fixed inset-0 z-40 bg-black/40 md:hidden"
-            aria-hidden="true"
-            onClick={() => setIsMobileOpen(false)}
-          />
-        )}
-
-        {/* ---- Mobile drawer ---- */}
+        {/* ---- Mobile marketing + dashboard drawer ---- */}
         <aside
           className={cn(
-            'fixed inset-y-0 left-0 z-50 w-64 border-r border-border bg-background transition-transform duration-200 md:hidden',
-            isMobileOpen ? 'translate-x-0' : '-translate-x-full'
+            'fixed inset-y-0 left-0 z-50 w-full max-w-sm overflow-y-auto border-r border-border bg-background p-4 transition-transform duration-200 md:hidden',
+            isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
           )}
-          aria-label="Navigation drawer"
+          aria-label="Mobile navigation drawer"
         >
-          <button
-            type="button"
-            onClick={() => setIsMobileOpen(false)}
-            className="absolute right-3 top-3 rounded-lg p-2 text-muted-foreground hover:bg-muted"
-            aria-label="Close navigation"
-          >
-            <X className="h-4 w-4" />
-          </button>
-          {sidebarContent}
+          <div className="flex items-center justify-between border-b border-border pb-4">
+            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              Menu
+            </p>
+            <button
+              type="button"
+              onClick={closeMobilePanels}
+              className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              aria-label="Close navigation"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          <div className="space-y-3 py-5 text-center">
+            {mobilePrimaryLinks.map((item) => {
+              const Icon = item.icon;
+
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={closeMobilePanels}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                </Link>
+              );
+            })}
+          </div>
+
+          <div className="border-t border-border pt-5">
+            <p className="mb-3 text-center text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              Dashboard Links
+            </p>
+
+            <div className="space-y-3">
+              {mobileNavGroups.map((group) => {
+                const isGroupActive = group.items.some((item) => isActive(item.href));
+                const isGroupOpen = mobileGroupState[group.title] ?? isGroupActive;
+
+                return (
+                  <details
+                    key={group.title}
+                    open={isGroupOpen}
+                    onToggle={(event) => {
+                      const nextOpen = (event.currentTarget as HTMLDetailsElement).open;
+                      setMobileGroupState((current) => ({
+                        ...current,
+                        [group.title]: nextOpen,
+                      }));
+                    }}
+                    className="rounded-2xl border border-border bg-muted/20"
+                  >
+                    <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-foreground">
+                      <span>{group.title}</span>
+                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                    </summary>
+
+                    <div className="space-y-1 px-3 pb-3">
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        const active = isActive(item.href);
+
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={closeMobilePanels}
+                            className={cn(
+                              'flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-medium transition-colors',
+                              active
+                                ? 'bg-primary text-primary-foreground'
+                                : 'text-muted-foreground hover:bg-background hover:text-foreground'
+                            )}
+                          >
+                            <Icon className="h-4 w-4" />
+                            {item.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </details>
+                );
+              })}
+            </div>
+          </div>
         </aside>
+
+        {/* ---- Mobile account overlay ---- */}
+        {isMobileAccountOpen && (
+          <section className="fixed inset-0 z-50 overflow-y-auto bg-background p-4 md:hidden">
+            <div className="mx-auto max-w-sm">
+              <div className="flex items-center justify-between pb-6">
+                <button
+                  type="button"
+                  onClick={closeMobilePanels}
+                  className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  aria-label="Close account menu"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+                <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-muted text-sm font-semibold text-foreground">
+                  {userInitials}
+                </div>
+              </div>
+
+              <div className="mb-6 rounded-2xl border border-border bg-muted/20 p-5 text-center">
+                <p className="text-lg font-semibold text-foreground">
+                  {userFullName || 'Receipt Manager User'}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">{userEmail}</p>
+                <span
+                  className={cn(
+                    'mt-3 inline-flex rounded-full px-3 py-1 text-xs font-medium',
+                    badge.className
+                  )}
+                >
+                  {badge.label}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                <Link
+                  href="/dashboard/profile"
+                  onClick={closeMobilePanels}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  <User className="h-4 w-4" />
+                  Profile
+                </Link>
+                <Link
+                  href="/dashboard/settings"
+                  onClick={closeMobilePanels}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  <Settings className="h-4 w-4" />
+                  Settings
+                </Link>
+                <Link
+                  href="/contact"
+                  onClick={closeMobilePanels}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  <Mail className="h-4 w-4" />
+                  Contact
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign out
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* ---- Content area ---- */}
         <div className="flex flex-1 flex-col overflow-hidden">
-          {/* Mobile top bar */}
-          <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-background px-4 md:hidden">
-            <button
-              type="button"
-              onClick={() => setIsMobileOpen(true)}
-              className="rounded-lg p-2 text-muted-foreground hover:bg-muted"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-2 font-semibold text-foreground"
-            >
-              <span>🧾</span>
-              <span className="text-sm">Receipt Manager</span>
-            </Link>
-            <div className="w-9" /> {/* balance the hamburger button */}
-          </header>
-
           {/* Scrollable page content */}
           <main className="flex-1 overflow-y-auto">{children}</main>
         </div>

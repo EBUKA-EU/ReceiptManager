@@ -9,6 +9,8 @@ export type OwnerDashboardData = {
   totalReceiptsCount: number;
   recentSignupsCount: number;
   contactMessagesCount: number;
+  proUsersCount: number;
+  totalRevenue: number;
   adminCount: number;
   ownerCount: number;
   adminUsers: Array<{
@@ -55,6 +57,7 @@ export async function getOwnerDashboardData(db: SupabaseClient): Promise<OwnerDa
     { count: totalReceiptsCount },
     { count: recentSignupsCount },
     { count: contactMessagesCount },
+    { data: activeSubscriptions },
     { count: adminCount },
     { count: ownerCount },
     { data: allUsers },
@@ -69,6 +72,10 @@ export async function getOwnerDashboardData(db: SupabaseClient): Promise<OwnerDa
       .select('*', { count: 'exact', head: true })
       .gte('created_at', thirtyDaysAgoIso),
     db.from('contact_messages').select('*', { count: 'exact', head: true }),
+    db
+      .from('subscriptions')
+      .select('plan_type, plan_amount, status')
+      .in('status', ['active', 'trialing']),
     db.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'admin'),
     db.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'owner'),
     db
@@ -97,6 +104,15 @@ export async function getOwnerDashboardData(db: SupabaseClient): Promise<OwnerDa
 
   const users = allUsers ?? [];
   const receipts = recentReceipts ?? [];
+  const subscriptions = activeSubscriptions ?? [];
+  const proUsersCount = subscriptions.filter(
+    (subscription: { plan_type: string }) => subscription.plan_type === 'pro'
+  ).length;
+  const totalRevenue = subscriptions.reduce(
+    (sum: number, subscription: { plan_amount: number }) =>
+      sum + Number(subscription.plan_amount ?? 0),
+    0
+  );
 
   const userIds = users.map((u: { id: string }) => u.id);
   const { data: userReceiptRows } = userIds.length
@@ -159,6 +175,8 @@ export async function getOwnerDashboardData(db: SupabaseClient): Promise<OwnerDa
     totalReceiptsCount: totalReceiptsCount ?? 0,
     recentSignupsCount: recentSignupsCount ?? 0,
     contactMessagesCount: contactMessagesCount ?? 0,
+    proUsersCount,
+    totalRevenue,
     adminCount: adminCount ?? 0,
     ownerCount: ownerCount ?? 0,
     adminUsers,

@@ -1,6 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { CalendarDays, RefreshCw, ReceiptText, Tag, Trash2, UserRound } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 export type ModerationReceipt = {
   id: string;
@@ -20,6 +24,12 @@ export type ModerationReceipt = {
 type Props = {
   initialReceipts: ModerationReceipt[];
 };
+
+function getStatusClasses(deletedAt: string | null) {
+  return deletedAt
+    ? 'border-destructive/20 bg-destructive/10 text-destructive'
+    : 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700';
+}
 
 function formatAmount(amount: number, currency: string) {
   return new Intl.NumberFormat('en-US', {
@@ -53,6 +63,8 @@ export default function ReceiptModerationList({ initialReceipts }: Props) {
     if (filter === 'deleted') return !!r.deleted_at;
     return true;
   });
+  const activeCount = receipts.filter((r) => !r.deleted_at).length;
+  const deletedCount = receipts.filter((r) => !!r.deleted_at).length;
 
   async function handleSoftDelete() {
     if (!deleteTarget || !deleteReason.trim()) return;
@@ -123,25 +135,46 @@ export default function ReceiptModerationList({ initialReceipts }: Props) {
   }
 
   return (
-    <div>
+    <div className="space-y-5">
       {/* Filter tabs */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
         {(['all', 'active', 'deleted'] as const).map((f) => (
-          <button
+          <Button
             key={f}
+            variant={filter === f ? 'default' : 'outline'}
             onClick={() => setFilter(f)}
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-              filter === f
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-muted text-muted-foreground hover:bg-muted/80'
-            }`}
+            className="rounded-full"
           >
             {f.charAt(0).toUpperCase() + f.slice(1)}
             {f === 'all' && ` (${receipts.length})`}
-            {f === 'active' && ` (${receipts.filter((r) => !r.deleted_at).length})`}
-            {f === 'deleted' && ` (${receipts.filter((r) => !!r.deleted_at).length})`}
-          </button>
+            {f === 'active' && ` (${activeCount})`}
+            {f === 'deleted' && ` (${deletedCount})`}
+          </Button>
         ))}
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 text-center shadow-sm sm:text-left">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <ReceiptText className="h-3.5 w-3.5 text-primary" />
+            Total in Queue
+          </div>
+          <p className="mt-3 text-2xl font-semibold text-foreground">{receipts.length}</p>
+        </div>
+        <div className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 text-center shadow-sm sm:text-left">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <RefreshCw className="h-3.5 w-3.5 text-primary" />
+            Active Receipts
+          </div>
+          <p className="mt-3 text-2xl font-semibold text-foreground">{activeCount}</p>
+        </div>
+        <div className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 text-center shadow-sm sm:text-left">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+            <Trash2 className="h-3.5 w-3.5 text-primary" />
+            Soft Deleted
+          </div>
+          <p className="mt-3 text-2xl font-semibold text-foreground">{deletedCount}</p>
+        </div>
       </div>
 
       {/* Error display */}
@@ -154,78 +187,98 @@ export default function ReceiptModerationList({ initialReceipts }: Props) {
         </div>
       )}
 
-      {/* Receipts table */}
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-border">
-              <th className="pb-3 font-medium text-muted-foreground">Merchant</th>
-              <th className="pb-3 font-medium text-muted-foreground">Owner</th>
-              <th className="pb-3 font-medium text-muted-foreground">Amount</th>
-              <th className="pb-3 font-medium text-muted-foreground">Category</th>
-              <th className="pb-3 font-medium text-muted-foreground">Date</th>
-              <th className="pb-3 font-medium text-muted-foreground">Status</th>
-              <th className="pb-3 font-medium text-muted-foreground">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredReceipts.length > 0 ? (
-              filteredReceipts.map((receipt) => (
-                <tr
-                  key={receipt.id}
-                  className={`border-b border-border last:border-0 ${receipt.deleted_at ? 'opacity-60' : ''}`}
-                >
-                  <td className="py-3 text-foreground">{receipt.merchant_name}</td>
-                  <td className="py-3 text-muted-foreground">{receipt.owner_name}</td>
-                  <td className="py-3 text-foreground">
-                    {formatAmount(receipt.amount, receipt.currency)}
-                  </td>
-                  <td className="py-3 text-muted-foreground">{receipt.category ?? '—'}</td>
-                  <td className="py-3 text-muted-foreground">{formatDate(receipt.purchased_at)}</td>
-                  <td className="py-3">
-                    {receipt.deleted_at ? (
-                      <span
-                        className="rounded-full bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"
-                        title={receipt.delete_reason ?? undefined}
-                      >
-                        Deleted
+      <div className="rounded-3xl border border-border bg-background/95 p-3 shadow-sm sm:p-4">
+        <div className="hidden grid-cols-[minmax(0,1.8fr)_minmax(0,1.4fr)_auto_auto_auto_minmax(160px,auto)] items-center gap-4 rounded-2xl border border-border bg-muted/30 px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground md:grid">
+          <span>Receipt</span>
+          <span>Owner</span>
+          <span>Amount</span>
+          <span>Category</span>
+          <span>Status</span>
+          <span className="text-right">Actions</span>
+        </div>
+
+        <div className="mt-3 space-y-3">
+          {filteredReceipts.length > 0 ? (
+            filteredReceipts.map((receipt) => (
+              <article
+                key={receipt.id}
+                className={cn(
+                  'rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 shadow-sm',
+                  'md:grid md:grid-cols-[minmax(0,1.8fr)_minmax(0,1.4fr)_auto_auto_auto_minmax(160px,auto)] md:items-center md:gap-4 md:px-5 md:py-4',
+                  receipt.deleted_at && 'opacity-75'
+                )}
+              >
+                <div className="min-w-0">
+                  <p className="text-base font-semibold text-foreground">{receipt.merchant_name}</p>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarDays className="h-4 w-4" />
+                      Purchased {formatDate(receipt.purchased_at)}
+                    </span>
+                    {receipt.deleted_at && receipt.delete_reason ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Trash2 className="h-4 w-4" />
+                        {receipt.delete_reason}
                       </span>
-                    ) : (
-                      <span className="rounded-full bg-green-500/10 px-2 py-1 text-xs font-medium text-green-600">
-                        Active
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-3">
-                    {receipt.deleted_at ? (
-                      <button
-                        onClick={() => handleRestore(receipt.id)}
-                        disabled={actionLoading === receipt.id}
-                        className="rounded-lg bg-green-600 px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-green-700 disabled:opacity-50"
-                      >
-                        {actionLoading === receipt.id ? 'Restoring…' : 'Restore'}
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => setDeleteTarget(receipt)}
-                        disabled={actionLoading === receipt.id}
-                        className="rounded-lg bg-destructive px-3 py-1 text-xs font-medium text-destructive-foreground transition-colors hover:bg-destructive/90 disabled:opacity-50"
-                      >
-                        Delete
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td className="py-4 text-muted-foreground" colSpan={7}>
-                  No receipts match the current filter.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="mt-4 md:mt-0">
+                  <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <UserRound className="h-4 w-4" />
+                    <span>{receipt.owner_name}</span>
+                  </div>
+                </div>
+
+                <div className="mt-4 text-base font-semibold text-foreground md:mt-0">
+                  {formatAmount(receipt.amount, receipt.currency)}
+                </div>
+
+                <div className="mt-3 md:mt-0">
+                  <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                    <Tag className="h-4 w-4" />
+                    <span>{receipt.category ?? '—'}</span>
+                  </div>
+                </div>
+
+                <div className="mt-3 md:mt-0">
+                  <Badge
+                    variant="outline"
+                    className={cn('border capitalize', getStatusClasses(receipt.deleted_at))}
+                  >
+                    {receipt.deleted_at ? 'Deleted' : 'Active'}
+                  </Badge>
+                </div>
+
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row md:mt-0 md:justify-end">
+                  {receipt.deleted_at ? (
+                    <Button
+                      onClick={() => handleRestore(receipt.id)}
+                      disabled={actionLoading === receipt.id}
+                      className="w-full sm:w-auto"
+                    >
+                      {actionLoading === receipt.id ? 'Restoring…' : 'Restore'}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="destructive"
+                      onClick={() => setDeleteTarget(receipt)}
+                      disabled={actionLoading === receipt.id}
+                      className="w-full sm:w-auto"
+                    >
+                      Delete
+                    </Button>
+                  )}
+                </div>
+              </article>
+            ))
+          ) : (
+            <div className="rounded-3xl border border-dashed border-border bg-muted/20 px-4 py-10 text-center text-sm text-muted-foreground">
+              No receipts match the current filter.
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Delete reason modal */}
@@ -249,22 +302,22 @@ export default function ReceiptModerationList({ initialReceipts }: Props) {
               />
             </label>
             <div className="mt-4 flex justify-end gap-2">
-              <button
+              <Button
+                variant="ghost"
                 onClick={() => {
                   setDeleteTarget(null);
                   setDeleteReason('');
                 }}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted"
               >
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="destructive"
                 onClick={handleSoftDelete}
                 disabled={!deleteReason.trim() || actionLoading === deleteTarget.id}
-                className="rounded-lg bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground transition-colors hover:bg-destructive/90 disabled:opacity-50"
               >
                 {actionLoading === deleteTarget.id ? 'Deleting…' : 'Confirm Delete'}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

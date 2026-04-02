@@ -7,7 +7,6 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
 import ReceiptList, { type ReceiptListItem } from '@/components/receipts/ReceiptList';
 import PageHeader from '@/components/dashboard/PageHeader';
-import SectionCard from '@/components/dashboard/SectionCard';
 import ExportReceiptsButton from '@/components/receipts/ExportReceiptsButton';
 
 export const metadata: Metadata = {
@@ -69,14 +68,14 @@ export default async function DashboardReceiptsPage() {
               : `${receipts.length} total receipt${receipts.length !== 1 ? 's' : ''}`
           }
         >
-          <div className="flex flex-wrap items-start gap-2">
+          <div className="flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row sm:items-start">
             <ExportReceiptsButton isPro={entitlements.plan !== 'free'} />
             {isBlocked ? (
-              <div className="flex flex-col items-end gap-1">
+              <div className="flex w-full flex-col items-center gap-1 text-center sm:w-auto sm:items-end sm:text-right">
                 <button
                   type="button"
                   disabled
-                  className="cursor-not-allowed rounded-lg bg-muted px-4 py-2 text-sm font-medium text-muted-foreground"
+                  className="w-full cursor-not-allowed rounded-lg bg-muted px-4 py-2 text-sm font-medium text-muted-foreground sm:w-auto"
                   aria-disabled="true"
                 >
                   + Add receipt
@@ -88,7 +87,7 @@ export default async function DashboardReceiptsPage() {
             ) : (
               <Link
                 href="/dashboard/receipts/new"
-                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                className="w-full rounded-lg bg-primary px-4 py-2 text-center text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:w-auto"
               >
                 + Add receipt
               </Link>
@@ -96,9 +95,7 @@ export default async function DashboardReceiptsPage() {
           </div>
         </PageHeader>
 
-        <SectionCard title="Receipts">
-          <ReceiptList initialReceipts={receipts} />
-        </SectionCard>
+        <ReceiptList initialReceipts={receipts} />
       </div>
     </div>
   );

@@ -19,9 +19,17 @@ export default async function DashboardGroupLayout({ children }: { children: Rea
   }
 
   const role = await resolveUserRole(supabase, user);
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('full_name')
+    .eq('id', user.id)
+    .maybeSingle();
+  const userFullName =
+    profile?.full_name?.trim() ||
+    (typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '');
 
   return (
-    <DashboardShell role={role} userEmail={user.email ?? ''}>
+    <DashboardShell role={role} userEmail={user.email ?? ''} userFullName={userFullName}>
       {children}
     </DashboardShell>
   );

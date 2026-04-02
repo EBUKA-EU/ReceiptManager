@@ -337,8 +337,7 @@ export default function ReceiptCreateForm() {
 
   return (
     <section className="mt-8 rounded-xl border border-border bg-background p-6">
-      <h2 className="text-xl font-semibold text-foreground">Add Receipt</h2>
-      <p className="mt-2 text-sm text-muted-foreground">
+      <p className="text-center text-sm text-muted-foreground sm:text-left">
         Upload JPG, PNG, or PDF receipts. Files are stored in private Supabase Storage.
       </p>
 
@@ -643,7 +642,7 @@ export default function ReceiptCreateForm() {
             />
           </div>
 
-          <div className="md:col-span-2">
+          <div className="md:col-span-2 flex justify-center">
             <button
               type="submit"
               disabled={isSubmitting || isRateLimited}
@@ -733,11 +732,11 @@ export default function ReceiptCreateForm() {
             </dl>
           </div>
 
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6 flex items-stretch gap-3">
             <button
               type="button"
               onClick={() => setStep('form')}
-              className="rounded-lg border border-border px-6 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+              className="flex-1 rounded-lg border border-border px-4 py-3 text-center text-sm font-medium text-foreground transition-colors hover:bg-muted sm:flex-none sm:px-6"
             >
               Back to edit
             </button>
@@ -745,7 +744,7 @@ export default function ReceiptCreateForm() {
               type="button"
               onClick={handleConfirmCreate}
               disabled={isSubmitting || isRateLimited}
-              className="rounded-lg bg-primary px-6 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex-1 rounded-lg bg-primary px-4 py-3 text-center text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none sm:px-6"
             >
               {isSubmitting ? (
                 <span className="inline-flex items-center gap-2">

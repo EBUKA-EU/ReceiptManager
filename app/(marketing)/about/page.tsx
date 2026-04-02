@@ -12,7 +12,7 @@ export default function AboutPage() {
       <div className="mx-auto max-w-4xl">
         {/* --- Mission / Vision --- */}
         <section className="text-center">
-          <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl md:text-5xl">
             About Receipt Manager
           </h1>
           <p className="mt-6 text-lg text-muted-foreground">
@@ -62,7 +62,7 @@ export default function AboutPage() {
             The people building Receipt Manager to simplify receipt tracking for everyone.
           </p>
 
-          <div className="mt-12 grid grid-cols-1 gap-8 sm:grid-cols-2">
+          <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2">
             {[
               {
                 name: '[Team Member 1]',

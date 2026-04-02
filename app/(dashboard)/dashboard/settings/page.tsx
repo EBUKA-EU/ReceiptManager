@@ -29,7 +29,7 @@ export default async function SettingsPage() {
         <PageHeader title="Settings" description="Manage your application preferences." />
 
         <SectionCard title="Appearance">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
             <p className="text-sm text-muted-foreground">Switch between light and dark theme.</p>
             <ThemeToggle />
           </div>
