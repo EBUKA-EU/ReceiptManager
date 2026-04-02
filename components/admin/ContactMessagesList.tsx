@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import EmptyState from '@/components/dashboard/EmptyState';
 
@@ -59,13 +59,26 @@ export default function ContactMessagesList({ initialMessages, initialPagination
   const [page, setPage] = useState(1);
   const [polling, setPolling] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const fetchingRef = useRef(false);
 
   const fetchMessages = useCallback(async (targetPage: number) => {
+    // Skip if a previous fetch is still in flight
+    if (fetchingRef.current) return;
+    fetchingRef.current = true;
+
+    // Abort any lingering request
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setPolling(true);
     setError(null);
 
     try {
-      const res = await fetch(`/api/admin/contact-messages?page=${targetPage}`);
+      const res = await fetch(`/api/admin/contact-messages?page=${targetPage}`, {
+        signal: controller.signal,
+      });
 
       if (!res.ok) {
         let message = 'Failed to fetch contact messages.';
@@ -82,9 +95,11 @@ export default function ContactMessagesList({ initialMessages, initialPagination
       setMessages(json.data);
       setPagination(json.pagination);
     } catch (err) {
+      if ((err as Error).name === 'AbortError') return;
       setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
     } finally {
       setPolling(false);
+      fetchingRef.current = false;
     }
   }, []);
 

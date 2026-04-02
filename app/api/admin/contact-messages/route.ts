@@ -71,24 +71,25 @@ export async function GET(request: NextRequest) {
   // Admin access has already been verified above.
   const serviceClient = createServiceRoleClient();
 
-  const [{ data: messages, count, error }, { count: unreadCount }] = await Promise.all([
-    serviceClient
-      .from('contact_messages')
-      .select('id, name, email, message, status, read_at, created_at', {
-        count: 'exact',
-      })
-      .order('created_at', { ascending: false })
-      .range(offset, offset + PAGE_SIZE - 1),
-    serviceClient
-      .from('contact_messages')
-      .select('*', { count: 'exact', head: true })
-      .is('read_at', null),
-  ]);
+  const [{ data: messages, count, error }, { count: unreadCount, error: unreadError }] =
+    await Promise.all([
+      serviceClient
+        .from('contact_messages')
+        .select('id, name, email, message, status, read_at, created_at', {
+          count: 'exact',
+        })
+        .order('created_at', { ascending: false })
+        .range(offset, offset + PAGE_SIZE - 1),
+      serviceClient
+        .from('contact_messages')
+        .select('*', { count: 'exact', head: true })
+        .is('read_at', null),
+    ]);
 
-  if (error) {
+  if (error || unreadError) {
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: error.message },
+      { error: 'Database Error', message: (error ?? unreadError)!.message },
       { status: 500 }
     );
   }

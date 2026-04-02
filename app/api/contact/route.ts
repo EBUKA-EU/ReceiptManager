@@ -106,13 +106,19 @@ export async function POST(request: NextRequest) {
     });
 
     if (error) {
-      return NextResponse.json(
+      const errorResponse = NextResponse.json(
         {
           error: 'Database Insert Error',
           message: error.message,
         },
         { status: 500 }
       );
+      authResponse.headers.forEach((value, key) => {
+        if (key.toLowerCase() === 'set-cookie') {
+          errorResponse.headers.append(key, value);
+        }
+      });
+      return errorResponse;
     }
 
     // Merge any refreshed session cookies into the success response.
