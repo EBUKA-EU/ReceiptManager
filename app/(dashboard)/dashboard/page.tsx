@@ -8,6 +8,7 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getUserDashboardData } from '@/lib/dashboard/user-queries';
 import ReceiptList from '@/components/receipts/ReceiptList';
 import AnalyticsCard from '@/components/dashboard/AnalyticsCard';
+import DashboardAssistantChatbot from '@/components/dashboard/DashboardAssistantChatbot';
 import EmptyState from '@/components/dashboard/EmptyState';
 import SectionCard from '@/components/dashboard/SectionCard';
 
@@ -190,6 +191,8 @@ export default async function DashboardPage() {
             <EmptyState message="No activity recorded yet." />
           )}
         </SectionCard>
+
+        <DashboardAssistantChatbot userLabel={displayName} />
       </div>
     </div>
   );
