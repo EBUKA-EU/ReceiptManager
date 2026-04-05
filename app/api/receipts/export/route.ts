@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { resolveUserEntitlements } from '@/lib/billing/entitlements';
+import { buildReceiptReportPdf } from '@/lib/exports/receipt-report-pdf';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
@@ -53,12 +54,13 @@ function parseYMD(value: string): Date | null {
 /**
  * GET /api/receipts/export
  *
- * Downloads an XLSX file of the authenticated user's receipts within the
- * requested date range.  Only accessible to pro and enterprise plan users.
+ * Downloads an XLSX or PDF file of the authenticated user's receipts within the
+ * requested date range. Only accessible to pro and enterprise plan users.
  *
  * Query params:
  *   startDate - ISO 8601 date string (inclusive lower bound on purchased_at)
  *   endDate   - ISO 8601 date string (inclusive upper bound on purchased_at)
+ *   format    - xlsx | pdf (defaults to xlsx)
  */
 export async function GET(request: NextRequest) {
   // Bootstrap auth client so session cookies can be refreshed.
@@ -88,6 +90,7 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const startDateParam = searchParams.get('startDate');
   const endDateParam = searchParams.get('endDate');
+  const format = searchParams.get('format') === 'pdf' ? 'pdf' : 'xlsx';
 
   if (!startDateParam || !endDateParam) {
     return jsonWithAuthCookies(
@@ -136,6 +139,34 @@ export async function GET(request: NextRequest) {
       { error: 'Failed to retrieve receipts.' },
       { status: 500 }
     );
+  }
+
+  const safeStart = startDateParam.replace(/[^0-9-]/g, '').slice(0, 10);
+  const safeEnd = endDateParam.replace(/[^0-9-]/g, '').slice(0, 10);
+
+  if (format === 'pdf') {
+    const pdfBuffer = buildReceiptReportPdf({
+      startDate: startDateParam,
+      endDate: endDateParam,
+      receipts: receipts ?? [],
+    });
+
+    const pdfResponse = new NextResponse(new Uint8Array(pdfBuffer), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename="receipts-${safeStart}-to-${safeEnd}.pdf"`,
+        'Cache-Control': 'no-store',
+      },
+    });
+
+    authResponse.headers.forEach((value, key) => {
+      if (key.toLowerCase() === 'set-cookie') {
+        pdfResponse.headers.append(key, value);
+      }
+    });
+
+    return pdfResponse;
   }
 
   // --- Build XLSX workbook ---
@@ -216,8 +247,6 @@ export async function GET(request: NextRequest) {
   // Convert to Uint8Array which is a valid BodyInit (ArrayBufferView).
   const uint8Array = new Uint8Array(buffer instanceof ArrayBuffer ? buffer : (buffer as Buffer));
 
-  const safeStart = startDateParam.replace(/[^0-9-]/g, '').slice(0, 10);
-  const safeEnd = endDateParam.replace(/[^0-9-]/g, '').slice(0, 10);
   const filename = `receipts-${safeStart}-to-${safeEnd}.xlsx`;
 
   const xlsxResponse = new NextResponse(uint8Array, {

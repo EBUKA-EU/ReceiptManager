@@ -23,6 +23,7 @@ export default function ExportReceiptsButton({ isPro }: Props) {
   const [open, setOpen] = useState(false);
   const [startDate, setStartDate] = useState(defaultStart);
   const [endDate, setEndDate] = useState(today);
+  const [format, setFormat] = useState<'xlsx' | 'pdf'>('pdf');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,7 +36,7 @@ export default function ExportReceiptsButton({ isPro }: Props) {
           className="w-full cursor-not-allowed rounded-lg bg-muted px-4 py-2 text-sm font-medium text-muted-foreground sm:w-auto"
           aria-disabled="true"
         >
-          Export Excel
+          Export Report
         </button>
         <Link href="/pricing" className="text-xs font-medium text-primary hover:underline">
           Pro feature — Upgrade to export
@@ -60,7 +61,7 @@ export default function ExportReceiptsButton({ isPro }: Props) {
     setLoading(true);
 
     try {
-      const url = `/api/receipts/export?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`;
+      const url = `/api/receipts/export?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}&format=${format}`;
       const res = await fetch(url);
 
       if (!res.ok) {
@@ -89,7 +90,9 @@ export default function ExportReceiptsButton({ isPro }: Props) {
       const disposition = res.headers.get('content-disposition') ?? '';
       const filenameMatch = disposition.match(/filename="([^"]+)"/);
       anchor.href = objectUrl;
-      anchor.download = filenameMatch?.[1] ?? `receipts-${startDate}-to-${endDate}.xlsx`;
+      anchor.download =
+        filenameMatch?.[1] ??
+        `receipts-${startDate}-to-${endDate}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
       document.body.appendChild(anchor);
       anchor.click();
       setOpen(false);
@@ -114,14 +117,29 @@ export default function ExportReceiptsButton({ isPro }: Props) {
         }}
         className="w-full rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:w-auto"
       >
-        Export Excel
+        Export Report
       </button>
 
       {open && (
         <div className="absolute left-1/2 top-full z-10 mt-2 w-[min(20rem,calc(100vw-2rem))] -translate-x-1/2 rounded-xl border border-border bg-background p-4 shadow-lg sm:left-auto sm:right-0 sm:w-72 sm:translate-x-0">
-          <h3 className="mb-3 text-sm font-semibold text-foreground">Export date range</h3>
+          <h3 className="mb-3 text-sm font-semibold text-foreground">Export receipt report</h3>
 
           <div className="space-y-3">
+            <div>
+              <label htmlFor="export-format" className="mb-1 block text-xs text-muted-foreground">
+                Format
+              </label>
+              <select
+                id="export-format"
+                value={format}
+                onChange={(e) => setFormat(e.target.value === 'pdf' ? 'pdf' : 'xlsx')}
+                className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              >
+                <option value="pdf">PDF report</option>
+                <option value="xlsx">Excel spreadsheet</option>
+              </select>
+            </div>
+
             <div>
               <label htmlFor="export-start" className="mb-1 block text-xs text-muted-foreground">
                 From
@@ -159,7 +177,7 @@ export default function ExportReceiptsButton({ isPro }: Props) {
                 disabled={loading}
                 className="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
               >
-                {loading ? 'Generating…' : 'Download'}
+                {loading ? 'Generating…' : format === 'pdf' ? 'Download PDF' : 'Download Excel'}
               </button>
               <button
                 type="button"

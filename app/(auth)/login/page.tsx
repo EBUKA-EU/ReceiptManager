@@ -7,6 +7,16 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
+function clearStaleSupabaseAuthCookies() {
+  document.cookie.split(';').forEach((entry) => {
+    const [rawName] = entry.split('=');
+    const name = rawName?.trim();
+    if (name && /^sb-.*auth-token/.test(name)) {
+      document.cookie = `${name}=; path=/; max-age=0; samesite=lax`;
+    }
+  });
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -25,6 +35,8 @@ export default function LoginPage() {
     e.preventDefault();
     setIsSubmitting(true);
     setErrorMessage(null);
+
+    clearStaleSupabaseAuthCookies();
 
     // Sign in with email/password and only proceed when auth succeeds.
     const { error } = await supabase.auth.signInWithPassword({
