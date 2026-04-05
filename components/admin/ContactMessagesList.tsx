@@ -1,11 +1,8 @@
-'use client';
-
-import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Clock3, Mail, MessageSquareText } from 'lucide-react';
 import EmptyState from '@/components/dashboard/EmptyState';
-
-const POLL_INTERVAL_MS = 10_000;
+import PaginationControls from '@/components/dashboard/PaginationControls';
+import type { SearchParamsInput } from '@/lib/dashboard/listing';
 
 type ContactMessage = {
   id: string;
@@ -25,14 +22,11 @@ type Pagination = {
   unreadCount: number;
 };
 
-type ApiResponse = {
-  data: ContactMessage[];
-  pagination: Pagination;
-};
-
 type Props = {
-  initialMessages: ContactMessage[];
-  initialPagination: Pagination;
+  messages: ContactMessage[];
+  pagination: Pagination;
+  pathname: string;
+  searchParams: SearchParamsInput;
 };
 
 function formatRelativeTime(value: string) {
@@ -58,111 +52,22 @@ function getStatusClasses(status: ContactMessage['status']) {
   return status === 'new' ? 'bg-yellow-500/10 text-yellow-600' : 'bg-green-500/10 text-green-600';
 }
 
-export default function ContactMessagesList({ initialMessages, initialPagination }: Props) {
-  const [messages, setMessages] = useState<ContactMessage[]>(initialMessages);
-  const [pagination, setPagination] = useState<Pagination>(initialPagination);
-  const [page, setPage] = useState(1);
-  const [polling, setPolling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const fetchingRef = useRef(false);
-
-  const fetchMessages = useCallback(async (targetPage: number) => {
-    // Skip if a previous fetch is still in flight
-    if (fetchingRef.current) return;
-    fetchingRef.current = true;
-
-    // Abort any lingering request
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
-
-    setPolling(true);
-    setError(null);
-
-    try {
-      const res = await fetch(`/api/admin/contact-messages?page=${targetPage}`, {
-        signal: controller.signal,
-      });
-
-      if (!res.ok) {
-        let message = 'Failed to fetch contact messages.';
-        try {
-          const payload = (await res.json()) as { error?: string; message?: string };
-          message = payload.message ?? payload.error ?? message;
-        } catch {
-          // Non-JSON body
-        }
-        throw new Error(message);
-      }
-
-      const json = (await res.json()) as ApiResponse;
-      setMessages(json.data);
-      setPagination(json.pagination);
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
-      setError(err instanceof Error ? err.message : 'An unexpected error occurred.');
-    } finally {
-      setPolling(false);
-      fetchingRef.current = false;
-    }
-  }, []);
-
-  // Poll for real-time updates
-  useEffect(() => {
-    const interval = setInterval(() => {
-      fetchMessages(page);
-    }, POLL_INTERVAL_MS);
-
-    return () => clearInterval(interval);
-  }, [page, fetchMessages]);
-
-  // Fetch when page changes (skip page 1 on mount since we have initial data)
-  useEffect(() => {
-    if (page !== 1) {
-      fetchMessages(page);
-    }
-  }, [page, fetchMessages]);
-
+export default function ContactMessagesList({
+  messages,
+  pagination,
+  pathname,
+  searchParams,
+}: Props) {
   const totalCount = pagination.totalCount;
-  const totalPages = pagination.totalPages;
   const unread = pagination.unreadCount;
-
-  function handlePageChange(newPage: number) {
-    setPage(newPage);
-  }
-
-  function markAsRead(id: string) {
-    setMessages((prev) =>
-      prev.map((msg) =>
-        msg.id === id && !msg.read_at ? { ...msg, read_at: new Date().toISOString() } : msg
-      )
-    );
-    setPagination((prev) => ({
-      ...prev,
-      unreadCount: Math.max(0, prev.unreadCount - 1),
-    }));
-  }
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-border bg-muted/20 px-4 py-3 text-center sm:flex sm:items-center sm:justify-between sm:text-left">
+      <div className="rounded-2xl border border-border bg-muted/20 px-4 py-3 text-center sm:text-left">
         <p className="text-sm text-muted-foreground">
           {totalCount} total message{totalCount !== 1 ? 's' : ''} &middot; {unread} unread
         </p>
-        {polling && (
-          <div className="mt-2 inline-flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground sm:mt-0">
-            <span className="inline-block h-3 w-3 animate-spin rounded-full border border-muted-foreground border-t-transparent" />
-            Syncing
-          </div>
-        )}
       </div>
-
-      {error && (
-        <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
-          {error}
-        </div>
-      )}
 
       {messages.length > 0 ? (
         <>
@@ -188,7 +93,7 @@ export default function ContactMessagesList({ initialMessages, initialPagination
                       {msg.name}
                     </p>
                     <p
-                      className={`text-sm ${!msg.read_at ? 'font-medium text-foreground' : 'text-muted-foreground'} break-all`}
+                      className={`break-all text-sm ${!msg.read_at ? 'font-medium text-foreground' : 'text-muted-foreground'}`}
                     >
                       {msg.email}
                     </p>
@@ -225,7 +130,6 @@ export default function ContactMessagesList({ initialMessages, initialPagination
                   <Link
                     href={`/admin/contact-messages/${msg.id}`}
                     className="inline-flex w-full items-center justify-center rounded-2xl border border-border bg-background px-4 py-3 text-sm font-medium text-primary transition-colors hover:bg-muted"
-                    onClick={() => markAsRead(msg.id)}
                   >
                     View message
                   </Link>
@@ -250,9 +154,7 @@ export default function ContactMessagesList({ initialMessages, initialPagination
                 {messages.map((msg) => (
                   <tr
                     key={msg.id}
-                    className={`border-b border-border last:border-0 ${
-                      !msg.read_at ? 'bg-primary/5' : ''
-                    }`}
+                    className={`border-b border-border last:border-0 ${!msg.read_at ? 'bg-primary/5' : ''}`}
                   >
                     <td
                       className={`py-3 text-foreground ${!msg.read_at ? 'font-bold' : 'font-normal'}`}
@@ -284,7 +186,6 @@ export default function ContactMessagesList({ initialMessages, initialPagination
                       <Link
                         href={`/admin/contact-messages/${msg.id}`}
                         className="rounded-md px-3 py-1 text-xs font-medium text-primary underline-offset-2 hover:underline"
-                        onClick={() => markAsRead(msg.id)}
                       >
                         View message
                       </Link>
@@ -296,34 +197,17 @@ export default function ContactMessagesList({ initialMessages, initialPagination
           </div>
         </>
       ) : (
-        <EmptyState message="No contact messages yet." />
+        <EmptyState message="No contact messages match the current filters." />
       )}
 
-      {totalPages > 1 && (
-        <div className="flex flex-col gap-3 border-t border-border pt-4 text-center text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:text-left">
-          <span>
-            Page {page} of {totalPages}
-          </span>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            {page > 1 && (
-              <button
-                onClick={() => handlePageChange(page - 1)}
-                className="rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
-              >
-                ← Previous
-              </button>
-            )}
-            {page < totalPages && (
-              <button
-                onClick={() => handlePageChange(page + 1)}
-                className="rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
-              >
-                Next →
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+      <PaginationControls
+        pathname={pathname}
+        searchParams={searchParams}
+        page={pagination.page}
+        totalPages={pagination.totalPages}
+        totalCount={pagination.totalCount}
+        pageSize={pagination.pageSize}
+      />
     </div>
   );
 }

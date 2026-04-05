@@ -8,13 +8,29 @@ import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/en
 import ReceiptList, { type ReceiptListItem } from '@/components/receipts/ReceiptList';
 import PageHeader from '@/components/dashboard/PageHeader';
 import ExportReceiptsButton from '@/components/receipts/ExportReceiptsButton';
+import ListFilters from '@/components/dashboard/ListFilters';
+import PaginationControls from '@/components/dashboard/PaginationControls';
+import {
+  buildQueryString,
+  getPageParam,
+  getPagination,
+  getSearchParam,
+  type SearchParamsInput,
+} from '@/lib/dashboard/listing';
 
 export const metadata: Metadata = {
   title: 'My Receipts',
   description: 'View, edit, and manage all your receipts.',
 };
 
-export default async function DashboardReceiptsPage() {
+const PAGE_SIZE = 10;
+
+type DashboardReceiptsPageProps = {
+  searchParams: Promise<SearchParamsInput>;
+};
+
+export default async function DashboardReceiptsPage({ searchParams }: DashboardReceiptsPageProps) {
+  const resolvedSearchParams = await searchParams;
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
@@ -24,12 +40,48 @@ export default async function DashboardReceiptsPage() {
     redirect('/login');
   }
 
-  const { data: rawReceipts, error } = await supabase
+  const query = getSearchParam(resolvedSearchParams, 'q').trim();
+  const category = getSearchParam(resolvedSearchParams, 'category');
+  const page = getPageParam(resolvedSearchParams);
+
+  const { data: categoryRows } = await supabase
     .from('receipts')
-    .select('id, merchant_name, amount, category, purchased_at, currency')
+    .select('category')
     .eq('user_id', user.id)
     .is('deleted_at', null)
-    .order('purchased_at', { ascending: false });
+    .not('category', 'is', null);
+
+  const categoryOptions = Array.from(
+    new Set((categoryRows ?? []).map((row) => row.category?.trim()).filter(Boolean))
+  ) as string[];
+
+  let receiptsBaseQuery = supabase
+    .from('receipts')
+    .select('id, merchant_name, amount, category, purchased_at, currency', { count: 'exact' })
+    .eq('user_id', user.id)
+    .is('deleted_at', null);
+
+  if (query) {
+    receiptsBaseQuery = receiptsBaseQuery.or(
+      `merchant_name.ilike.%${query}%,category.ilike.%${query}%`
+    );
+  }
+
+  if (category) {
+    receiptsBaseQuery = receiptsBaseQuery.eq('category', category);
+  }
+
+  const { count: totalCount, error: countError } = await receiptsBaseQuery;
+
+  if (countError) {
+    throw new Error('Failed to load receipt count');
+  }
+
+  const pagination = getPagination(page, totalCount ?? 0, PAGE_SIZE);
+
+  const { data: rawReceipts, error } = await receiptsBaseQuery
+    .order('purchased_at', { ascending: false })
+    .range(pagination.offset, pagination.offset + PAGE_SIZE - 1);
 
   if (error) {
     throw new Error('Failed to load receipts');
@@ -65,7 +117,7 @@ export default async function DashboardReceiptsPage() {
           description={
             entitlements.monthlyReceiptLimit !== null
               ? `${usedThisMonth ?? 0} / ${entitlements.monthlyReceiptLimit} uploads used this billing period`
-              : `${receipts.length} total receipt${receipts.length !== 1 ? 's' : ''}`
+              : `${pagination.totalCount} total receipt${pagination.totalCount !== 1 ? 's' : ''}`
           }
         >
           <div className="flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row sm:items-start">
@@ -95,7 +147,34 @@ export default async function DashboardReceiptsPage() {
           </div>
         </PageHeader>
 
+        <ListFilters
+          pathname="/dashboard/receipts"
+          searchValue={query}
+          searchPlaceholder="Search by merchant or category"
+          clearHref="/dashboard/receipts"
+          filters={[
+            {
+              name: 'category',
+              label: 'Category',
+              value: category,
+              options: [
+                { label: 'All categories', value: '' },
+                ...categoryOptions.map((value) => ({ label: value, value })),
+              ],
+            },
+          ]}
+        />
+
         <ReceiptList initialReceipts={receipts} />
+
+        <PaginationControls
+          pathname="/dashboard/receipts"
+          searchParams={resolvedSearchParams}
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalCount={pagination.totalCount}
+          pageSize={pagination.pageSize}
+        />
       </div>
     </div>
   );

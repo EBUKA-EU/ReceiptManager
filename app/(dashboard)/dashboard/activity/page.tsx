@@ -5,6 +5,14 @@ import { getUserActivityFeed } from '@/lib/dashboard/user-queries';
 import EmptyState from '@/components/dashboard/EmptyState';
 import PageHeader from '@/components/dashboard/PageHeader';
 import SectionCard from '@/components/dashboard/SectionCard';
+import ListFilters from '@/components/dashboard/ListFilters';
+import PaginationControls from '@/components/dashboard/PaginationControls';
+import {
+  getPageParam,
+  getPagination,
+  getSearchParam,
+  type SearchParamsInput,
+} from '@/lib/dashboard/listing';
 
 export const metadata: Metadata = {
   title: 'My Activities',
@@ -26,7 +34,14 @@ function formatRelativeTime(value: string) {
   return diffMonths < 12 ? `${diffMonths}mo ago` : `${Math.floor(diffMonths / 12)}y ago`;
 }
 
-export default async function DashboardActivityPage() {
+const PAGE_SIZE = 12;
+
+type DashboardActivityPageProps = {
+  searchParams: Promise<SearchParamsInput>;
+};
+
+export default async function DashboardActivityPage({ searchParams }: DashboardActivityPageProps) {
+  const resolvedSearchParams = await searchParams;
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
@@ -36,7 +51,21 @@ export default async function DashboardActivityPage() {
     redirect('/login');
   }
 
+  const query = getSearchParam(resolvedSearchParams, 'q').trim().toLowerCase();
+  const typeFilter = getSearchParam(resolvedSearchParams, 'type');
+  const page = getPageParam(resolvedSearchParams);
+
   const activityFeed = await getUserActivityFeed(supabase, user.id);
+  const filteredActivityFeed = activityFeed.filter((activity) => {
+    const matchesType = !typeFilter || typeFilter === 'all' || activity.type === typeFilter;
+    const matchesQuery = !query || activity.description.toLowerCase().includes(query);
+    return matchesType && matchesQuery;
+  });
+  const pagination = getPagination(page, filteredActivityFeed.length, PAGE_SIZE);
+  const visibleActivity = filteredActivityFeed.slice(
+    pagination.offset,
+    pagination.offset + pagination.pageSize
+  );
 
   return (
     <div className="px-4 py-8 sm:px-6 lg:px-8">
@@ -46,10 +75,29 @@ export default async function DashboardActivityPage() {
           description="Your account activity, including sign-up and receipt uploads."
         />
 
+        <ListFilters
+          pathname="/dashboard/activity"
+          searchValue={query}
+          searchPlaceholder="Search your activity"
+          clearHref="/dashboard/activity"
+          filters={[
+            {
+              name: 'type',
+              label: 'Type',
+              value: typeFilter,
+              options: [
+                { label: 'All activity', value: 'all' },
+                { label: 'Signups', value: 'signup' },
+                { label: 'Receipt uploads', value: 'receipt' },
+              ],
+            },
+          ]}
+        />
+
         <SectionCard title="Activity History">
-          {activityFeed.length > 0 ? (
+          {visibleActivity.length > 0 ? (
             <ul className="space-y-3">
-              {activityFeed.map((activity) => (
+              {visibleActivity.map((activity) => (
                 <li
                   key={activity.id}
                   className="flex items-center gap-4 rounded-lg bg-muted/50 p-4"
@@ -70,6 +118,15 @@ export default async function DashboardActivityPage() {
             <EmptyState message="No activity recorded yet." />
           )}
         </SectionCard>
+
+        <PaginationControls
+          pathname="/dashboard/activity"
+          searchParams={resolvedSearchParams}
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalCount={pagination.totalCount}
+          pageSize={pagination.pageSize}
+        />
       </div>
     </div>
   );
