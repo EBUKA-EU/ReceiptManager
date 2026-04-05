@@ -86,10 +86,10 @@ export default function DashboardAssistantChatbot({ userLabel }: Props) {
 
   return (
     <>
-      <div className="fixed bottom-5 right-5 z-50 sm:bottom-6 sm:right-6">
+      <div className="fixed bottom-4 right-4 z-50 sm:bottom-6 sm:right-6">
         {open && (
-          <section className="mb-4 flex h-[min(42rem,calc(100vh-8rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[2rem] border border-border bg-background/95 shadow-2xl backdrop-blur md:w-[26rem]">
-            <div className="relative overflow-hidden border-b border-border bg-gradient-to-br from-primary/18 via-background to-muted/40 px-5 py-4">
+          <section className="mb-3 flex h-[min(90vh,58rem)] w-[min(38rem,calc(100vw-1rem))] min-h-0 flex-col overflow-hidden rounded-[1.75rem] border border-border bg-background/95 shadow-2xl backdrop-blur sm:mb-4 sm:w-[min(40rem,calc(100vw-2rem))]">
+            <div className="relative overflow-hidden border-b border-border bg-gradient-to-br from-primary/18 via-background to-muted/40 px-5 py-3.5">
               <div className="pointer-events-none absolute right-0 top-0 h-24 w-24 rounded-full bg-primary/15 blur-2xl" />
               <div className="flex items-start justify-between gap-3">
                 <div className="relative">
@@ -97,10 +97,10 @@ export default function DashboardAssistantChatbot({ userLabel }: Props) {
                     <Sparkles className="h-3.5 w-3.5 text-primary" />
                     Dashboard Assistant
                   </div>
-                  <h2 className="mt-3 text-lg font-semibold text-foreground">
+                  <h2 className="mt-2 text-lg font-semibold text-foreground">
                     Ask about your dashboard
                   </h2>
-                  <p className="mt-1 pr-4 text-sm text-muted-foreground">
+                  <p className="mt-1 pr-4 text-sm leading-5 text-muted-foreground">
                     Server-side assistant for spending, receipts, and billing usage.
                   </p>
                 </div>
@@ -115,7 +115,7 @@ export default function DashboardAssistantChatbot({ userLabel }: Props) {
               </div>
             </div>
 
-            <div className="grid gap-4 border-b border-border bg-muted/10 px-4 py-3">
+            <div className="border-b border-border bg-muted/10 px-4 py-2.5">
               <div className="space-y-2">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   Quick prompts
@@ -127,7 +127,7 @@ export default function DashboardAssistantChatbot({ userLabel }: Props) {
                       type="button"
                       onClick={() => submitMessage(prompt)}
                       disabled={loading}
-                      className="rounded-full border border-border bg-background px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
+                      className="rounded-full border border-border bg-background px-3 py-1.5 text-left text-xs text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {prompt}
                     </button>
@@ -136,11 +136,11 @@ export default function DashboardAssistantChatbot({ userLabel }: Props) {
               </div>
             </div>
 
-            <div className="flex-1 space-y-3 overflow-y-auto bg-background px-4 py-4">
+            <div className="min-h-0 flex-[1.45] space-y-3 overflow-y-auto bg-background px-4 py-4">
               {messages.map((message, index) => (
                 <article
                   key={`${message.role}-${index}`}
-                  className={`max-w-[90%] rounded-2xl border px-4 py-3 ${
+                  className={`max-w-[92%] rounded-2xl border px-4 py-3 sm:max-w-[85%] ${
                     message.role === 'assistant'
                       ? 'mr-auto border-border bg-muted/30'
                       : 'ml-auto border-primary/20 bg-primary/10'
@@ -173,14 +173,14 @@ export default function DashboardAssistantChatbot({ userLabel }: Props) {
               )}
             </div>
 
-            <div className="border-t border-border bg-background px-4 py-4">
+            <div className="border-t border-border bg-background px-4 py-3">
               <div className="space-y-3">
                 <Textarea
                   value={input}
                   onChange={(event) => setInput(event.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Ask about receipts, spending, or plan usage..."
-                  className="min-h-24 border border-border bg-background"
+                  className="min-h-16 border border-border bg-background"
                 />
 
                 {error && (
@@ -189,7 +189,7 @@ export default function DashboardAssistantChatbot({ userLabel }: Props) {
                   </p>
                 )}
 
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-xs text-muted-foreground">
                     Answers are limited to your dashboard snapshot.
                   </p>
@@ -211,7 +211,7 @@ export default function DashboardAssistantChatbot({ userLabel }: Props) {
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
-          className="group inline-flex h-16 items-center gap-3 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-xl transition-all hover:bg-primary/90"
+          className="group inline-flex h-14 items-center gap-3 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-xl transition-all hover:bg-primary/90 sm:h-16 sm:px-5"
           aria-expanded={open}
           aria-label={open ? 'Close dashboard assistant' : 'Open dashboard assistant'}
         >

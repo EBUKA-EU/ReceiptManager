@@ -72,6 +72,9 @@ async function upsertSubscriptionSnapshot(args: {
   status: SubscriptionStatus;
   currentPeriodStart: string;
   currentPeriodEnd: string | null;
+  stripeSubscriptionId?: string | null;
+  stripeCustomerId?: string | null;
+  cancelAtPeriodEnd?: boolean;
 }) {
   const planRow = await getPlanRow(args.supabase, args.planType);
 
@@ -84,6 +87,9 @@ async function upsertSubscriptionSnapshot(args: {
       status: args.status,
       current_period_start: args.currentPeriodStart,
       current_period_end: args.currentPeriodEnd,
+      stripe_subscription_id: args.stripeSubscriptionId ?? null,
+      stripe_customer_id: args.stripeCustomerId ?? null,
+      cancel_at_period_end: args.cancelAtPeriodEnd ?? false,
     },
     {
       onConflict: 'user_id',
@@ -173,6 +179,12 @@ export async function POST(request: Request) {
             status: subscription.status as SubscriptionStatus,
             currentPeriodStart: period.currentPeriodStart,
             currentPeriodEnd: period.currentPeriodEnd,
+            stripeSubscriptionId: subscription.id,
+            stripeCustomerId:
+              typeof subscription.customer === 'string'
+                ? subscription.customer
+                : subscription.customer?.id,
+            cancelAtPeriodEnd: subscription.cancel_at_period_end,
           });
         }
         break;
@@ -198,6 +210,12 @@ export async function POST(request: Request) {
             status: subscription.status as SubscriptionStatus,
             currentPeriodStart: period.currentPeriodStart,
             currentPeriodEnd: period.currentPeriodEnd,
+            stripeSubscriptionId: subscription.id,
+            stripeCustomerId:
+              typeof subscription.customer === 'string'
+                ? subscription.customer
+                : subscription.customer?.id,
+            cancelAtPeriodEnd: subscription.cancel_at_period_end,
           });
         }
         break;
@@ -208,21 +226,29 @@ export async function POST(request: Request) {
         const userId = subscription.metadata?.user_id;
 
         if (userId) {
-          const planType = derivePlanType(
-            subscription,
-            subscription.metadata?.plan ?? null,
-            stripePriceIdPro
+          const freePlan = await getPlanRow(supabase, 'free');
+          const now = new Date();
+          const nextMonthStart = new Date(
+            Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0, 0)
           );
-          const period = getSubscriptionPeriod(subscription);
 
-          await upsertSubscriptionSnapshot({
-            supabase,
-            userId,
-            planType,
-            status: 'canceled',
-            currentPeriodStart: period.currentPeriodStart,
-            currentPeriodEnd: period.currentPeriodEnd,
-          });
+          const { error } = await supabase
+            .from('subscriptions')
+            .update({
+              plan_uuid: freePlan.id,
+              plan_type: freePlan.plan_type,
+              plan_amount: freePlan.plan_amount,
+              status: 'active',
+              current_period_start: now.toISOString(),
+              current_period_end: nextMonthStart.toISOString(),
+              stripe_subscription_id: null,
+              cancel_at_period_end: false,
+            })
+            .eq('user_id', userId);
+
+          if (error) {
+            throw new Error(`Subscription sync failed: ${error.message}`);
+          }
         }
         break;
       }

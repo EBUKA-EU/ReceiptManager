@@ -1,4 +1,7 @@
-import Link from 'next/link';
+'use client';
+
+import { useMemo, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 
 type FilterOption = {
   label: string;
@@ -27,10 +30,52 @@ export default function ListFilters({
   filters = [],
   clearHref,
 }: Props) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [query, setQuery] = useState(searchValue);
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(
+    Object.fromEntries(filters.map((filter) => [filter.name, filter.value]))
+  );
+
+  const hasActiveFilters = useMemo(
+    () => Boolean(query.trim()) || Object.values(filterValues).some(Boolean),
+    [query, filterValues]
+  );
+
+  function applyFilters() {
+    const params = new URLSearchParams();
+    const trimmedQuery = query.trim();
+
+    if (trimmedQuery) {
+      params.set('q', trimmedQuery);
+    }
+
+    Object.entries(filterValues).forEach(([key, value]) => {
+      if (value) {
+        params.set(key, value);
+      }
+    });
+
+    const nextUrl = params.toString() ? `${pathname}?${params.toString()}` : pathname;
+    startTransition(() => {
+      router.push(nextUrl);
+    });
+  }
+
+  function clearFilters() {
+    setQuery('');
+    setFilterValues(Object.fromEntries(filters.map((filter) => [filter.name, ''])));
+    startTransition(() => {
+      router.push(clearHref);
+    });
+  }
+
   return (
     <form
-      action={pathname}
-      method="get"
+      onSubmit={(event) => {
+        event.preventDefault();
+        applyFilters();
+      }}
       className="rounded-3xl border border-border bg-background/95 p-4 shadow-sm"
     >
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1.8fr)_repeat(3,minmax(0,0.9fr))]">
@@ -44,7 +89,8 @@ export default function ListFilters({
           <input
             id="list-search"
             name="q"
-            defaultValue={searchValue}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
             placeholder={searchPlaceholder}
             className="w-full rounded-2xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none ring-0 transition-colors placeholder:text-muted-foreground focus:border-primary"
           />
@@ -61,7 +107,13 @@ export default function ListFilters({
             <select
               id={filter.name}
               name={filter.name}
-              defaultValue={filter.value}
+              value={filterValues[filter.name] ?? ''}
+              onChange={(event) =>
+                setFilterValues((current) => ({
+                  ...current,
+                  [filter.name]: event.target.value,
+                }))
+              }
               className="w-full rounded-2xl border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition-colors focus:border-primary"
             >
               {filter.options.map((option) => (
@@ -75,17 +127,20 @@ export default function ListFilters({
       </div>
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-        <Link
-          href={clearHref}
-          className="inline-flex items-center justify-center rounded-2xl border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+        <button
+          type="button"
+          onClick={clearFilters}
+          disabled={isPending || !hasActiveFilters}
+          className="inline-flex items-center justify-center rounded-2xl border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60"
         >
           Clear
-        </Link>
+        </button>
         <button
           type="submit"
-          className="inline-flex items-center justify-center rounded-2xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          disabled={isPending}
+          className="inline-flex items-center justify-center rounded-2xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Apply
+          {isPending ? 'Applying…' : 'Apply'}
         </button>
       </div>
     </form>
