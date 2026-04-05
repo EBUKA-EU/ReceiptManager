@@ -10,6 +10,7 @@ const authPages = ['/login', '/signup'];
 const DEFAULT_INACTIVITY_TIMEOUT_SENSITIVE_MINUTES = 15;
 const DEFAULT_INACTIVITY_TIMEOUT_GENERAL_MINUTES = 60;
 const INACTIVITY_COOKIE_NAME = 'rm_last_activity_at';
+const STALE_AUTH_COOKIE_MATCH = /^sb-.*auth-token/;
 
 function isRouteInPrefixes(pathname: string, prefixes: string[]) {
   return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -19,6 +20,14 @@ function copySetCookieHeaders(from: NextResponse, to: NextResponse) {
   from.headers.forEach((value, key) => {
     if (key.toLowerCase() === 'set-cookie') {
       to.headers.append(key, value);
+    }
+  });
+}
+
+function clearSupabaseAuthCookies(request: NextRequest, response: NextResponse) {
+  request.cookies.getAll().forEach(({ name }) => {
+    if (STALE_AUTH_COOKIE_MATCH.test(name)) {
+      response.cookies.set(name, '', { path: '/', maxAge: 0 });
     }
   });
 }
@@ -49,7 +58,16 @@ export async function updateSession(request: NextRequest) {
 
   const {
     data: { user },
+    error: authError,
   } = await supabase.auth.getUser();
+
+  const hasInvalidRefreshToken = authError?.code === 'refresh_token_not_found';
+
+  if (hasInvalidRefreshToken) {
+    clearSupabaseAuthCookies(request, response);
+  }
+
+  const safeUser = hasInvalidRefreshToken ? null : user;
 
   const pathname = request.nextUrl.pathname;
   const isProtectedRoute = isRouteInPrefixes(pathname, protectedPrefixes);
@@ -57,7 +75,7 @@ export async function updateSession(request: NextRequest) {
   const rememberChoice = request.cookies.get('rm_remember_choice')?.value;
   const hasEphemeralSessionCookie = Boolean(request.cookies.get('rm_ephemeral_session')?.value);
 
-  if (user && rememberChoice === '0' && !hasEphemeralSessionCookie) {
+  if (safeUser && rememberChoice === '0' && !hasEphemeralSessionCookie) {
     await supabase.auth.signOut();
 
     const redirectUrl = request.nextUrl.clone();
@@ -72,7 +90,7 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse;
   }
 
-  if (user) {
+  if (safeUser) {
     const isSensitiveRoute = isRouteInPrefixes(pathname, sensitivePrefixes);
     const sensitiveValue = Number(process.env.INACTIVITY_TIMEOUT_MINUTES);
     const generalValue = Number(process.env.INACTIVITY_TIMEOUT_GENERAL_MINUTES);
@@ -112,7 +130,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Redirect unauthenticated users trying to access protected routes to the login page
-  if (!user && isProtectedRoute) {
+  if (!safeUser && isProtectedRoute) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/login';
     redirectUrl.searchParams.set(
@@ -127,7 +145,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Redirect authenticated users trying to access auth pages to the main dashboard.
-  if (user && isAuthPage) {
+  if (safeUser && isAuthPage) {
     // Keep login/signup behavior consistent for all roles.
     const redirectUrl = request.nextUrl.clone();
     // Admins now reach admin area through UI navigation, not automatic auth redirect.
@@ -138,9 +156,9 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Admin/owner users can access admin pages, but regular users cannot
-  if (user && isProtectedRoute && pathname.startsWith('/admin')) {
+  if (safeUser && isProtectedRoute && pathname.startsWith('/admin')) {
     // Use shared role resolution so middleware and pages evaluate roles identically.
-    const userRole = await resolveUserRole(supabase, user);
+    const userRole = await resolveUserRole(supabase, safeUser);
 
     if (!isAdminOrOwner(userRole)) {
       const redirectUrl = request.nextUrl.clone();
@@ -151,8 +169,8 @@ export async function updateSession(request: NextRequest) {
   }
 
   // Only owner users can access owner pages
-  if (user && isProtectedRoute && pathname.startsWith('/owner')) {
-    const userRole = await resolveUserRole(supabase, user);
+  if (safeUser && isProtectedRoute && pathname.startsWith('/owner')) {
+    const userRole = await resolveUserRole(supabase, safeUser);
 
     if (userRole !== 'owner') {
       const redirectUrl = request.nextUrl.clone();
