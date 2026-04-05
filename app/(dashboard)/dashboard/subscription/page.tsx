@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { resolveUserEntitlements } from '@/lib/billing/entitlements';
+import CancelSubscriptionButton from '@/components/billing/CancelSubscriptionButton';
 import PageHeader from '@/components/dashboard/PageHeader';
 import SectionCard from '@/components/dashboard/SectionCard';
 import AnalyticsCard from '@/components/dashboard/AnalyticsCard';
@@ -26,13 +27,17 @@ export default async function SubscriptionPage() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('plan_type, billing_state, subscription_status, subscription_current_period_end')
+    .select(
+      'plan_type, billing_state, subscription_status, subscription_current_period_end, subscription_cancel_at_period_end'
+    )
     .eq('id', user.id)
     .maybeSingle();
 
   const entitlements = await resolveUserEntitlements(user.id);
   const planType = profile?.plan_type ?? 'free';
+  const billingState = profile?.billing_state ?? planType;
   const subscriptionStatus = profile?.subscription_status ?? 'active';
+  const cancellationScheduled = profile?.subscription_cancel_at_period_end ?? false;
   const isPaidPlan = planType === 'pro' || planType === 'enterprise';
   const periodEnd = profile?.subscription_current_period_end
     ? new Date(profile.subscription_current_period_end).toLocaleDateString('en-US', {
@@ -73,9 +78,11 @@ export default async function SubscriptionPage() {
                   </p>
                 )}
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {isPaidPlan
-                    ? 'Unlimited receipt uploads per month.'
-                    : `Up to ${entitlements.monthlyReceiptLimit ?? 22} receipt uploads per billing period.`}
+                  {billingState === 'cancelled'
+                    ? `Your ${planType} plan is scheduled to end on ${periodEnd ?? 'the current period end date'}.`
+                    : isPaidPlan
+                      ? 'Unlimited receipt uploads per month.'
+                      : `Up to ${entitlements.monthlyReceiptLimit ?? 22} receipt uploads per billing period.`}
                 </p>
               </div>
               {!isPaidPlan && (
@@ -92,15 +99,19 @@ export default async function SubscriptionPage() {
               <div className="rounded-lg border border-border bg-muted/40 p-4">
                 <p className="text-sm font-medium text-foreground">Manage billing</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Update payment method, download invoices, or cancel your subscription from the
-                  billing portal.
+                  Schedule cancellation at period end and keep your premium access until the current
+                  billing cycle finishes.
                 </p>
-                <button
-                  type="button"
-                  className="mt-3 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-                >
-                  Open Billing Portal
-                </button>
+                {cancellationScheduled ? (
+                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+                    Cancellation scheduled. Your plan remains active until{' '}
+                    {periodEnd ?? 'the end of the current period'}.
+                  </div>
+                ) : (
+                  <div className="mt-3">
+                    <CancelSubscriptionButton currentPeriodEndLabel={periodEnd} />
+                  </div>
+                )}
               </div>
             )}
           </div>
