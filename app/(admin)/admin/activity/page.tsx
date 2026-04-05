@@ -7,6 +7,14 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import PageHeader from '@/components/dashboard/PageHeader';
 import SectionCard from '@/components/dashboard/SectionCard';
 import EmptyState from '@/components/dashboard/EmptyState';
+import ListFilters from '@/components/dashboard/ListFilters';
+import PaginationControls from '@/components/dashboard/PaginationControls';
+import {
+  getPageParam,
+  getPagination,
+  getSearchParam,
+  type SearchParamsInput,
+} from '@/lib/dashboard/listing';
 
 export const metadata: Metadata = {
   title: 'Activity Feed — Admin',
@@ -28,7 +36,15 @@ function formatRelativeTime(value: string) {
   return diffMonths < 12 ? `${diffMonths}mo ago` : `${Math.floor(diffMonths / 12)}y ago`;
 }
 
-export default async function AdminActivityPage() {
+const PAGE_SIZE = 15;
+const SOURCE_FETCH_LIMIT = 150;
+
+type AdminActivityPageProps = {
+  searchParams: Promise<SearchParamsInput>;
+};
+
+export default async function AdminActivityPage({ searchParams }: AdminActivityPageProps) {
+  const resolvedSearchParams = await searchParams;
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
@@ -39,18 +55,22 @@ export default async function AdminActivityPage() {
   const userRole = await resolveUserRole(supabase, user);
   if (!isAdminOrOwner(userRole)) redirect('/dashboard');
 
+  const query = getSearchParam(resolvedSearchParams, 'q').trim().toLowerCase();
+  const typeFilter = getSearchParam(resolvedSearchParams, 'type');
+  const page = getPageParam(resolvedSearchParams);
+
   const [{ data: recentUsers }, { data: recentReceipts }] = await Promise.all([
     supabase
       .from('profiles')
       .select('id, full_name, created_at')
       .order('created_at', { ascending: false })
-      .limit(20),
+      .limit(SOURCE_FETCH_LIMIT),
     supabase
       .from('receipts')
       .select('id, user_id, merchant_name, created_at')
       .is('deleted_at', null)
       .order('created_at', { ascending: false })
-      .limit(20),
+      .limit(SOURCE_FETCH_LIMIT),
   ]);
 
   const users = recentUsers ?? [];
@@ -79,7 +99,17 @@ export default async function AdminActivityPage() {
     })),
   ]
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-    .slice(0, 30);
+    .filter((activity) => {
+      const matchesType = !typeFilter || typeFilter === 'all' || activity.type === typeFilter;
+      const matchesQuery = !query || activity.description.toLowerCase().includes(query);
+      return matchesType && matchesQuery;
+    });
+
+  const pagination = getPagination(page, activityFeed.length, PAGE_SIZE);
+  const visibleActivity = activityFeed.slice(
+    pagination.offset,
+    pagination.offset + pagination.pageSize
+  );
 
   return (
     <div className="px-4 py-8 sm:px-6 lg:px-8">
@@ -88,10 +118,30 @@ export default async function AdminActivityPage() {
           title="Activity Feed"
           description="Recent platform activity including new signups and receipt uploads."
         />
+
+        <ListFilters
+          pathname="/admin/activity"
+          searchValue={query}
+          searchPlaceholder="Search names or merchants"
+          clearHref="/admin/activity"
+          filters={[
+            {
+              name: 'type',
+              label: 'Type',
+              value: typeFilter || 'all',
+              options: [
+                { label: 'All activity', value: 'all' },
+                { label: 'Signups', value: 'signup' },
+                { label: 'Receipt uploads', value: 'receipt' },
+              ],
+            },
+          ]}
+        />
+
         <SectionCard title="Recent Activity">
-          {activityFeed.length > 0 ? (
+          {visibleActivity.length > 0 ? (
             <ul className="space-y-3">
-              {activityFeed.map((activity) => (
+              {visibleActivity.map((activity) => (
                 <li
                   key={activity.id}
                   className="flex items-center gap-4 rounded-lg bg-muted/50 p-4"
@@ -112,6 +162,15 @@ export default async function AdminActivityPage() {
             <EmptyState message="No activity recorded yet." />
           )}
         </SectionCard>
+
+        <PaginationControls
+          pathname="/admin/activity"
+          searchParams={resolvedSearchParams}
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalCount={pagination.totalCount}
+          pageSize={pagination.pageSize}
+        />
       </div>
     </div>
   );

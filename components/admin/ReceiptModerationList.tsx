@@ -23,6 +23,7 @@ export type ModerationReceipt = {
 
 type Props = {
   initialReceipts: ModerationReceipt[];
+  showLocalFilters?: boolean;
 };
 
 function getStatusClasses(deletedAt: string | null) {
@@ -48,7 +49,7 @@ function formatDate(value: string) {
   });
 }
 
-export default function ReceiptModerationList({ initialReceipts }: Props) {
+export default function ReceiptModerationList({ initialReceipts, showLocalFilters = true }: Props) {
   const [receipts, setReceipts] = useState(initialReceipts);
   const [filter, setFilter] = useState<'all' | 'active' | 'deleted'>('all');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -58,11 +59,13 @@ export default function ReceiptModerationList({ initialReceipts }: Props) {
   const [deleteTarget, setDeleteTarget] = useState<ModerationReceipt | null>(null);
   const [deleteReason, setDeleteReason] = useState('');
 
-  const filteredReceipts = receipts.filter((r) => {
-    if (filter === 'active') return !r.deleted_at;
-    if (filter === 'deleted') return !!r.deleted_at;
-    return true;
-  });
+  const filteredReceipts = showLocalFilters
+    ? receipts.filter((r) => {
+        if (filter === 'active') return !r.deleted_at;
+        if (filter === 'deleted') return !!r.deleted_at;
+        return true;
+      })
+    : receipts;
   const activeCount = receipts.filter((r) => !r.deleted_at).length;
   const deletedCount = receipts.filter((r) => !!r.deleted_at).length;
 
@@ -136,46 +139,49 @@ export default function ReceiptModerationList({ initialReceipts }: Props) {
 
   return (
     <div className="space-y-5">
-      {/* Filter tabs */}
-      <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
-        {(['all', 'active', 'deleted'] as const).map((f) => (
-          <Button
-            key={f}
-            variant={filter === f ? 'default' : 'outline'}
-            onClick={() => setFilter(f)}
-            className="rounded-full"
-          >
-            {f.charAt(0).toUpperCase() + f.slice(1)}
-            {f === 'all' && ` (${receipts.length})`}
-            {f === 'active' && ` (${activeCount})`}
-            {f === 'deleted' && ` (${deletedCount})`}
-          </Button>
-        ))}
-      </div>
+      {showLocalFilters && (
+        <>
+          <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
+            {(['all', 'active', 'deleted'] as const).map((f) => (
+              <Button
+                key={f}
+                variant={filter === f ? 'default' : 'outline'}
+                onClick={() => setFilter(f)}
+                className="rounded-full"
+              >
+                {f.charAt(0).toUpperCase() + f.slice(1)}
+                {f === 'all' && ` (${receipts.length})`}
+                {f === 'active' && ` (${activeCount})`}
+                {f === 'deleted' && ` (${deletedCount})`}
+              </Button>
+            ))}
+          </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 text-center shadow-sm sm:text-left">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            <ReceiptText className="h-3.5 w-3.5 text-primary" />
-            Total in Queue
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 text-center shadow-sm sm:text-left">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                <ReceiptText className="h-3.5 w-3.5 text-primary" />
+                Total in Queue
+              </div>
+              <p className="mt-3 text-2xl font-semibold text-foreground">{receipts.length}</p>
+            </div>
+            <div className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 text-center shadow-sm sm:text-left">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                <RefreshCw className="h-3.5 w-3.5 text-primary" />
+                Active Receipts
+              </div>
+              <p className="mt-3 text-2xl font-semibold text-foreground">{activeCount}</p>
+            </div>
+            <div className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 text-center shadow-sm sm:text-left">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                <Trash2 className="h-3.5 w-3.5 text-primary" />
+                Soft Deleted
+              </div>
+              <p className="mt-3 text-2xl font-semibold text-foreground">{deletedCount}</p>
+            </div>
           </div>
-          <p className="mt-3 text-2xl font-semibold text-foreground">{receipts.length}</p>
-        </div>
-        <div className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 text-center shadow-sm sm:text-left">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            <RefreshCw className="h-3.5 w-3.5 text-primary" />
-            Active Receipts
-          </div>
-          <p className="mt-3 text-2xl font-semibold text-foreground">{activeCount}</p>
-        </div>
-        <div className="rounded-3xl border border-border bg-gradient-to-br from-background via-background to-primary/5 p-4 text-center shadow-sm sm:text-left">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-            <Trash2 className="h-3.5 w-3.5 text-primary" />
-            Soft Deleted
-          </div>
-          <p className="mt-3 text-2xl font-semibold text-foreground">{deletedCount}</p>
-        </div>
-      </div>
+        </>
+      )}
 
       {/* Error display */}
       {actionError && (

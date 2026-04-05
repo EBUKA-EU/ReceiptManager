@@ -8,7 +8,15 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { resolveAuditLogTargets } from '@/lib/dashboard/audit-log-targets';
 import SectionCard from '@/components/dashboard/SectionCard';
 import EmptyState from '@/components/dashboard/EmptyState';
+import ListFilters from '@/components/dashboard/ListFilters';
+import PaginationControls from '@/components/dashboard/PaginationControls';
 import { Badge } from '@/components/ui/badge';
+import {
+  getPageParam,
+  getPagination,
+  getSearchParam,
+  type SearchParamsInput,
+} from '@/lib/dashboard/listing';
 import { cn } from '@/lib/utils';
 
 export const metadata: Metadata = {
@@ -43,7 +51,14 @@ function getActionClasses(action: string) {
   return 'border-border bg-muted text-muted-foreground';
 }
 
-export default async function AdminAuditLogsPage() {
+const PAGE_SIZE = 20;
+
+type AdminAuditLogsPageProps = {
+  searchParams: Promise<SearchParamsInput>;
+};
+
+export default async function AdminAuditLogsPage({ searchParams }: AdminAuditLogsPageProps) {
+  const resolvedSearchParams = await searchParams;
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
@@ -54,13 +69,42 @@ export default async function AdminAuditLogsPage() {
   const userRole = await resolveUserRole(supabase, user);
   if (!isAdminOrOwner(userRole)) redirect('/dashboard');
 
-  const { data: auditLogs } = await supabase
+  const query = getSearchParam(resolvedSearchParams, 'q').trim();
+  const actionFilter = getSearchParam(resolvedSearchParams, 'action');
+  const targetType = getSearchParam(resolvedSearchParams, 'target');
+  const page = getPageParam(resolvedSearchParams);
+
+  let auditLogsQuery = supabase
     .from('audit_logs')
     .select(
-      'id, actor_user_id, actor_role, actor_name, action, target_type, target_id, target_name, reason, created_at'
-    )
+      'id, actor_user_id, actor_role, actor_name, action, target_type, target_id, target_name, reason, created_at',
+      { count: 'exact' }
+    );
+
+  if (query) {
+    auditLogsQuery = auditLogsQuery.or(
+      `action.ilike.%${query}%,actor_name.ilike.%${query}%,target_name.ilike.%${query}%,reason.ilike.%${query}%`
+    );
+  }
+
+  if (actionFilter === 'privilege') {
+    auditLogsQuery = auditLogsQuery.or(
+      'action.ilike.%grant%,action.ilike.%revoke%,action.ilike.%invite%'
+    );
+  } else if (actionFilter === 'destructive') {
+    auditLogsQuery = auditLogsQuery.or('action.ilike.%delete%,action.ilike.%remove%');
+  }
+
+  if (targetType) {
+    auditLogsQuery = auditLogsQuery.eq('target_type', targetType);
+  }
+
+  const { count: totalCount } = await auditLogsQuery;
+  const pagination = getPagination(page, totalCount ?? 0, PAGE_SIZE);
+
+  const { data: auditLogs } = await auditLogsQuery
     .order('created_at', { ascending: false })
-    .limit(100);
+    .range(pagination.offset, pagination.offset + PAGE_SIZE - 1);
 
   const logs = await resolveAuditLogTargets(supabase, auditLogs ?? []);
   const privilegeChangesCount = logs.filter(
@@ -115,8 +159,38 @@ export default async function AdminAuditLogsPage() {
           </div>
         </section>
 
+        <ListFilters
+          pathname="/admin/audit-logs"
+          searchValue={query}
+          searchPlaceholder="Search action, actor, target, or reason"
+          clearHref="/admin/audit-logs"
+          filters={[
+            {
+              name: 'action',
+              label: 'Action class',
+              value: actionFilter || 'all',
+              options: [
+                { label: 'All actions', value: 'all' },
+                { label: 'Privilege changes', value: 'privilege' },
+                { label: 'Destructive actions', value: 'destructive' },
+              ],
+            },
+            {
+              name: 'target',
+              label: 'Target type',
+              value: targetType,
+              options: [
+                { label: 'All targets', value: '' },
+                { label: 'Receipt', value: 'receipt' },
+                { label: 'User', value: 'user' },
+                { label: 'Profile', value: 'profile' },
+              ],
+            },
+          ]}
+        />
+
         <SectionCard
-          title={`${logs.length} entries`}
+          title={`${pagination.totalCount} entries`}
           description="Grouped for quick scanning on mobile and structured for deeper review on larger screens."
         >
           {logs.length > 0 ? (
@@ -176,6 +250,15 @@ export default async function AdminAuditLogsPage() {
             <EmptyState message="No audit log entries yet." />
           )}
         </SectionCard>
+
+        <PaginationControls
+          pathname="/admin/audit-logs"
+          searchParams={resolvedSearchParams}
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalCount={pagination.totalCount}
+          pageSize={pagination.pageSize}
+        />
       </div>
     </div>
   );

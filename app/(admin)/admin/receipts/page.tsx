@@ -7,13 +7,28 @@ import ReceiptModerationList, {
   type ModerationReceipt,
 } from '@/components/admin/ReceiptModerationList';
 import SectionCard from '@/components/dashboard/SectionCard';
+import ListFilters from '@/components/dashboard/ListFilters';
+import PaginationControls from '@/components/dashboard/PaginationControls';
+import {
+  getPageParam,
+  getPagination,
+  getSearchParam,
+  type SearchParamsInput,
+} from '@/lib/dashboard/listing';
 
 export const metadata: Metadata = {
   title: 'Receipt Moderation — Admin',
   description: 'Review and moderate all receipts across the platform.',
 };
 
-export default async function AdminReceiptsPage() {
+const PAGE_SIZE = 20;
+
+type AdminReceiptsPageProps = {
+  searchParams: Promise<SearchParamsInput>;
+};
+
+export default async function AdminReceiptsPage({ searchParams }: AdminReceiptsPageProps) {
+  const resolvedSearchParams = await searchParams;
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
@@ -29,19 +44,73 @@ export default async function AdminReceiptsPage() {
     redirect('/dashboard');
   }
 
-  // Fetch all receipts including soft-deleted for moderation
-  const { data: receipts } = await supabase
+  const query = getSearchParam(resolvedSearchParams, 'q').trim();
+  const status = getSearchParam(resolvedSearchParams, 'status') || 'all';
+  const category = getSearchParam(resolvedSearchParams, 'category');
+  const page = getPageParam(resolvedSearchParams);
+
+  const [{ data: categoryRows }, { count: activeReceiptsCount }, { count: deletedReceiptsCount }] =
+    await Promise.all([
+      supabase.from('receipts').select('category').not('category', 'is', null),
+      supabase.from('receipts').select('id', { count: 'exact', head: true }).is('deleted_at', null),
+      supabase
+        .from('receipts')
+        .select('id', { count: 'exact', head: true })
+        .not('deleted_at', 'is', null),
+    ]);
+
+  const categoryOptions = Array.from(
+    new Set((categoryRows ?? []).map((row) => row.category?.trim()).filter(Boolean))
+  ) as string[];
+
+  let ownerSearchIds: string[] = [];
+  if (query) {
+    const { data: ownerMatches } = await supabase
+      .from('profiles')
+      .select('id')
+      .ilike('full_name', `%${query}%`)
+      .limit(50);
+    ownerSearchIds = (ownerMatches ?? []).map((row) => row.id);
+  }
+
+  let receiptsBaseQuery = supabase
     .from('receipts')
     .select(
-      'id, user_id, merchant_name, amount, currency, category, purchased_at, created_at, deleted_at, deleted_by, delete_reason'
-    )
+      'id, user_id, merchant_name, amount, currency, category, purchased_at, created_at, deleted_at, deleted_by, delete_reason',
+      { count: 'exact' }
+    );
+
+  if (status === 'active') {
+    receiptsBaseQuery = receiptsBaseQuery.is('deleted_at', null);
+  } else if (status === 'deleted') {
+    receiptsBaseQuery = receiptsBaseQuery.not('deleted_at', 'is', null);
+  }
+
+  if (category) {
+    receiptsBaseQuery = receiptsBaseQuery.eq('category', category);
+  }
+
+  if (query && ownerSearchIds.length > 0) {
+    receiptsBaseQuery = receiptsBaseQuery.or(
+      `merchant_name.ilike.%${query}%,category.ilike.%${query}%,user_id.in.(${ownerSearchIds.join(',')})`
+    );
+  } else if (query) {
+    receiptsBaseQuery = receiptsBaseQuery.or(
+      `merchant_name.ilike.%${query}%,category.ilike.%${query}%`
+    );
+  }
+
+  const { count: totalCount } = await receiptsBaseQuery;
+  const pagination = getPagination(page, totalCount ?? 0, PAGE_SIZE);
+
+  const { data: receipts } = await receiptsBaseQuery
     .order('created_at', { ascending: false })
-    .limit(100);
+    .range(pagination.offset, pagination.offset + PAGE_SIZE - 1);
 
   // Resolve owner names
-  const ownerIds = [...new Set((receipts ?? []).map((r) => r.user_id))];
-  const { data: owners } = ownerIds.length
-    ? await supabase.from('profiles').select('id, full_name').in('id', ownerIds)
+  const currentOwnerIds = [...new Set((receipts ?? []).map((r) => r.user_id))];
+  const { data: owners } = currentOwnerIds.length
+    ? await supabase.from('profiles').select('id, full_name').in('id', currentOwnerIds)
     : { data: [] };
 
   const ownerNameById = Object.fromEntries(
@@ -52,9 +121,6 @@ export default async function AdminReceiptsPage() {
     ...r,
     owner_name: ownerNameById[r.user_id] ?? 'Unknown',
   }));
-
-  const activeReceiptsCount = moderationReceipts.filter((receipt) => !receipt.deleted_at).length;
-  const deletedReceiptsCount = moderationReceipts.filter((receipt) => !!receipt.deleted_at).length;
 
   return (
     <div className="px-4 py-8 sm:px-6 lg:px-8">
@@ -86,26 +152,63 @@ export default async function AdminReceiptsPage() {
             <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
               <div className="inline-flex items-center gap-2 rounded-2xl border border-border bg-background/85 px-4 py-2 text-sm text-foreground shadow-sm backdrop-blur">
                 <ReceiptText className="h-4 w-4 text-primary" />
-                <span>{moderationReceipts.length} receipts reviewed here</span>
+                <span>{pagination.totalCount} receipts in current result set</span>
               </div>
               <div className="inline-flex items-center gap-2 rounded-2xl border border-border bg-background/85 px-4 py-2 text-sm text-foreground shadow-sm backdrop-blur">
                 <RefreshCw className="h-4 w-4 text-primary" />
-                <span>{activeReceiptsCount} active</span>
+                <span>{activeReceiptsCount ?? 0} active</span>
               </div>
               <div className="inline-flex items-center gap-2 rounded-2xl border border-border bg-background/85 px-4 py-2 text-sm text-foreground shadow-sm backdrop-blur">
                 <Trash2 className="h-4 w-4 text-primary" />
-                <span>{deletedReceiptsCount} soft deleted</span>
+                <span>{deletedReceiptsCount ?? 0} soft deleted</span>
               </div>
             </div>
           </div>
         </section>
 
+        <ListFilters
+          pathname="/admin/receipts"
+          searchValue={query}
+          searchPlaceholder="Search merchant, category, or owner"
+          clearHref="/admin/receipts"
+          filters={[
+            {
+              name: 'status',
+              label: 'Status',
+              value: status,
+              options: [
+                { label: 'All receipts', value: 'all' },
+                { label: 'Active only', value: 'active' },
+                { label: 'Deleted only', value: 'deleted' },
+              ],
+            },
+            {
+              name: 'category',
+              label: 'Category',
+              value: category,
+              options: [
+                { label: 'All categories', value: '' },
+                ...categoryOptions.map((value) => ({ label: value, value })),
+              ],
+            },
+          ]}
+        />
+
         <SectionCard
           title="All Receipts"
           description="Switch between active and deleted entries, then take moderation actions without losing context."
         >
-          <ReceiptModerationList initialReceipts={moderationReceipts} />
+          <ReceiptModerationList initialReceipts={moderationReceipts} showLocalFilters={false} />
         </SectionCard>
+
+        <PaginationControls
+          pathname="/admin/receipts"
+          searchParams={resolvedSearchParams}
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          totalCount={pagination.totalCount}
+          pageSize={pagination.pageSize}
+        />
       </div>
     </div>
   );
