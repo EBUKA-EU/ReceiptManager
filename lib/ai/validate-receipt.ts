@@ -1,23 +1,7 @@
-import { createOpenAI } from '@ai-sdk/openai';
 import { generateObject } from 'ai';
 import { z } from 'zod';
+import { createOpenRouterClient } from '@/lib/ai/openrouter';
 import type { ReceiptAiExtractedData, ReceiptValidationStatus } from '@/lib/supabase/types';
-
-// ---------------------------------------------------------------------------
-// OpenRouter client — server-side only, never imported from client components.
-// ---------------------------------------------------------------------------
-function createOpenRouterClient() {
-  const apiKey = process.env.OPENROUTER_API_KEY;
-
-  if (!apiKey) {
-    throw new Error('OPENROUTER_API_KEY environment variable is not set.');
-  }
-
-  return createOpenAI({
-    baseURL: 'https://openrouter.ai/api/v1',
-    apiKey,
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Extract plain text from a PDF buffer using pdf-parse (Node-native, no worker).
