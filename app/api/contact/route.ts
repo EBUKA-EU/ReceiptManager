@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
 import { sanitizeEmail, sanitizeProfileName, sanitizeStoredText } from '@/lib/security/sanitize';
+import {
+  checkContactRateLimit,
+  recordContactSubmission,
+  resolveContactRateLimitKey,
+} from '@/lib/security/contact-rate-limit';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
@@ -94,6 +99,30 @@ export async function POST(request: NextRequest) {
       // Auth detection is best-effort — guest submissions continue unaffected.
     }
 
+    // --- Rate limiting (5-minute cooldown) ---
+    const rateLimitKey = resolveContactRateLimitKey(userId, sourceIp);
+    if (rateLimitKey) {
+      const rateCheck = checkContactRateLimit(rateLimitKey);
+      if (!rateCheck.allowed) {
+        const retryAfterSeconds = Math.ceil((rateCheck.retryAfterMs ?? 0) / 1000);
+        const rateLimitResponse = NextResponse.json(
+          {
+            error: 'Too Many Requests',
+            message: `Please wait before sending another message.`,
+            retryAfterMs: rateCheck.retryAfterMs,
+          },
+          { status: 429 }
+        );
+        rateLimitResponse.headers.set('Retry-After', String(retryAfterSeconds));
+        authResponse.headers.forEach((value, key) => {
+          if (key.toLowerCase() === 'set-cookie') {
+            rateLimitResponse.headers.append(key, value);
+          }
+        });
+        return rateLimitResponse;
+      }
+    }
+
     const supabase = createClient<Database>(supabaseUrl, serviceRoleKey);
 
     const { error } = await supabase.from('contact_messages').insert({
@@ -119,6 +148,11 @@ export async function POST(request: NextRequest) {
         }
       });
       return errorResponse;
+    }
+
+    // Record the successful submission so the cooldown starts.
+    if (rateLimitKey) {
+      recordContactSubmission(rateLimitKey);
     }
 
     // Merge any refreshed session cookies into the success response.
