@@ -4,7 +4,9 @@ import { createServerClient } from '@supabase/ssr';
 import { sanitizeEmail, sanitizeProfileName, sanitizeStoredText } from '@/lib/security/sanitize';
 import {
   checkContactRateLimit,
+  CONTACT_COOLDOWN_MS,
   recordContactSubmission,
+  releaseContactInFlight,
   resolveContactRateLimitKey,
 } from '@/lib/security/contact-rate-limit';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
@@ -135,6 +137,9 @@ export async function POST(request: NextRequest) {
     });
 
     if (error) {
+      if (rateLimitKey) {
+        releaseContactInFlight(rateLimitKey);
+      }
       const errorResponse = NextResponse.json(
         {
           error: 'Database Insert Error',
@@ -157,7 +162,10 @@ export async function POST(request: NextRequest) {
 
     // Merge any refreshed session cookies into the success response.
     const successResponse = NextResponse.json(
-      { message: 'Message submitted successfully. We have received your request.' },
+      {
+        message: 'Message submitted successfully. We have received your request.',
+        retryAfterMs: CONTACT_COOLDOWN_MS,
+      },
       { status: 200 }
     );
     authResponse.headers.forEach((value, key) => {

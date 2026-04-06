@@ -119,18 +119,20 @@ export default function ContactPage() {
         return;
       }
 
-      // Success — show toast for 3 seconds, start local cooldown.
+      // Success — show toast for 3 seconds, clear the form, and mirror any
+      // server-provided cooldown duration instead of hard-coding one client-side.
       toast.success(payload.message ?? 'Message submitted successfully.', { duration: 3000 });
       setFormData({ name: '', email: '', message: '' });
 
-      // Start 5-minute client-side cooldown that mirrors the server.
-      const deadline = Date.now() + 5 * 60 * 1000;
-      try {
-        localStorage.setItem(COOLDOWN_STORAGE_KEY, String(deadline));
-      } catch {
-        /* ignore */
+      if (payload.retryAfterMs) {
+        const deadline = Date.now() + payload.retryAfterMs;
+        try {
+          localStorage.setItem(COOLDOWN_STORAGE_KEY, String(deadline));
+        } catch {
+          /* ignore */
+        }
+        startCooldownTimer(deadline);
       }
-      startCooldownTimer(deadline);
     } catch {
       setErrorMessage('Network error while sending your message. Please try again.');
     } finally {
