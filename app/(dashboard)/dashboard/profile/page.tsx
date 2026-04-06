@@ -8,6 +8,7 @@ import { resolveUserRole } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import PageHeader from '@/components/dashboard/PageHeader';
 import SectionCard from '@/components/dashboard/SectionCard';
+import AvatarUpload from '@/components/profile/AvatarUpload';
 
 export const metadata: Metadata = {
   title: 'Profile',
@@ -30,6 +31,25 @@ export default async function DashboardProfilePage({ searchParams }: ProfilePage
   }
 
   const userRole = await resolveUserRole(supabase, user);
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('full_name, avatar_url')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  const userFullName =
+    profile?.full_name?.trim() ||
+    (typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '');
+  const userInitials =
+    userFullName
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part: string) => part.charAt(0).toUpperCase())
+      .join('') ||
+    (user.email ?? '').slice(0, 2).toUpperCase() ||
+    'U';
 
   const isAdmin = userRole === 'admin' || userRole === 'owner';
   const activeView = isAdmin && view === 'admin' ? 'admin' : 'user';
@@ -92,17 +112,11 @@ export default async function DashboardProfilePage({ searchParams }: ProfilePage
         {/* Profile Information */}
         <SectionCard title="Profile Information">
           <div className="space-y-6">
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-2xl">
-                👤
-              </div>
-              <button
-                type="button"
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-              >
-                Change avatar
-              </button>
-            </div>
+            {/* Avatar */}
+            <AvatarUpload
+              currentAvatarUrl={profile?.avatar_url ?? null}
+              userInitials={userInitials}
+            />
             <div>
               <label htmlFor="profile-name" className="block text-sm font-medium text-foreground">
                 Full name
@@ -110,8 +124,8 @@ export default async function DashboardProfilePage({ searchParams }: ProfilePage
               <input
                 type="text"
                 id="profile-name"
-                defaultValue=""
-                placeholder="[User's Name]"
+                defaultValue={profile?.full_name ?? ''}
+                placeholder="Your full name"
                 className="mt-2 block w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
