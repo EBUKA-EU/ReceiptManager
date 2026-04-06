@@ -100,7 +100,13 @@ export async function POST(request: NextRequest) {
     }
 
     // --- Rate limiting (5-minute cooldown) ---
-    const rateLimitKey = resolveContactRateLimitKey(userId, sourceIp);
+    const requestIp = (request as NextRequest & { ip?: string | null }).ip ?? null;
+    const resolvedSourceIp =
+      sourceIp?.trim() ||
+      request.headers.get('x-real-ip')?.trim() ||
+      requestIp?.trim() ||
+      'anonymous-guest';
+    const rateLimitKey = resolveContactRateLimitKey(userId, resolvedSourceIp);
     if (rateLimitKey) {
       const rateCheck = checkContactRateLimit(rateLimitKey);
       if (!rateCheck.allowed) {
