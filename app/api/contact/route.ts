@@ -2,6 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
 import { sanitizeEmail, sanitizeProfileName, sanitizeStoredText } from '@/lib/security/sanitize';
+import {
+  checkContactRateLimit,
+  CONTACT_COOLDOWN_MS,
+  recordContactSubmission,
+  releaseContactInFlight,
+  resolveContactRateLimitKey,
+} from '@/lib/security/contact-rate-limit';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
@@ -94,6 +101,36 @@ export async function POST(request: NextRequest) {
       // Auth detection is best-effort — guest submissions continue unaffected.
     }
 
+    // --- Rate limiting (5-minute cooldown) ---
+    const requestIp = (request as NextRequest & { ip?: string | null }).ip ?? null;
+    const resolvedSourceIp =
+      sourceIp?.trim() ||
+      request.headers.get('x-real-ip')?.trim() ||
+      requestIp?.trim() ||
+      'anonymous-guest';
+    const rateLimitKey = resolveContactRateLimitKey(userId, resolvedSourceIp);
+    if (rateLimitKey) {
+      const rateCheck = checkContactRateLimit(rateLimitKey);
+      if (!rateCheck.allowed) {
+        const retryAfterSeconds = Math.ceil((rateCheck.retryAfterMs ?? 0) / 1000);
+        const rateLimitResponse = NextResponse.json(
+          {
+            error: 'Too Many Requests',
+            message: `Please wait before sending another message.`,
+            retryAfterMs: rateCheck.retryAfterMs,
+          },
+          { status: 429 }
+        );
+        rateLimitResponse.headers.set('Retry-After', String(retryAfterSeconds));
+        authResponse.headers.forEach((value, key) => {
+          if (key.toLowerCase() === 'set-cookie') {
+            rateLimitResponse.headers.append(key, value);
+          }
+        });
+        return rateLimitResponse;
+      }
+    }
+
     const supabase = createClient<Database>(supabaseUrl, serviceRoleKey);
 
     const { error } = await supabase.from('contact_messages').insert({
@@ -106,6 +143,9 @@ export async function POST(request: NextRequest) {
     });
 
     if (error) {
+      if (rateLimitKey) {
+        releaseContactInFlight(rateLimitKey);
+      }
       const errorResponse = NextResponse.json(
         {
           error: 'Database Insert Error',
@@ -121,9 +161,17 @@ export async function POST(request: NextRequest) {
       return errorResponse;
     }
 
+    // Record the successful submission so the cooldown starts.
+    if (rateLimitKey) {
+      recordContactSubmission(rateLimitKey);
+    }
+
     // Merge any refreshed session cookies into the success response.
     const successResponse = NextResponse.json(
-      { message: 'Message submitted successfully. We have received your request.' },
+      {
+        message: 'Message submitted successfully. We have received your request.',
+        retryAfterMs: CONTACT_COOLDOWN_MS,
+      },
       { status: 200 }
     );
     authResponse.headers.forEach((value, key) => {

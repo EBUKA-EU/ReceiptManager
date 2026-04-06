@@ -21,6 +21,7 @@ import type { Metadata } from 'next';
 import { Inter, Geist } from 'next/font/google';
 import './globals.css';
 import ThemeProviders from '@/components/theme/ThemeProviders';
+import { Toaster } from 'sonner';
 import { cn } from '@/lib/utils';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
@@ -58,7 +59,10 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="font-sans antialiased">
-        <ThemeProviders>{children}</ThemeProviders>
+        <ThemeProviders>
+          {children}
+          <Toaster position="top-center" richColors />
+        </ThemeProviders>
       </body>
     </html>
   );
