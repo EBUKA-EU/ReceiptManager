@@ -10,7 +10,6 @@ import { getNavGroupsForRole } from '@/config/navigation';
 import type { AppRole } from '@/lib/supabase/types';
 import {
   BadgeDollarSign,
-  Camera,
   ChevronDown,
   ChevronRight,
   Home,
@@ -29,6 +28,7 @@ type DashboardShellProps = {
   role: AppRole;
   userEmail: string;
   userFullName: string;
+  avatarUrl?: string | null;
   children: React.ReactNode;
 };
 
@@ -43,6 +43,7 @@ export default function DashboardShell({
   role,
   userEmail,
   userFullName,
+  avatarUrl = null,
   children,
 }: DashboardShellProps) {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -109,27 +110,38 @@ export default function DashboardShell({
       {/* Sidebar profile */}
       <div
         className={cn(
-          'border-b border-border px-4 py-5 transition-all',
-          isSidebarCollapsed ? 'flex justify-center px-2' : ''
+          'border-b border-border transition-all',
+          isSidebarCollapsed
+            ? 'flex justify-center px-2 py-5'
+            : 'overflow-hidden bg-gradient-to-b from-muted/70 via-muted/35 to-background'
         )}
       >
-        <div className="flex w-full justify-center">
-          <div className="relative">
+        <div
+          className={cn(
+            'flex w-full justify-center',
+            isSidebarCollapsed ? '' : 'h-40 items-center'
+          )}
+        >
+          <div
+            className={cn(
+              'relative flex items-center justify-center',
+              isSidebarCollapsed ? '' : 'h-full w-full bg-slate-200/70 px-4 dark:bg-gray-900'
+            )}
+          >
             <div
               className={cn(
-                'flex items-center justify-center rounded-full border border-dashed border-border bg-muted font-semibold text-muted-foreground',
-                isSidebarCollapsed ? 'h-14 w-14 text-lg' : 'h-24 w-24 text-2xl'
+                'overflow-hidden rounded-full border border-border bg-muted font-semibold text-muted-foreground shadow-sm',
+                'flex items-center justify-center',
+                isSidebarCollapsed ? 'h-14 w-14 text-lg' : 'h-40 w-40 text-3xl'
               )}
             >
-              {userInitials}
+              {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={avatarUrl} alt="Your avatar" className="h-full w-full object-cover" />
+              ) : (
+                userInitials
+              )}
             </div>
-            <button
-              type="button"
-              className="absolute -bottom-1 -right-1 rounded-full border border-border bg-background p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              aria-label="Upload avatar"
-            >
-              <Camera className="h-3.5 w-3.5" />
-            </button>
           </div>
         </div>
       </div>
@@ -223,6 +235,7 @@ export default function DashboardShell({
         onOpenAccount={() => setIsMobileAccountOpen(true)}
         notificationHref={notificationHref}
         userInitials={userInitials}
+        userAvatarUrl={avatarUrl}
       />
 
       {/* ---- Below-nav: sidebar + content ---- */}
@@ -252,7 +265,7 @@ export default function DashboardShell({
         {/* ---- Mobile marketing + dashboard drawer ---- */}
         <aside
           className={cn(
-            'fixed inset-y-0 left-0 z-50 w-full max-w-sm overflow-y-auto border-r border-border bg-background p-4 transition-transform duration-200 md:hidden',
+            'fixed inset-y-0 left-0 z-50 w-full max-w-sm overflow-y-auto border-r border-border bg-gradient-to-b from-emerald-50 via-background to-slate-100 p-4 transition-transform duration-200 dark:from-emerald-950/40 dark:via-background dark:to-slate-950 md:hidden',
             isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
           )}
           aria-label="Mobile navigation drawer"
@@ -349,7 +362,7 @@ export default function DashboardShell({
 
         {/* ---- Mobile account overlay ---- */}
         {isMobileAccountOpen && (
-          <section className="fixed inset-0 z-50 overflow-y-auto bg-background p-4 md:hidden">
+          <section className="fixed inset-0 z-50 overflow-y-auto bg-gradient-to-b from-emerald-50 via-background to-slate-100 p-4 dark:from-emerald-950/40 dark:via-background dark:to-slate-950 md:hidden">
             <div className="mx-auto max-w-sm">
               <div className="flex items-center justify-between pb-6">
                 <button
@@ -360,8 +373,13 @@ export default function DashboardShell({
                 >
                   <X className="h-5 w-5" />
                 </button>
-                <div className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-muted text-sm font-semibold text-foreground">
-                  {userInitials}
+                <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-sm font-semibold text-foreground">
+                  {avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={avatarUrl} alt="Your avatar" className="h-full w-full object-cover" />
+                  ) : (
+                    userInitials
+                  )}
                 </div>
               </div>
 

@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import CancelSubscriptionButton from '@/components/billing/CancelSubscriptionButton';
 import { resolveUserRole } from '@/lib/supabase/roles';
 import CriticalAccountActions from '@/components/profile/CriticalAccountActions';
+import AvatarUpload from '@/components/profile/AvatarUpload';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
@@ -37,7 +38,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
   const { data: profile } = await supabase
     .from('profiles')
     .select(
-      'plan_type, billing_state, subscription_status, subscription_current_period_end, subscription_cancel_at_period_end'
+      'full_name, avatar_url, plan_type, billing_state, subscription_status, subscription_current_period_end, subscription_cancel_at_period_end'
     )
     .eq('id', user.id)
     .maybeSingle();
@@ -52,6 +53,18 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
   const subscriptionStatus = profile?.subscription_status ?? 'active';
   const cancellationScheduled = profile?.subscription_cancel_at_period_end ?? false;
   const isPaidPlan = planType === 'pro' || planType === 'enterprise';
+  const userFullName =
+    profile?.full_name?.trim() ||
+    (typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '');
+  const userInitials =
+    userFullName
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part: string) => part.charAt(0).toUpperCase())
+      .join('') ||
+    (user.email ?? '').slice(0, 2).toUpperCase() ||
+    'U';
 
   return (
     <div className="px-4 py-10 sm:px-6 lg:px-8">
@@ -114,18 +127,11 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
         <section className="mt-8 rounded-xl border border-border bg-background p-6">
           <h2 className="text-xl font-semibold text-foreground">Profile Information</h2>
           <div className="mt-6 space-y-6">
-            {/* Avatar Placeholder */}
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted text-2xl">
-                👤
-              </div>
-              <button
-                type="button"
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-              >
-                Change avatar
-              </button>
-            </div>
+            {/* Avatar */}
+            <AvatarUpload
+              currentAvatarUrl={profile?.avatar_url ?? null}
+              userInitials={userInitials}
+            />
 
             {/* Name */}
             <div>
@@ -135,8 +141,8 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
               <input
                 type="text"
                 id="profile-name"
-                defaultValue=""
-                placeholder="[User's Name]"
+                defaultValue={profile?.full_name ?? ''}
+                placeholder="Your full name"
                 className="mt-2 block w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
