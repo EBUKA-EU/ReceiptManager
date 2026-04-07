@@ -12,6 +12,11 @@ type PlanRow = {
   plan_amount: number;
 };
 
+type SubscriptionLookupRow = Pick<
+  Database['public']['Tables']['subscriptions']['Row'],
+  'user_id' | 'plan_type' | 'plan_amount' | 'plan_uuid' | 'cancel_at_period_end'
+>;
+
 function toIsoFromUnix(timestamp?: number | null) {
   return timestamp ? new Date(timestamp * 1000).toISOString() : null;
 }
@@ -99,6 +104,49 @@ async function upsertSubscriptionSnapshot(args: {
   if (error) {
     throw new Error(`Subscription sync failed: ${error.message}`);
   }
+}
+
+async function getLocalSubscriptionByStripeIds(args: {
+  supabase: ReturnType<typeof createClient<Database>>;
+  stripeSubscriptionId?: string | null;
+  stripeCustomerId?: string | null;
+}) {
+  if (args.stripeSubscriptionId) {
+    const { data, error } = await args.supabase
+      .from('subscriptions')
+      .select('user_id, plan_type, plan_amount, plan_uuid, cancel_at_period_end')
+      .eq('stripe_subscription_id', args.stripeSubscriptionId)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`Subscription lookup failed: ${error.message}`);
+    }
+
+    if (data) {
+      return data as SubscriptionLookupRow;
+    }
+  }
+
+  if (args.stripeCustomerId) {
+    const { data, error } = await args.supabase
+      .from('subscriptions')
+      .select('user_id, plan_type, plan_amount, plan_uuid, cancel_at_period_end')
+      .eq('stripe_customer_id', args.stripeCustomerId)
+      .neq('plan_type', 'free')
+      .order('updated_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`Customer lookup failed: ${error.message}`);
+    }
+
+    if (data) {
+      return data as SubscriptionLookupRow;
+    }
+  }
+
+  return null;
 }
 
 export async function POST(request: Request) {
@@ -248,6 +296,41 @@ export async function POST(request: Request) {
 
           if (error) {
             throw new Error(`Subscription sync failed: ${error.message}`);
+          }
+        }
+        break;
+      }
+
+      case 'invoice.payment_failed': {
+        const invoice = event.data.object as Stripe.Invoice & {
+          subscription?: string | Stripe.Subscription | null;
+        };
+        const stripeSubscriptionId =
+          typeof invoice.subscription === 'string'
+            ? invoice.subscription
+            : invoice.subscription?.id;
+        const stripeCustomerId =
+          typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
+        const localSubscription = await getLocalSubscriptionByStripeIds({
+          supabase,
+          stripeSubscriptionId,
+          stripeCustomerId,
+        });
+
+        if (localSubscription) {
+          const { error } = await supabase
+            .from('subscriptions')
+            .update({
+              status: 'past_due',
+              stripe_subscription_id: stripeSubscriptionId ?? null,
+              stripe_customer_id: stripeCustomerId ?? null,
+              cancel_at_period_end: localSubscription.cancel_at_period_end,
+              current_period_end: toIsoFromUnix(invoice.lines.data[0]?.period?.end),
+            })
+            .eq('user_id', localSubscription.user_id);
+
+          if (error) {
+            throw new Error(`Failed payment sync failed: ${error.message}`);
           }
         }
         break;

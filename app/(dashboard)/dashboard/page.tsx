@@ -55,7 +55,9 @@ export default async function DashboardPage() {
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('full_name')
+    .select(
+      'full_name, plan_type, subscription_status, subscription_current_period_end, subscription_cancel_at_period_end'
+    )
     .eq('id', user.id)
     .maybeSingle();
 
@@ -83,10 +85,42 @@ export default async function DashboardPage() {
     (typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '') ||
     user.email?.split('@')[0] ||
     'there';
+  const showPastDueBanner = profile?.subscription_status === 'past_due';
+  const paymentRetryDeadline = profile?.subscription_current_period_end
+    ? new Date(profile.subscription_current_period_end).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+      })
+    : null;
 
   return (
     <div className="px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl space-y-8">
+        {showPastDueBanner && (
+          <section className="rounded-2xl border border-amber-300 bg-amber-50/90 p-4 text-amber-950 shadow-sm">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold uppercase tracking-[0.18em] text-amber-700">
+                  Payment action needed
+                </p>
+                <p className="text-sm sm:text-base">
+                  Your latest subscription payment failed, so your Pro access is now marked{' '}
+                  <span className="font-semibold">past due</span>. Update your payment method to
+                  keep premium features active
+                  {paymentRetryDeadline ? ` before ${paymentRetryDeadline}` : ''}.
+                </p>
+              </div>
+              <Link
+                href="/dashboard/subscription"
+                className="inline-flex shrink-0 items-center justify-center rounded-lg bg-amber-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-amber-700"
+              >
+                Update Billing
+              </Link>
+            </div>
+          </section>
+        )}
+
         <section className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/12 via-background to-muted/40 p-6 shadow-sm sm:p-8">
           <div className="pointer-events-none absolute right-0 top-0 h-36 w-36 rounded-full bg-primary/10 blur-3xl" />
           <div className="pointer-events-none absolute bottom-0 left-0 h-28 w-28 rounded-full bg-primary/10 blur-2xl" />
