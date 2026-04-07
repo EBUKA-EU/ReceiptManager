@@ -11,14 +11,45 @@ import PageHeader from '@/components/dashboard/PageHeader';
 import SectionCard from '@/components/dashboard/SectionCard';
 import ContactMessageActions from '@/components/admin/ContactMessageActions';
 
-export const metadata: Metadata = {
-  title: 'Contact Message — Admin',
-  description: 'View full contact message details.',
-  openGraph: {
-    title: 'Contact Message — Admin',
-    description: 'View full contact message details.',
-  },
-};
+type PageProps = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { title: 'Contact Message — Admin', description: 'Sign in to view this message.' };
+  }
+
+  const { data: msg } = await supabase
+    .from('contact_messages')
+    .select('name, email, created_at')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (!msg) {
+    return {
+      title: 'Message Not Found — Admin',
+      description: 'This contact message does not exist.',
+    };
+  }
+
+  const date = new Date(msg.created_at);
+  const formattedDate = Number.isNaN(date.getTime())
+    ? msg.created_at
+    : date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  const title = `Message from ${msg.name} — Admin`;
+  const description = `Contact message from ${msg.name} (${msg.email}) submitted ${formattedDate}.`;
+
+  return {
+    title,
+    description,
+    openGraph: { title, description },
+  };
+}
 
 function formatDate(value: string) {
   const parsed = new Date(value);
@@ -31,8 +62,6 @@ function formatDate(value: string) {
     minute: '2-digit',
   });
 }
-
-type PageProps = { params: Promise<{ id: string }> };
 
 export default async function ContactMessageDetailPage({ params }: PageProps) {
   const { id } = await params;
