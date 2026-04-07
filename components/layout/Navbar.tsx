@@ -19,7 +19,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import ThemeToggle from '@/components/theme/ThemeToggle';
 import { Bell, Menu, X } from 'lucide-react';
@@ -48,28 +48,33 @@ export default function Navbar({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const router = useRouter();
+  const pathname = usePathname();
   const supabase = createBrowserSupabaseClient();
+
+  // On the reset-password page a session exists (needed by updateUser) but
+  // the navbar must hide authenticated links so the user completes the reset.
+  const isPasswordResetPage = pathname === '/reset-password';
 
   useEffect(() => {
     let mounted = true;
 
     supabase.auth.getSession().then(({ data }) => {
       if (mounted) {
-        setIsAuthenticated(Boolean(data.session));
+        setIsAuthenticated(Boolean(data.session) && !isPasswordResetPage);
       }
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsAuthenticated(Boolean(session));
+      setIsAuthenticated(Boolean(session) && !isPasswordResetPage);
     });
 
     return () => {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [supabase]);
+  }, [supabase, isPasswordResetPage]);
 
   const handleSignOut = async () => {
     setIsLoggingOut(true);

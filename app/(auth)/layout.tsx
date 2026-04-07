@@ -1,4 +1,4 @@
-// Layout for authentication pages (login, signup).
+// Layout for authentication pages (login, signup, forgot/reset password).
 // Keeps the shared top navigation visible for unauthenticated users.
 
 import Navbar from '@/components/layout/Navbar';
