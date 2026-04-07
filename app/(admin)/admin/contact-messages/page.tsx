@@ -21,6 +21,10 @@ import {
 export const metadata: Metadata = {
   title: 'Contact Messages — Admin',
   description: 'View support messages submitted via the contact form.',
+  openGraph: {
+    title: 'Contact Messages — Admin',
+    description: 'View support messages submitted via the contact form.',
+  },
 };
 
 const PAGE_SIZE = 20;

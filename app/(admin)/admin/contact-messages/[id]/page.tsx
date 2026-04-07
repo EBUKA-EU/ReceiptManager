@@ -14,6 +14,10 @@ import ContactMessageActions from '@/components/admin/ContactMessageActions';
 export const metadata: Metadata = {
   title: 'Contact Message — Admin',
   description: 'View full contact message details.',
+  openGraph: {
+    title: 'Contact Message — Admin',
+    description: 'View full contact message details.',
+  },
 };
 
 function formatDate(value: string) {

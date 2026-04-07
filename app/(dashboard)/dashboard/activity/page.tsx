@@ -17,6 +17,10 @@ import {
 export const metadata: Metadata = {
   title: 'My Activities',
   description: 'View your full activity history.',
+  openGraph: {
+    title: 'My Activities',
+    description: 'View your full activity history.',
+  },
 };
 
 function formatRelativeTime(value: string) {

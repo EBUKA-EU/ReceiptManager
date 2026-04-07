@@ -13,6 +13,10 @@ import AnalyticsCard from '@/components/dashboard/AnalyticsCard';
 export const metadata: Metadata = {
   title: 'Subscription',
   description: 'Manage your billing plan and subscription.',
+  openGraph: {
+    title: 'Subscription',
+    description: 'Manage your billing plan and subscription.',
+  },
 };
 
 export default async function SubscriptionPage() {

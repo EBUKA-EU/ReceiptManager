@@ -3,6 +3,10 @@ import type { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Privacy Policy',
   description: 'How Receipt Manager collects, uses, and protects your personal information.',
+  openGraph: {
+    title: 'Privacy Policy',
+    description: 'How Receipt Manager collects, uses, and protects your personal information.',
+  },
 };
 
 export default function PrivacyPage() {

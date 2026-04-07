@@ -9,6 +9,10 @@ const RECEIPTS_BUCKET = 'receipts-private';
 export const metadata: Metadata = {
   title: 'Receipt Details',
   description: 'View receipt details and file.',
+  openGraph: {
+    title: 'Receipt Details',
+    description: 'View receipt details and file.',
+  },
 };
 
 type ReceiptDetailsPageProps = {

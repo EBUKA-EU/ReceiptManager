@@ -11,6 +11,10 @@ import SectionCard from '@/components/dashboard/SectionCard';
 export const metadata: Metadata = {
   title: 'Settings',
   description: 'Manage your application preferences.',
+  openGraph: {
+    title: 'Settings',
+    description: 'Manage your application preferences.',
+  },
 };
 
 export default async function SettingsPage() {

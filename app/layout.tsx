@@ -45,6 +45,13 @@ export const metadata: Metadata = {
   },
   description:
     'Track, organize, and manage your receipts in one place. Simplify expenses and stay on top of spending.',
+  openGraph: {
+    type: 'website',
+    siteName: 'Receipt Manager',
+    title: 'Receipt Manager',
+    description:
+      'Track, organize, and manage your receipts in one place. Simplify expenses and stay on top of spending.',
+  },
 };
 
 export default function RootLayout({

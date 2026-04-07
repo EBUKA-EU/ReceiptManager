@@ -14,6 +14,10 @@ import { Badge } from '@/components/ui/badge';
 export const metadata: Metadata = {
   title: 'Pricing',
   description: 'Receipt Manager pricing plans — find the right plan for your needs.',
+  openGraph: {
+    title: 'Pricing',
+    description: 'Receipt Manager pricing plans — find the right plan for your needs.',
+  },
 };
 
 const tiers = [

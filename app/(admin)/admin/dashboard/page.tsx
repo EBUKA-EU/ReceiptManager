@@ -14,6 +14,10 @@ import EmptyState from '@/components/dashboard/EmptyState';
 export const metadata: Metadata = {
   title: 'Admin Dashboard',
   description: 'Admin-only dashboard for managing the application.',
+  openGraph: {
+    title: 'Admin Dashboard',
+    description: 'Admin-only dashboard for managing the application.',
+  },
 };
 
 function formatRelativeTime(value: string) {

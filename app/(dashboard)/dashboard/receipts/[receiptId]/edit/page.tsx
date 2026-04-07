@@ -7,6 +7,10 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 export const metadata: Metadata = {
   title: 'Edit Receipt',
   description: 'Update an existing receipt.',
+  openGraph: {
+    title: 'Edit Receipt',
+    description: 'Update an existing receipt.',
+  },
 };
 
 type EditReceiptPageProps = {

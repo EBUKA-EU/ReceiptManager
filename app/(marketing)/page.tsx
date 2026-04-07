@@ -36,6 +36,11 @@ export const metadata: Metadata = {
   title: 'Receipt Manager — Track receipts, simplify expenses',
   description:
     'Track, organize, and manage your receipts in one place. Simplify expenses and stay on top of spending with a clean dashboard and easy categorization.',
+  openGraph: {
+    title: 'Receipt Manager — Track receipts, simplify expenses',
+    description:
+      'Track, organize, and manage your receipts in one place. Simplify expenses and stay on top of spending with a clean dashboard and easy categorization.',
+  },
 };
 
 function CheckItem({ children }: { children: React.ReactNode }) {

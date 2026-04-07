@@ -19,6 +19,10 @@ import {
 export const metadata: Metadata = {
   title: 'Receipt Moderation — Admin',
   description: 'Review and moderate all receipts across the platform.',
+  openGraph: {
+    title: 'Receipt Moderation — Admin',
+    description: 'Review and moderate all receipts across the platform.',
+  },
 };
 
 const PAGE_SIZE = 20;

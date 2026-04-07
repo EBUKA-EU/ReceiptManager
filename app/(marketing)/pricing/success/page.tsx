@@ -4,6 +4,10 @@ import Link from 'next/link';
 export const metadata: Metadata = {
   title: 'Checkout Success',
   description: 'Your Stripe Checkout session completed successfully.',
+  openGraph: {
+    title: 'Checkout Success',
+    description: 'Your Stripe Checkout session completed successfully.',
+  },
 };
 
 type PricingSuccessPageProps = {

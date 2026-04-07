@@ -19,6 +19,10 @@ import {
 export const metadata: Metadata = {
   title: 'Activity Feed — Admin',
   description: 'Recent platform activity including signups and receipt uploads.',
+  openGraph: {
+    title: 'Activity Feed — Admin',
+    description: 'Recent platform activity including signups and receipt uploads.',
+  },
 };
 
 function formatRelativeTime(value: string) {
