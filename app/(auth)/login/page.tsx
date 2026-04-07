@@ -133,6 +133,15 @@ export default function LoginPage() {
             Remember me
           </label>
 
+          <div className="flex items-center justify-between">
+            <Link
+              href="/forgot-password"
+              className="text-sm font-medium text-primary hover:text-primary/90"
+            >
+              Forgot password?
+            </Link>
+          </div>
+
           {errorMessage && (
             <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               {errorMessage}
