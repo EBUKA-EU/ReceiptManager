@@ -1,6 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
@@ -410,11 +411,13 @@ export default function ReceiptCreateForm() {
                 {file ? (
                   <div className="flex flex-col items-center gap-2 p-4">
                     {filePreview && file.type.startsWith('image/') ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- blob URL from file input preview
-                      <img
+                      <Image
                         src={filePreview}
                         alt="Receipt preview"
-                        className="max-h-24 rounded object-contain"
+                        width={400}
+                        height={300}
+                        unoptimized
+                        className="max-h-24 w-auto rounded object-contain"
                       />
                     ) : (
                       <div className="flex h-12 w-12 items-center justify-center rounded bg-muted">
@@ -697,11 +700,13 @@ export default function ReceiptCreateForm() {
                   {file ? (
                     <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
                       {filePreview && file.type.startsWith('image/') ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- blob URL from file input preview
-                        <img
+                        <Image
                           src={filePreview}
                           alt="Receipt preview"
-                          className="max-h-40 rounded-lg border border-border object-contain"
+                          width={600}
+                          height={400}
+                          unoptimized
+                          className="max-h-40 w-auto rounded-lg border border-border object-contain"
                         />
                       ) : filePreview && file.type === 'application/pdf' ? (
                         <ReceiptPdfPreview file={file} />

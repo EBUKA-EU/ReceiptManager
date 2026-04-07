@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
@@ -199,11 +200,13 @@ export default async function ReceiptDetailsPage({ params }: ReceiptDetailsPageP
 
           {previewUrl && !showPdfPreview && (
             <div className="mt-4 overflow-hidden rounded-lg border border-border bg-muted/20 p-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- signed URL image preview from private storage */}
-              <img
+              <Image
                 src={previewUrl}
                 alt={`Receipt from ${receipt.merchant_name}`}
-                className="max-h-[480px] w-full rounded object-contain"
+                width={800}
+                height={600}
+                unoptimized
+                className="max-h-[480px] h-auto w-full rounded object-contain"
               />
             </div>
           )}
