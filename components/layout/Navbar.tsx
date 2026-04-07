@@ -19,7 +19,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import ThemeToggle from '@/components/theme/ThemeToggle';
 import { Bell, Menu, X } from 'lucide-react';
@@ -32,6 +32,7 @@ export default function Navbar({
   onOpenAccount,
   notificationHref = '/dashboard/activity',
   userInitials = 'U',
+  userAvatarUrl = null,
 }: {
   initialIsAuthenticated: boolean;
   hideProfile?: boolean;
@@ -40,34 +41,40 @@ export default function Navbar({
   onOpenAccount?: () => void;
   notificationHref?: string;
   userInitials?: string;
+  userAvatarUrl?: string | null;
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(initialIsAuthenticated);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const router = useRouter();
+  const pathname = usePathname();
   const supabase = createBrowserSupabaseClient();
+
+  // On the reset-password page a session exists (needed by updateUser) but
+  // the navbar must hide authenticated links so the user completes the reset.
+  const isPasswordResetPage = pathname === '/reset-password';
 
   useEffect(() => {
     let mounted = true;
 
     supabase.auth.getSession().then(({ data }) => {
       if (mounted) {
-        setIsAuthenticated(Boolean(data.session));
+        setIsAuthenticated(Boolean(data.session) && !isPasswordResetPage);
       }
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsAuthenticated(Boolean(session));
+      setIsAuthenticated(Boolean(session) && !isPasswordResetPage);
     });
 
     return () => {
       mounted = false;
       subscription.unsubscribe();
     };
-  }, [supabase]);
+  }, [supabase, isPasswordResetPage]);
 
   const handleSignOut = async () => {
     setIsLoggingOut(true);
@@ -113,14 +120,19 @@ export default function Navbar({
 
           {mobileMode === 'dashboard' && (
             <div className="flex w-full items-center justify-between md:hidden">
-              <button
-                type="button"
-                className="inline-flex items-center justify-center rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                onClick={onOpenSidebar}
-                aria-label="Open navigation menu"
-              >
-                <Menu className="h-6 w-6" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center rounded-md p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  onClick={onOpenSidebar}
+                  aria-label="Open navigation menu"
+                >
+                  <Menu className="h-6 w-6" />
+                </button>
+                {isAuthenticated && (
+                  <span className="text-lg font-black tracking-[0.18em] text-primary">RM</span>
+                )}
+              </div>
 
               <div className="flex items-center gap-2">
                 <Link
@@ -134,10 +146,20 @@ export default function Navbar({
                 <button
                   type="button"
                   onClick={onOpenAccount}
-                  className="inline-flex items-center justify-center rounded-full border border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-muted/80"
+                  className="inline-flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-border bg-muted text-sm font-semibold text-foreground transition-colors hover:bg-muted/80"
                   aria-label="Open account menu"
                 >
-                  {userInitials}
+                  {userAvatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={userAvatarUrl}
+                      alt=""
+                      className="h-full w-full object-cover"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    userInitials
+                  )}
                 </button>
               </div>
             </div>
