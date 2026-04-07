@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 
 const ACCEPTED_MIME_TYPES = ['image/jpeg', 'image/png', 'application/pdf'] as const;
@@ -325,11 +326,13 @@ export default function ReceiptEditForm({ receipt }: ReceiptEditFormProps) {
               New file selected: {replacementFile.name}
             </p>
             {replacementPreview && (
-              // eslint-disable-next-line @next/next/no-img-element -- local blob preview for selected replacement image
-              <img
+              <Image
                 src={replacementPreview}
                 alt="Replacement receipt preview"
-                className="mt-2 max-h-36 rounded border border-border object-contain"
+                width={600}
+                height={400}
+                unoptimized
+                className="mt-2 max-h-36 w-auto rounded border border-border object-contain"
               />
             )}
             <button
