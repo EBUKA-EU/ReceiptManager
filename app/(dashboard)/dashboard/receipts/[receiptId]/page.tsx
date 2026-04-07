@@ -206,7 +206,7 @@ export default async function ReceiptDetailsPage({ params }: ReceiptDetailsPageP
                 width={800}
                 height={600}
                 unoptimized
-                className="max-h-[480px] w-full rounded object-contain"
+                className="max-h-[480px] h-auto w-full rounded object-contain"
               />
             </div>
           )}
