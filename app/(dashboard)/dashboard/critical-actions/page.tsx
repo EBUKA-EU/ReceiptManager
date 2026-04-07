@@ -10,6 +10,10 @@ import SectionCard from '@/components/dashboard/SectionCard';
 export const metadata: Metadata = {
   title: 'Critical Actions',
   description: 'Irreversible account operations including account deletion.',
+  openGraph: {
+    title: 'Critical Actions',
+    description: 'Irreversible account operations including account deletion.',
+  },
 };
 
 export default async function CriticalActionsPage() {

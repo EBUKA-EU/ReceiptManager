@@ -12,6 +12,10 @@ import SectionCard from '@/components/dashboard/SectionCard';
 export const metadata: Metadata = {
   title: 'Role Management — Owner',
   description: 'Grant or revoke admin privileges for existing users.',
+  openGraph: {
+    title: 'Role Management — Owner',
+    description: 'Grant or revoke admin privileges for existing users.',
+  },
 };
 
 export default async function RoleManagementPage() {

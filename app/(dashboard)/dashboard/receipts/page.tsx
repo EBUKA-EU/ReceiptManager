@@ -21,6 +21,10 @@ import {
 export const metadata: Metadata = {
   title: 'My Receipts',
   description: 'View, edit, and manage all your receipts.',
+  openGraph: {
+    title: 'My Receipts',
+    description: 'View, edit, and manage all your receipts.',
+  },
 };
 
 const PAGE_SIZE = 10;

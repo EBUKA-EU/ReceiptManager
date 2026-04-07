@@ -10,8 +10,12 @@ import AvatarUpload from '@/components/profile/AvatarUpload';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = {
-  title: 'Profile',
-  description: 'Manage your account settings and profile.',
+  title: 'My Profile',
+  description: 'View your account details, subscription status, and manage your profile.',
+  openGraph: {
+    title: 'My Profile',
+    description: 'View your account details, subscription status, and manage your profile.',
+  },
 };
 
 type ProfilePageProps = {

@@ -13,6 +13,10 @@ import EmptyState from '@/components/dashboard/EmptyState';
 export const metadata: Metadata = {
   title: 'Owner Dashboard',
   description: 'Owner-only dashboard for role governance, analytics, and system management.',
+  openGraph: {
+    title: 'Owner Dashboard',
+    description: 'Owner-only dashboard for role governance, analytics, and system management.',
+  },
 };
 
 function formatCurrency(value: number) {

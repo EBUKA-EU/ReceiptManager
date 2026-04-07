@@ -4,6 +4,11 @@ export const metadata: Metadata = {
   title: 'About',
   description:
     'Learn about Receipt Manager — the simple way to upload, organize, and manage receipts for everyone. Built to help you stay ready for tax returns and beyond.',
+  openGraph: {
+    title: 'About',
+    description:
+      'Learn about Receipt Manager — the simple way to upload, organize, and manage receipts for everyone. Built to help you stay ready for tax returns and beyond.',
+  },
 };
 
 export default function AboutPage() {

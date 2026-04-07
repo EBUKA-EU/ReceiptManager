@@ -10,6 +10,10 @@ import SectionCard from '@/components/dashboard/SectionCard';
 export const metadata: Metadata = {
   title: 'Users — Admin',
   description: 'Browse all users and account activity metadata.',
+  openGraph: {
+    title: 'Users — Admin',
+    description: 'Browse all users and account activity metadata.',
+  },
 };
 
 export default async function AdminUsersPage() {

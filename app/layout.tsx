@@ -39,12 +39,20 @@ const inter = Inter({
 // STUDENT: Replace these placeholder values with your actual app information.
 // See /docs/performance.md for more on metadata and SEO.
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'),
   title: {
     default: 'Receipt Manager',
     template: '%s | Receipt Manager',
   },
   description:
     'Track, organize, and manage your receipts in one place. Simplify expenses and stay on top of spending.',
+  openGraph: {
+    type: 'website',
+    siteName: 'Receipt Manager',
+    title: 'Receipt Manager',
+    description:
+      'Track, organize, and manage your receipts in one place. Simplify expenses and stay on top of spending.',
+  },
 };
 
 export default function RootLayout({

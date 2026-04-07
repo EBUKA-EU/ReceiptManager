@@ -7,16 +7,44 @@ import ReceiptPdfPreviewClient from '@/components/receipts/ReceiptPdfPreviewClie
 
 const RECEIPTS_BUCKET = 'receipts-private';
 
-export const metadata: Metadata = {
-  title: 'Receipt Details',
-  description: 'View receipt details and file.',
-};
-
 type ReceiptDetailsPageProps = {
   params: Promise<{
     receiptId: string;
   }>;
 };
+
+export async function generateMetadata({ params }: ReceiptDetailsPageProps): Promise<Metadata> {
+  const { receiptId } = await params;
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { title: 'Receipt Details', description: 'Sign in to view receipt details.' };
+  }
+
+  const { data: receipt } = await supabase
+    .from('receipts')
+    .select('merchant_name, amount, currency, purchased_at')
+    .eq('id', receiptId)
+    .eq('user_id', user.id)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (!receipt) {
+    return { title: 'Receipt Not Found', description: 'This receipt does not exist.' };
+  }
+
+  const title = `Receipt — ${receipt.merchant_name}`;
+  const description = `${receipt.merchant_name} receipt for ${new Intl.NumberFormat('en-US', { style: 'currency', currency: receipt.currency || 'USD' }).format(receipt.amount)} on ${receipt.purchased_at}.`;
+
+  return {
+    title,
+    description,
+    openGraph: { title, description },
+  };
+}
 
 function formatAmount(amount: number, currency: string) {
   return new Intl.NumberFormat('en-US', {

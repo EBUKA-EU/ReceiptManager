@@ -13,6 +13,10 @@ import AvatarUpload from '@/components/profile/AvatarUpload';
 export const metadata: Metadata = {
   title: 'Profile',
   description: 'Manage your account settings and profile.',
+  openGraph: {
+    title: 'Profile',
+    description: 'Manage your account settings and profile.',
+  },
 };
 
 type ProfilePageProps = {

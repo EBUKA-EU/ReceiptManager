@@ -22,6 +22,10 @@ import { cn } from '@/lib/utils';
 export const metadata: Metadata = {
   title: 'Audit Logs — Admin',
   description: 'Full audit trail for all administrative actions on the platform.',
+  openGraph: {
+    title: 'Audit Logs — Admin',
+    description: 'Full audit trail for all administrative actions on the platform.',
+  },
 };
 
 function formatRelativeTime(value: string) {

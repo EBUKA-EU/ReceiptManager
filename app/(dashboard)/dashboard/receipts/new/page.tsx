@@ -8,6 +8,10 @@ import { createServerSupabaseClient } from '@/lib/supabase/server';
 export const metadata: Metadata = {
   title: 'Add Receipt',
   description: 'Create a new receipt entry.',
+  openGraph: {
+    title: 'Add Receipt',
+    description: 'Create a new receipt entry.',
+  },
 };
 
 export default async function NewReceiptPage() {

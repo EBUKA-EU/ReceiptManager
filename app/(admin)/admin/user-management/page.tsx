@@ -10,6 +10,10 @@ import SectionCard from '@/components/dashboard/SectionCard';
 export const metadata: Metadata = {
   title: 'User Management — Admin',
   description: 'Manage user profiles and roles.',
+  openGraph: {
+    title: 'User Management — Admin',
+    description: 'Manage user profiles and roles.',
+  },
 };
 
 export default async function AdminUserManagementPage() {

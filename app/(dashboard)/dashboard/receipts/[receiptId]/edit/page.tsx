@@ -4,16 +4,44 @@ import { notFound, redirect } from 'next/navigation';
 import ReceiptEditForm from '@/components/receipts/ReceiptEditForm';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
-export const metadata: Metadata = {
-  title: 'Edit Receipt',
-  description: 'Update an existing receipt.',
-};
-
 type EditReceiptPageProps = {
   params: Promise<{
     receiptId: string;
   }>;
 };
+
+export async function generateMetadata({ params }: EditReceiptPageProps): Promise<Metadata> {
+  const { receiptId } = await params;
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { title: 'Edit Receipt', description: 'Sign in to edit your receipt.' };
+  }
+
+  const { data: receipt } = await supabase
+    .from('receipts')
+    .select('merchant_name, amount, currency')
+    .eq('id', receiptId)
+    .eq('user_id', user.id)
+    .is('deleted_at', null)
+    .maybeSingle();
+
+  if (!receipt) {
+    return { title: 'Receipt Not Found', description: 'This receipt does not exist.' };
+  }
+
+  const title = `Edit — ${receipt.merchant_name}`;
+  const description = `Edit receipt from ${receipt.merchant_name} (${new Intl.NumberFormat('en-US', { style: 'currency', currency: receipt.currency || 'USD' }).format(receipt.amount)}).`;
+
+  return {
+    title,
+    description,
+    openGraph: { title, description },
+  };
+}
 
 export default async function EditReceiptPage({ params }: EditReceiptPageProps) {
   // Resolve the dynamic route param for the receipt being edited.

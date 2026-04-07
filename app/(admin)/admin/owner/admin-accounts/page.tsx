@@ -15,6 +15,10 @@ import { cn } from '@/lib/utils';
 export const metadata: Metadata = {
   title: 'Admin Accounts — Owner',
   description: 'View all privileged accounts on the platform.',
+  openGraph: {
+    title: 'Admin Accounts — Owner',
+    description: 'View all privileged accounts on the platform.',
+  },
 };
 
 function formatDateTime(value: string) {
