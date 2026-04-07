@@ -14,7 +14,7 @@ import SectionCard from '@/components/dashboard/SectionCard';
 
 export const metadata: Metadata = {
   title: 'Dashboard',
-  description: 'Your personal dashboard.',
+  description: 'Your personal receipt management dashboard.',
   openGraph: {
     title: 'Dashboard',
     description: 'Your personal receipt management dashboard.',

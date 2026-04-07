@@ -39,6 +39,7 @@ const inter = Inter({
 // STUDENT: Replace these placeholder values with your actual app information.
 // See /docs/performance.md for more on metadata and SEO.
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
   title: {
     default: 'Receipt Manager',
     template: '%s | Receipt Manager',
