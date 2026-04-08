@@ -63,6 +63,7 @@ export const navigationGroups: NavGroup[] = [
     minRole: 'owner',
     items: [
       { label: 'Owner Overview', href: '/owner/dashboard', icon: Crown },
+      { label: 'Team Members', href: '/owner/team-members', icon: Users },
       { label: 'Role Management', href: '/admin/owner/role-management', icon: Shield },
       { label: 'Admin Accounts', href: '/admin/owner/admin-accounts', icon: UserCheck },
     ],

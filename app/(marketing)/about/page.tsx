@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { getTeamMembers } from '@/lib/dashboard/team-queries';
-import Image from 'next/image';
+import { Card, CardContent } from '@/components/ui/card';
+import TeamMemberAvatar from '@/components/admin/TeamMemberAvatar';
 
 export const metadata: Metadata = {
   title: 'About',
@@ -89,32 +90,41 @@ export default async function AboutPage() {
               Team information coming soon.
             </p>
           ) : (
-            <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-12 flex flex-wrap justify-center gap-6">
               {teamMembers.map((member) => (
-                <div key={member.id} className="rounded-xl border border-border p-6 text-center">
-                  {member.avatar_url ? (
-                    <Image
-                      src={member.avatar_url}
-                      alt={`${member.display_name}'s avatar`}
-                      width={80}
-                      height={80}
-                      className="mx-auto h-20 w-20 rounded-full object-cover"
-                      unoptimized
-                    />
-                  ) : (
-                    <div
-                      className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-muted text-2xl"
-                      aria-hidden="true"
-                    >
-                      👤
+                <Card key={member.id} className="w-full sm:w-[calc(50%-12px)]">
+                  <CardContent className="p-6 sm:p-8">
+                    {/* Mobile: stacked. Desktop: side-by-side with larger avatar */}
+                    <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-center sm:gap-8 sm:text-left">
+                      {/* Circular avatar — larger on desktop */}
+                      <TeamMemberAvatar
+                        name={member.display_name}
+                        avatarUrl={member.avatar_url}
+                        size="lg"
+                        className="shrink-0 sm:hidden"
+                      />
+                      <TeamMemberAvatar
+                        name={member.display_name}
+                        avatarUrl={member.avatar_url}
+                        size="xl"
+                        className="hidden shrink-0 sm:block"
+                      />
+
+                      {/* Text — capped to avatar height on desktop so it never grows taller */}
+                      <div className="min-w-0 sm:max-h-36 sm:overflow-hidden">
+                        <h3 className="text-xl font-semibold text-foreground">
+                          {member.display_name}
+                        </h3>
+                        <p className="mt-1 text-sm font-medium text-primary">{member.title}</p>
+                        {member.bio && (
+                          <p className="mt-2 line-clamp-4 text-sm leading-relaxed text-muted-foreground sm:line-clamp-3">
+                            {member.bio}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  )}
-                  <h3 className="mt-4 text-lg font-semibold text-foreground">
-                    {member.display_name}
-                  </h3>
-                  <p className="text-sm font-medium text-primary">{member.title}</p>
-                  {member.bio && <p className="mt-2 text-sm text-muted-foreground">{member.bio}</p>}
-                </div>
+                  </CardContent>
+                </Card>
               ))}
             </div>
           )}
