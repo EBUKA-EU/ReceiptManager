@@ -1,6 +1,7 @@
 // /dashboard/settings — application preferences.
 
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import ThemeToggle from '@/components/theme/ThemeToggle';
@@ -27,6 +28,14 @@ export default async function SettingsPage() {
     redirect('/login');
   }
 
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('plan_type, subscription_status')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  const isPaidPlan = profile?.plan_type === 'pro' || profile?.plan_type === 'enterprise';
+
   return (
     <div className="px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-3xl space-y-8">
@@ -41,28 +50,54 @@ export default async function SettingsPage() {
 
         <SectionCard title="Notifications">
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="rounded-xl border border-border bg-muted/30 p-4">
               <div>
-                <p className="text-sm font-medium text-foreground">Email notifications</p>
-                <p className="text-xs text-muted-foreground">Receive updates about your account</p>
-              </div>
-              <label>
-                <span className="sr-only">Email notifications</span>
-                <input type="checkbox" className="rounded" defaultChecked />
-              </label>
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-foreground">Usage limit warnings</p>
-                <p className="text-xs text-muted-foreground">
-                  Alert when approaching monthly receipt limit
+                <p className="text-sm font-medium text-foreground">Billing alerts</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Payment failures, cancellation status, and plan changes are shown automatically in
+                  your dashboard and billing page.
                 </p>
               </div>
-              <label>
-                <span className="sr-only">Usage limit warnings</span>
-                <input type="checkbox" className="rounded" defaultChecked />
-              </label>
+              <div className="mt-3">
+                <Link
+                  href="/dashboard/subscription"
+                  className="inline-flex items-center rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  Open billing settings
+                </Link>
+              </div>
             </div>
+
+            <div className="rounded-xl border border-border bg-muted/30 p-4">
+              <div>
+                <p className="text-sm font-medium text-foreground">Usage updates</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Receipt usage warnings and recent activity are generated from your live account
+                  data. There is no separate notification toggle to configure here.
+                </p>
+              </div>
+              <div className="mt-3">
+                <Link
+                  href="/dashboard/activity"
+                  className="inline-flex items-center rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  View recent activity
+                </Link>
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              Current plan:{' '}
+              <span className="font-medium capitalize text-foreground">
+                {profile?.plan_type ?? 'free'}
+              </span>
+              {' · '}
+              Subscription status:{' '}
+              <span className="font-medium text-foreground">
+                {profile?.subscription_status ?? 'active'}
+              </span>
+              {isPaidPlan ? '' : ' · Upgrade to receive billing-related plan management alerts.'}
+            </p>
           </div>
         </SectionCard>
 
