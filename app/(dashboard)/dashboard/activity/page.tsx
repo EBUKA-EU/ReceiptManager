@@ -80,6 +80,7 @@ export default async function DashboardActivityPage({ searchParams }: DashboardA
         />
 
         <ListFilters
+          key={`dashboard-activity-${query}-${typeFilter}`}
           pathname="/dashboard/activity"
           searchValue={query}
           searchPlaceholder="Search your activity"
