@@ -1,4 +1,7 @@
 import type { Metadata } from 'next';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { getTeamMembers } from '@/lib/dashboard/team-queries';
+import Image from 'next/image';
 
 export const metadata: Metadata = {
   title: 'About',
@@ -11,7 +14,17 @@ export const metadata: Metadata = {
   },
 };
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  let teamMembers: Awaited<ReturnType<typeof getTeamMembers>> = [];
+  let teamError = false;
+
+  try {
+    const supabase = await createServerSupabaseClient();
+    teamMembers = await getTeamMembers(supabase);
+  } catch {
+    teamError = true;
+  }
+
   return (
     <div className="px-4 py-20 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-4xl">
@@ -67,39 +80,44 @@ export default function AboutPage() {
             The people building Receipt Manager to simplify receipt tracking for everyone.
           </p>
 
-          <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2">
-            {[
-              {
-                name: '[Team Member 1]',
-                role: '[Role / Title]',
-                bio: '[Short bio about this team member]',
-              },
-              {
-                name: '[Team Member 2]',
-                role: '[Role / Title]',
-                bio: '[Short bio about this team member]',
-              },
-              {
-                name: '[Team Member 3]',
-                role: '[Role / Title]',
-                bio: '[Short bio about this team member]',
-              },
-              {
-                name: '[Team Member 4]',
-                role: '[Role / Title]',
-                bio: '[Short bio about this team member]',
-              },
-            ].map((member) => (
-              <div key={member.name} className="rounded-xl border border-border p-6 text-center">
-                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-muted text-2xl">
-                  👤
+          {teamError ? (
+            <p className="mt-12 text-center text-sm text-destructive">
+              Unable to load team members. Please try again later.
+            </p>
+          ) : teamMembers.length === 0 ? (
+            <p className="mt-12 text-center text-sm text-muted-foreground">
+              Team information coming soon.
+            </p>
+          ) : (
+            <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {teamMembers.map((member) => (
+                <div key={member.id} className="rounded-xl border border-border p-6 text-center">
+                  {member.avatar_url ? (
+                    <Image
+                      src={member.avatar_url}
+                      alt={`${member.display_name}'s avatar`}
+                      width={80}
+                      height={80}
+                      className="mx-auto h-20 w-20 rounded-full object-cover"
+                      unoptimized
+                    />
+                  ) : (
+                    <div
+                      className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-muted text-2xl"
+                      aria-hidden="true"
+                    >
+                      👤
+                    </div>
+                  )}
+                  <h3 className="mt-4 text-lg font-semibold text-foreground">
+                    {member.display_name}
+                  </h3>
+                  <p className="text-sm font-medium text-primary">{member.title}</p>
+                  {member.bio && <p className="mt-2 text-sm text-muted-foreground">{member.bio}</p>}
                 </div>
-                <h3 className="mt-4 text-lg font-semibold text-foreground">{member.name}</h3>
-                <p className="text-sm font-medium text-primary">{member.role}</p>
-                <p className="mt-2 text-sm text-muted-foreground">{member.bio}</p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
     </div>
