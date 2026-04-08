@@ -3,6 +3,7 @@
 
 import Navbar from '@/components/layout/Navbar';
 import Footer from '@/components/layout/Footer';
+import VisitorChatbot from '@/components/marketing/VisitorChatbot';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 
 export default async function MarketingLayout({ children }: { children: React.ReactNode }) {
@@ -16,6 +17,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
       <Navbar initialIsAuthenticated={Boolean(user)} />
       <main className="min-h-screen">{children}</main>
       <Footer />
+      <VisitorChatbot />
     </>
   );
 }
