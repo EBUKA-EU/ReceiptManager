@@ -321,6 +321,50 @@ export interface Database {
           },
         ];
       };
+      team_members: {
+        Row: {
+          id: string;
+          user_id: string;
+          display_name: string;
+          title: string;
+          bio: string | null;
+          avatar_url: string | null;
+          display_order: number;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          display_name: string;
+          title?: string;
+          bio?: string | null;
+          avatar_url?: string | null;
+          display_order?: number;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          display_name?: string;
+          title?: string;
+          bio?: string | null;
+          avatar_url?: string | null;
+          display_order?: number;
+          is_active?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'team_members_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: true;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       user_roles: {
         Row: {
           id: number;
