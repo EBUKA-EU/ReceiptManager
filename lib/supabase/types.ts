@@ -324,7 +324,7 @@ export interface Database {
       team_members: {
         Row: {
           id: string;
-          user_id: string;
+          user_id: string | null;
           display_name: string;
           title: string;
           bio: string | null;
@@ -336,7 +336,7 @@ export interface Database {
         };
         Insert: {
           id?: string;
-          user_id: string;
+          user_id?: string | null;
           display_name: string;
           title?: string;
           bio?: string | null;
