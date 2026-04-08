@@ -4,6 +4,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import CancelSubscriptionButton from '@/components/billing/CancelSubscriptionButton';
 import { resolveUserRole } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import PageHeader from '@/components/dashboard/PageHeader';
@@ -38,7 +39,9 @@ export default async function DashboardProfilePage({ searchParams }: ProfilePage
 
   const { data: profile } = await supabase
     .from('profiles')
-    .select('full_name, avatar_url')
+    .select(
+      'full_name, avatar_url, plan_type, billing_state, subscription_status, subscription_current_period_end, subscription_cancel_at_period_end'
+    )
     .eq('id', user.id)
     .maybeSingle();
 
@@ -58,6 +61,11 @@ export default async function DashboardProfilePage({ searchParams }: ProfilePage
   const isAdmin = userRole === 'admin' || userRole === 'owner';
   const activeView = isAdmin && view === 'admin' ? 'admin' : 'user';
   const isAdminView = activeView === 'admin';
+  const planType = profile?.plan_type ?? 'free';
+  const billingState = profile?.billing_state ?? planType;
+  const subscriptionStatus = profile?.subscription_status ?? 'active';
+  const cancellationScheduled = profile?.subscription_cancel_at_period_end ?? false;
+  const isPaidPlan = planType === 'pro' || planType === 'enterprise';
 
   return (
     <div className="px-4 py-8 sm:px-6 lg:px-8">
@@ -154,6 +162,49 @@ export default async function DashboardProfilePage({ searchParams }: ProfilePage
             >
               Save changes
             </button>
+          </div>
+        </SectionCard>
+
+        <SectionCard title="Subscription">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+                {planType.charAt(0).toUpperCase() + planType.slice(1)} Plan
+              </span>
+              <span className="inline-flex items-center rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground">
+                {subscriptionStatus}
+              </span>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {billingState === 'cancelled'
+                ? `Your ${planType} plan is scheduled to end at the current period close.`
+                : isPaidPlan
+                  ? `Your ${planType} subscription is currently ${subscriptionStatus}.`
+                  : 'You are currently on the Free plan. Upgrade to unlock premium features.'}
+            </p>
+            {profile?.subscription_current_period_end && (
+              <p className="text-xs text-muted-foreground">
+                Current billing period ends on{' '}
+                {new Date(profile.subscription_current_period_end).toLocaleDateString()}.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href={isPaidPlan ? '/dashboard/subscription' : '/pricing'}
+                className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                {isPaidPlan ? 'Manage Plan' : 'Upgrade to Pro'}
+              </Link>
+              {isPaidPlan && !cancellationScheduled && (
+                <CancelSubscriptionButton
+                  currentPeriodEndLabel={
+                    profile?.subscription_current_period_end
+                      ? new Date(profile.subscription_current_period_end).toLocaleDateString()
+                      : null
+                  }
+                />
+              )}
+            </div>
           </div>
         </SectionCard>
       </div>
