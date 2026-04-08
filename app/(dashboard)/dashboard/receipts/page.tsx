@@ -5,18 +5,12 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
-import ReceiptList, { type ReceiptListItem } from '@/components/receipts/ReceiptList';
+import type { ReceiptListItem } from '@/components/receipts/ReceiptList';
+import InfiniteReceiptList from '@/components/receipts/InfiniteReceiptList';
 import PageHeader from '@/components/dashboard/PageHeader';
 import ExportReceiptsButton from '@/components/receipts/ExportReceiptsButton';
 import ListFilters from '@/components/dashboard/ListFilters';
-import PaginationControls from '@/components/dashboard/PaginationControls';
-import {
-  buildQueryString,
-  getPageParam,
-  getPagination,
-  getSearchParam,
-  type SearchParamsInput,
-} from '@/lib/dashboard/listing';
+import { getSearchParam, type SearchParamsInput } from '@/lib/dashboard/listing';
 
 export const metadata: Metadata = {
   title: 'My Receipts',
@@ -46,7 +40,6 @@ export default async function DashboardReceiptsPage({ searchParams }: DashboardR
 
   const query = getSearchParam(resolvedSearchParams, 'q').trim();
   const category = getSearchParam(resolvedSearchParams, 'category');
-  const page = getPageParam(resolvedSearchParams);
 
   const { data: categoryRows } = await supabase
     .from('receipts')
@@ -81,11 +74,9 @@ export default async function DashboardReceiptsPage({ searchParams }: DashboardR
     throw new Error('Failed to load receipt count');
   }
 
-  const pagination = getPagination(page, totalCount ?? 0, PAGE_SIZE);
-
   const { data: rawReceipts, error } = await receiptsBaseQuery
     .order('purchased_at', { ascending: false })
-    .range(pagination.offset, pagination.offset + PAGE_SIZE - 1);
+    .range(0, PAGE_SIZE - 1);
 
   if (error) {
     throw new Error('Failed to load receipts');
@@ -121,7 +112,7 @@ export default async function DashboardReceiptsPage({ searchParams }: DashboardR
           description={
             entitlements.monthlyReceiptLimit !== null
               ? `${usedThisMonth ?? 0} / ${entitlements.monthlyReceiptLimit} uploads used this billing period`
-              : `${pagination.totalCount} total receipt${pagination.totalCount !== 1 ? 's' : ''}`
+              : `${totalCount ?? 0} total receipt${(totalCount ?? 0) !== 1 ? 's' : ''}`
           }
         >
           <div className="flex w-full flex-col items-center gap-2 sm:w-auto sm:flex-row sm:items-start">
@@ -152,6 +143,7 @@ export default async function DashboardReceiptsPage({ searchParams }: DashboardR
         </PageHeader>
 
         <ListFilters
+          key={`dashboard-receipts-${query}-${category}`}
           pathname="/dashboard/receipts"
           searchValue={query}
           searchPlaceholder="Search by merchant or category"
@@ -169,15 +161,12 @@ export default async function DashboardReceiptsPage({ searchParams }: DashboardR
           ]}
         />
 
-        <ReceiptList initialReceipts={receipts} />
-
-        <PaginationControls
-          pathname="/dashboard/receipts"
-          searchParams={resolvedSearchParams}
-          page={pagination.page}
-          totalPages={pagination.totalPages}
-          totalCount={pagination.totalCount}
-          pageSize={pagination.pageSize}
+        <InfiniteReceiptList
+          initialReceipts={receipts}
+          totalCount={totalCount ?? 0}
+          pageSize={PAGE_SIZE}
+          query={query}
+          category={category}
         />
       </div>
     </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarDays, Eye, PencilLine, ReceiptText, Tag, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -48,6 +48,10 @@ export default function ReceiptList({
 }: ReceiptListProps) {
   // Local list state enables immediate UI updates (optimistic delete).
   const [receipts, setReceipts] = useState(initialReceipts);
+
+  useEffect(() => {
+    setReceipts(initialReceipts);
+  }, [initialReceipts]);
 
   // Tracks which receipt is currently targeted by the confirmation modal.
   const [receiptToDelete, setReceiptToDelete] = useState<ReceiptListItem | null>(null);

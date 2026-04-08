@@ -164,6 +164,7 @@ export default async function AdminAuditLogsPage({ searchParams }: AdminAuditLog
         </section>
 
         <ListFilters
+          key={`admin-audit-${query}-${actionFilter}-${targetType}`}
           pathname="/admin/audit-logs"
           searchValue={query}
           searchPlaceholder="Search action, actor, target, or reason"

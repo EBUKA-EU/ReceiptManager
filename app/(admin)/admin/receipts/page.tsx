@@ -171,6 +171,7 @@ export default async function AdminReceiptsPage({ searchParams }: AdminReceiptsP
         </section>
 
         <ListFilters
+          key={`admin-receipts-${query}-${status}-${category}`}
           pathname="/admin/receipts"
           searchValue={query}
           searchPlaceholder="Search merchant, category, or owner"

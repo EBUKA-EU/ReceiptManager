@@ -16,6 +16,7 @@ import type { Database, ReceiptAiExtractedData } from '@/lib/supabase/types';
 const RECEIPTS_BUCKET = 'receipts-private';
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'application/pdf']);
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const DEFAULT_LIST_PAGE_SIZE = 10;
 
 function getFileExtension(fileName: string, mimeType: string) {
   const lower = fileName.toLowerCase();
@@ -150,13 +151,41 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // Query only the current user's receipts and return newest purchases first.
-    const { data: receipts, error } = await supabase
+    const { searchParams } = new URL(request.url);
+    const query = searchParams.get('q')?.trim() ?? '';
+    const category = searchParams.get('category')?.trim() ?? '';
+    const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
+    const pageSize = Math.min(
+      50,
+      Math.max(
+        1,
+        parseInt(searchParams.get('pageSize') ?? String(DEFAULT_LIST_PAGE_SIZE), 10) || 10
+      )
+    );
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    let receiptsQuery = supabase
       .from('receipts')
-      .select('id, merchant_name, amount, category, purchased_at, currency, receipt_image_url')
+      .select('id, merchant_name, amount, category, purchased_at, currency, receipt_image_url', {
+        count: 'exact',
+      })
       .eq('user_id', user.id)
-      .is('deleted_at', null)
-      .order('purchased_at', { ascending: false });
+      .is('deleted_at', null);
+
+    if (query) {
+      receiptsQuery = receiptsQuery.or(`merchant_name.ilike.%${query}%,category.ilike.%${query}%`);
+    }
+
+    if (category) {
+      receiptsQuery = receiptsQuery.eq('category', category);
+    }
+
+    const {
+      data: receipts,
+      error,
+      count,
+    } = await receiptsQuery.order('purchased_at', { ascending: false }).range(from, to);
 
     // Surface database read failures with a structured API error.
     if (error) {
@@ -171,7 +200,19 @@ export async function GET(request: NextRequest) {
     }
 
     // Return a stable array shape, even when the user has no receipts.
-    return jsonWithAuthCookies(response, { data: receipts ?? [] }, { status: 200 });
+    return jsonWithAuthCookies(
+      response,
+      {
+        data: receipts ?? [],
+        pagination: {
+          page,
+          pageSize,
+          totalCount: count ?? 0,
+          hasMore: (count ?? 0) > to + 1,
+        },
+      },
+      { status: 200 }
+    );
   } catch (error) {
     // Catch unexpected runtime failures (network, serialization, etc.).
     console.error('Failed to list receipts:', error);

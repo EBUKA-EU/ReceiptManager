@@ -92,6 +92,7 @@ export default async function AdminContactMessagesPage({
           description={`${pagination.totalCount} total message${pagination.totalCount !== 1 ? 's' : ''} · ${unreadCount ?? 0} unread`}
         />
         <ListFilters
+          key={`admin-contact-${query}-${status}`}
           pathname="/admin/contact-messages"
           searchValue={query}
           searchPlaceholder="Search sender, email, or message text"

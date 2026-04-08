@@ -124,6 +124,7 @@ export default async function AdminActivityPage({ searchParams }: AdminActivityP
         />
 
         <ListFilters
+          key={`admin-activity-${query}-${typeFilter}`}
           pathname="/admin/activity"
           searchValue={query}
           searchPlaceholder="Search names or merchants"
