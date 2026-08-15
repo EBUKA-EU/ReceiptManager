@@ -133,6 +133,88 @@ Be strict. When genuinely unsure, prefer INVALID over VALID.`;
 //   raw PDF binary data.
 // - Images (JPEG/PNG): sent directly as base64 to a vision-capable model.
 // ---------------------------------------------------------------------------
+// export async function validateReceiptFile(
+//   fileBuffer: Buffer,
+//   mimeType: string
+// ): Promise<ReceiptValidationResult> {
+//   const openrouter = createOpenRouterClient();
+
+//   let object: z.infer<typeof ReceiptValidationSchema>;
+
+//   if (mimeType === 'application/pdf') {
+//     // Extract text from the PDF so the model can read the actual content.
+//     const pdfText = await extractPdfText(fileBuffer);
+
+//     if (!pdfText.trim()) {
+//       // PDF has no extractable text (e.g. scanned image-only PDF).
+//       // Fall back to marking as pending rather than falsely rejecting.
+//       return {
+//         isValid: true,
+//         status: 'pending',
+//         reason:
+//           'PDF contains no extractable text (possibly a scanned document). Upload accepted, but receipt validation is pending.',
+//         extractedData: {},
+//       };
+//     }
+
+//     const result = await generateObject({
+//       model: openrouter('google/gemini-2.0-flash-001'),
+//       schema: ReceiptValidationSchema,
+//       messages: [
+//         {
+//           role: 'system',
+//           content: VALIDATION_SYSTEM_PROMPT,
+//         },
+//         {
+//           role: 'user',
+//           content: `Follow the 3-step process in your instructions. Here is the full text extracted from the uploaded PDF. Carefully read it, identify payment indicators, draw a conclusion, then return your structured response:\n\n${pdfText}`,
+//         },
+//       ],
+//     });
+
+//     object = result.object;
+//   } else {
+//     // Pass the Buffer directly — the SDK converts it to base64 internally.
+//     // Using a data: URL wrapped in new URL() fails at the OpenRouter provider
+//     // level since it expects an https:// URL object, not a data: scheme.
+//     const result = await generateObject({
+//       model: openrouter('google/gemini-3.7-flash'),
+//       schema: ReceiptValidationSchema,
+//       messages: [
+//         {
+//           role: 'system',
+//           content: VALIDATION_SYSTEM_PROMPT,
+//         },
+//         {
+//           role: 'user',
+//           content: [
+//             { type: 'image', image: fileBuffer },
+//             {
+//               type: 'text',
+//               text: 'Follow the 3-step process in your instructions. Carefully read all text visible in this image, identify payment indicators, draw a conclusion, then return your structured response.',
+//             },
+//           ],
+//         },
+//       ],
+//     });
+
+//     object = result.object;
+//   }
+
+//   const extractedData: ReceiptAiExtractedData = {};
+//   if (object.merchant_name) extractedData.merchant_name = object.merchant_name;
+//   if (object.amount !== undefined) extractedData.amount = object.amount;
+//   if (object.currency) extractedData.currency = object.currency;
+//   if (object.date) extractedData.date = object.date;
+
+//   return {
+//     isValid: object.is_valid_receipt,
+//     status: object.is_valid_receipt ? 'valid' : 'invalid',
+//     reason: object.reason,
+//     extractedData,
+//   };
+// }
+
 export async function validateReceiptFile(
   fileBuffer: Buffer,
   mimeType: string
@@ -142,12 +224,9 @@ export async function validateReceiptFile(
   let object: z.infer<typeof ReceiptValidationSchema>;
 
   if (mimeType === 'application/pdf') {
-    // Extract text from the PDF so the model can read the actual content.
     const pdfText = await extractPdfText(fileBuffer);
 
     if (!pdfText.trim()) {
-      // PDF has no extractable text (e.g. scanned image-only PDF).
-      // Fall back to marking as pending rather than falsely rejecting.
       return {
         isValid: true,
         status: 'pending',
@@ -158,8 +237,9 @@ export async function validateReceiptFile(
     }
 
     const result = await generateObject({
-      model: openrouter('google/gemini-2.0-flash-001'),
+      model: openrouter('openrouter/free'),
       schema: ReceiptValidationSchema,
+      maxOutputTokens: 500,
       messages: [
         {
           role: 'system',
@@ -174,12 +254,10 @@ export async function validateReceiptFile(
 
     object = result.object;
   } else {
-    // Pass the Buffer directly — the SDK converts it to base64 internally.
-    // Using a data: URL wrapped in new URL() fails at the OpenRouter provider
-    // level since it expects an https:// URL object, not a data: scheme.
     const result = await generateObject({
-      model: openrouter('google/gemini-2.0-flash-001'),
+      model: openrouter('openrouter/free'),
       schema: ReceiptValidationSchema,
+      maxOutputTokens: 500,
       messages: [
         {
           role: 'system',
@@ -188,7 +266,10 @@ export async function validateReceiptFile(
         {
           role: 'user',
           content: [
-            { type: 'image', image: fileBuffer },
+            {
+              type: 'image',
+              image: fileBuffer,
+            },
             {
               type: 'text',
               text: 'Follow the 3-step process in your instructions. Carefully read all text visible in this image, identify payment indicators, draw a conclusion, then return your structured response.',
@@ -202,10 +283,22 @@ export async function validateReceiptFile(
   }
 
   const extractedData: ReceiptAiExtractedData = {};
-  if (object.merchant_name) extractedData.merchant_name = object.merchant_name;
-  if (object.amount !== undefined) extractedData.amount = object.amount;
-  if (object.currency) extractedData.currency = object.currency;
-  if (object.date) extractedData.date = object.date;
+
+  if (object.merchant_name) {
+    extractedData.merchant_name = object.merchant_name;
+  }
+
+  if (object.amount !== undefined) {
+    extractedData.amount = object.amount;
+  }
+
+  if (object.currency) {
+    extractedData.currency = object.currency;
+  }
+
+  if (object.date) {
+    extractedData.date = object.date;
+  }
 
   return {
     isValid: object.is_valid_receipt,
