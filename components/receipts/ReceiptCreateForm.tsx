@@ -339,7 +339,7 @@ export default function ReceiptCreateForm() {
   return (
     <section className="mt-8 rounded-xl border border-border bg-background p-6">
       <p className="text-center text-sm text-muted-foreground sm:text-left">
-        Upload JPG, PNG, or PDF receipts. Files are stored in private Supabase Storage.
+        Upload JPG, PNG, or PDF receipts. Files are stored in private storage.
       </p>
 
       {submitError && (
