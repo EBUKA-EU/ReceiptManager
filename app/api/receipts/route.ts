@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
+import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
 import { sanitizeStoredOptionalText, sanitizeStoredText } from '@/lib/security/sanitize';
 import {
@@ -459,47 +460,51 @@ export async function POST(request: NextRequest) {
     let validatedAt: string | null = null;
     let aiExtractedData: ReceiptAiExtractedData = {};
 
-    try {
-      const validation = await validateReceiptFile(fileBuffer, candidateFile.type);
-      validationStatus = validation.status;
-      validationReason = validation.reason;
-      validatedAt = new Date().toISOString();
-      aiExtractedData = validation.extractedData;
+    // While AI validation is switched off (see config/ai.ts), uploads are
+    // accepted and stay 'pending'.
+    if (AI_RECEIPT_VALIDATION_ENABLED) {
+      try {
+        const validation = await validateReceiptFile(fileBuffer, candidateFile.type);
+        validationStatus = validation.status;
+        validationReason = validation.reason;
+        validatedAt = new Date().toISOString();
+        aiExtractedData = validation.extractedData;
 
-      if (!validation.isValid) {
-        releaseInFlight(user.id);
-        return jsonWithAuthCookies(
-          response,
-          {
-            error: 'Invalid Receipt',
-            message: `The uploaded file was rejected: ${validation.reason}`,
-            code: 'AI_VALIDATION_FAILED',
-          },
-          { status: 422 }
-        );
-      }
-    } catch (aiError) {
-      // Only allow the upload to proceed silently when the API key is not
-      // configured at all (e.g. local dev without OpenRouter). Any other
-      // failure (bad key, model error, network) should surface to the user.
-      const isKeyMissing =
-        aiError instanceof Error && aiError.message.includes('OPENROUTER_API_KEY');
+        if (!validation.isValid) {
+          releaseInFlight(user.id);
+          return jsonWithAuthCookies(
+            response,
+            {
+              error: 'Invalid Receipt',
+              message: `The uploaded file was rejected: ${validation.reason}`,
+              code: 'AI_VALIDATION_FAILED',
+            },
+            { status: 422 }
+          );
+        }
+      } catch (aiError) {
+        // Only allow the upload to proceed silently when the API key is not
+        // configured at all (e.g. local dev without OpenRouter). Any other
+        // failure (bad key, model error, network) should surface to the user.
+        const isKeyMissing =
+          aiError instanceof Error && aiError.message.includes('OPENROUTER_API_KEY');
 
-      if (isKeyMissing) {
-        console.warn('AI validation skipped — OPENROUTER_API_KEY not configured.');
-      } else {
-        console.error('AI validation failed:', aiError);
-        releaseInFlight(user.id);
-        return jsonWithAuthCookies(
-          response,
-          {
-            error: 'Validation Error',
-            message:
-              'We could not validate your receipt at this time. Please try again in a moment.',
-            code: 'AI_VALIDATION_UNAVAILABLE',
-          },
-          { status: 503 }
-        );
+        if (isKeyMissing) {
+          console.warn('AI validation skipped — OPENROUTER_API_KEY not configured.');
+        } else {
+          console.error('AI validation failed:', aiError);
+          releaseInFlight(user.id);
+          return jsonWithAuthCookies(
+            response,
+            {
+              error: 'Validation Error',
+              message:
+                'We could not validate your receipt at this time. Please try again in a moment.',
+              code: 'AI_VALIDATION_UNAVAILABLE',
+            },
+            { status: 503 }
+          );
+        }
       }
     }
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { answerVisitorQuestion } from '@/lib/ai/marketing-assistant';
+import { AI_CHATBOTS_ENABLED, AI_CHATBOT_DISABLED_MESSAGE } from '@/config/ai';
 
 type ChatMessage = {
   role: 'user' | 'assistant';
@@ -7,6 +8,13 @@ type ChatMessage = {
 };
 
 export async function POST(request: NextRequest) {
+  if (!AI_CHATBOTS_ENABLED) {
+    return NextResponse.json(
+      { error: 'Service Unavailable', message: AI_CHATBOT_DISABLED_MESSAGE },
+      { status: 503 }
+    );
+  }
+
   try {
     const body = (await request.json()) as {
       message?: string;

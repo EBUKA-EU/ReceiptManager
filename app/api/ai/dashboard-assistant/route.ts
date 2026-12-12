@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
 import { answerDashboardQuestion } from '@/lib/ai/dashboard-assistant';
+import { AI_CHATBOTS_ENABLED, AI_CHATBOT_DISABLED_MESSAGE } from '@/config/ai';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
@@ -39,6 +40,13 @@ function jsonWithAuthCookies(
 }
 
 export async function POST(request: NextRequest) {
+  if (!AI_CHATBOTS_ENABLED) {
+    return NextResponse.json(
+      { error: 'Service Unavailable', message: AI_CHATBOT_DISABLED_MESSAGE },
+      { status: 503 }
+    );
+  }
+
   const authResponse = NextResponse.next();
   const supabase = createAuthedClient(request, authResponse);
 

@@ -9,6 +9,7 @@ import { getUserDashboardData } from '@/lib/dashboard/user-queries';
 import ReceiptList from '@/components/receipts/ReceiptList';
 import AnalyticsCard from '@/components/dashboard/AnalyticsCard';
 import DashboardAssistantChatbot from '@/components/dashboard/DashboardAssistantChatbot';
+import { AI_CHATBOTS_ENABLED } from '@/config/ai';
 import EmptyState from '@/components/dashboard/EmptyState';
 import SectionCard from '@/components/dashboard/SectionCard';
 
@@ -230,7 +231,7 @@ export default async function DashboardPage() {
           )}
         </SectionCard>
 
-        <DashboardAssistantChatbot userLabel={displayName} />
+        {AI_CHATBOTS_ENABLED && <DashboardAssistantChatbot userLabel={displayName} />}
       </div>
     </div>
   );
