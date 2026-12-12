@@ -106,8 +106,15 @@ export async function updateSession(request: NextRequest) {
     const now = Date.now();
     const lastActivityRaw = request.cookies.get(INACTIVITY_COOKIE_NAME)?.value;
     const lastActivityMs = lastActivityRaw ? Number(lastActivityRaw) : NaN;
+    const lastSignInMs = safeUser.last_sign_in_at ? Date.parse(safeUser.last_sign_in_at) : NaN;
+    // Activity recorded before the latest sign-in belongs to an earlier session
+    // (e.g. a cookie left over from a previous logout), so a new login always
+    // starts with a fresh inactivity window.
+    const isActivityFromCurrentSession =
+      Number.isFinite(lastActivityMs) &&
+      (!Number.isFinite(lastSignInMs) || lastActivityMs >= lastSignInMs);
 
-    if (Number.isFinite(lastActivityMs) && now - lastActivityMs > timeoutMs) {
+    if (isActivityFromCurrentSession && now - lastActivityMs > timeoutMs) {
       await supabase.auth.signOut();
 
       const redirectUrl = request.nextUrl.clone();

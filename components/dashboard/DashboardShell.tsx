@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { signOutCurrentDevice } from '@/lib/auth/sign-out';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { getNavGroupsForRole } from '@/config/navigation';
@@ -87,12 +87,12 @@ export default function DashboardShell({
 
   async function handleSignOut() {
     closeMobilePanels();
-    const supabase = createBrowserSupabaseClient();
-    await supabase.auth.signOut();
-    // Clear session cookies
-    document.cookie = 'rm_remember_choice=; path=/; max-age=0';
-    document.cookie = 'rm_ephemeral_session=; path=/; max-age=0';
-    document.cookie = 'rm_last_activity_at=; path=/; max-age=0';
+    try {
+      // Server route signs out and clears the httpOnly session cookies.
+      await signOutCurrentDevice();
+    } catch (error) {
+      console.error('Sign-out failed:', error);
+    }
     router.push('/login');
     router.refresh();
   }

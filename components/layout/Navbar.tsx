@@ -21,6 +21,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { signOutCurrentDevice } from '@/lib/auth/sign-out';
 import ThemeToggle from '@/components/theme/ThemeToggle';
 import { Bell, Menu, X } from 'lucide-react';
 
@@ -81,16 +82,10 @@ export default function Navbar({
     setSignOutError(null);
 
     try {
-      const { error } = await supabase.auth.signOut();
-
-      if (error) {
-        throw error;
-      }
+      // Server route signs out and clears the httpOnly session cookies.
+      await signOutCurrentDevice();
 
       setIsAuthenticated(false);
-      document.cookie = 'rm_remember_choice=; path=/; max-age=0; samesite=lax';
-      document.cookie = 'rm_ephemeral_session=; path=/; max-age=0; samesite=lax';
-      document.cookie = 'rm_last_activity_at=; path=/; max-age=0; samesite=lax';
       setMobileMenuOpen(false);
       router.push('/');
       router.refresh();

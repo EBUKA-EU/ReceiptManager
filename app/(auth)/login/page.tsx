@@ -58,7 +58,7 @@ export default function LoginPage() {
       // Session cookie: removed by browser when the browser session ends.
       document.cookie = 'rm_ephemeral_session=1; path=/; samesite=lax';
     }
-    document.cookie = `rm_last_activity_at=${Date.now()}; path=/; max-age=${60 * 60 * 24 * 30}; samesite=lax`;
+    // rm_last_activity_at is httpOnly and owned by the proxy; it is not set here.
 
     // Product decision: all users land on the same dashboard after login.
     router.push('/dashboard');
