@@ -16,6 +16,7 @@ vi.mock('@supabase/ssr', () => ({
 
 import { updateSession } from '@/lib/supabase/proxy';
 import { POST as logout } from '@/app/api/auth/logout/route';
+import { proxy } from '@/proxy';
 
 const NOW = new Date('2026-06-02T12:00:00Z').getTime();
 const MINUTE = 60 * 1000;
@@ -63,16 +64,43 @@ describe('inactivity timeout in updateSession', () => {
     expect(response.cookies.get('rm_last_activity_at')?.value).toBe(String(NOW));
   });
 
-  it('times out when the session has been idle past the limit since sign-in', async () => {
-    signedInAt(NOW - 60 * MINUTE);
-    const request = requestWithCookies('/dashboard', {
+  it('times out a sensitive page after 15 minutes, signing out only this device', async () => {
+    signedInAt(NOW - 120 * MINUTE);
+    const request = requestWithCookies('/dashboard/settings', {
       rm_last_activity_at: String(NOW - 20 * MINUTE),
     });
 
     const response = await updateSession(request);
 
-    expect(signOut).toHaveBeenCalled();
-    expect(response.headers.get('location')).toContain('/login?reason=inactive-timeout');
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+    const location = new URL(response.headers.get('location') ?? '');
+    expect(location.pathname).toBe('/login');
+    expect(location.searchParams.get('reason')).toBe('inactive-timeout');
+    expect(location.searchParams.get('next')).toBe('/dashboard/settings');
+  });
+
+  it('allows up to 60 minutes of inactivity on general pages', async () => {
+    signedInAt(NOW - 120 * MINUTE);
+    const request = requestWithCookies('/dashboard/receipts/new', {
+      rm_last_activity_at: String(NOW - 20 * MINUTE),
+    });
+
+    const response = await updateSession(request);
+
+    expect(signOut).not.toHaveBeenCalled();
+    expect(response.headers.get('location')).toBeNull();
+  });
+
+  it('times out a general page after 60 minutes', async () => {
+    signedInAt(NOW - 120 * MINUTE);
+    const request = requestWithCookies('/dashboard/receipts', {
+      rm_last_activity_at: String(NOW - 61 * MINUTE),
+    });
+
+    const response = await updateSession(request);
+
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+    expect(response.headers.get('location')).toContain('reason=inactive-timeout');
   });
 
   it('keeps an active session signed in', async () => {
@@ -85,6 +113,66 @@ describe('inactivity timeout in updateSession', () => {
 
     expect(signOut).not.toHaveBeenCalled();
     expect(response.headers.get('location')).toBeNull();
+  });
+});
+
+describe('API calls as activity', () => {
+  const AUTH_COOKIE = { 'sb-project-auth-token': 'token' };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    getUser.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('refreshes the activity cookie for a signed-in, recently active user', async () => {
+    const request = requestWithCookies('/api/ai/assistant', {
+      ...AUTH_COOKIE,
+      rm_last_activity_at: String(NOW - 10 * MINUTE),
+    });
+
+    const response = await proxy(request);
+
+    expect(response.cookies.get('rm_last_activity_at')?.value).toBe(String(NOW));
+    // The lightweight path must not hit Supabase on every API call.
+    expect(getUser).not.toHaveBeenCalled();
+  });
+
+  it('does not revive a session idle longer than the sensitive window', async () => {
+    const request = requestWithCookies('/api/receipts', {
+      ...AUTH_COOKIE,
+      rm_last_activity_at: String(NOW - 16 * MINUTE),
+    });
+
+    const response = await proxy(request);
+
+    expect(response.cookies.get('rm_last_activity_at')).toBeUndefined();
+  });
+
+  it('does not set the activity cookie for signed-out requests', async () => {
+    const request = requestWithCookies('/api/contact', {
+      rm_last_activity_at: String(NOW - 1 * MINUTE),
+    });
+
+    const response = await proxy(request);
+
+    expect(response.cookies.get('rm_last_activity_at')).toBeUndefined();
+  });
+
+  it('leaves the logout route to clear the activity cookie itself', async () => {
+    const request = requestWithCookies(
+      '/api/auth/logout',
+      { ...AUTH_COOKIE, rm_last_activity_at: String(NOW - 1 * MINUTE) },
+      'POST'
+    );
+
+    const response = await proxy(request);
+
+    expect(response.cookies.get('rm_last_activity_at')).toBeUndefined();
   });
 });
 

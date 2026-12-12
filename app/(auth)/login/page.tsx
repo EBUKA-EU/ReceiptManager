@@ -6,6 +6,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
+import { getSafeRedirectPath } from '@/lib/security/safe-redirect';
 
 function clearStaleSupabaseAuthCookies() {
   document.cookie.split(';').forEach((entry) => {
@@ -60,8 +61,9 @@ export default function LoginPage() {
     }
     // rm_last_activity_at is httpOnly and owned by the proxy; it is not set here.
 
-    // Product decision: all users land on the same dashboard after login.
-    router.push('/dashboard');
+    // Return to the page that required login (validated as same-origin),
+    // otherwise all users land on the same dashboard.
+    router.push(getSafeRedirectPath(searchParams.get('next')));
     // Refresh so server components read the new authenticated session immediately.
     router.refresh();
   };

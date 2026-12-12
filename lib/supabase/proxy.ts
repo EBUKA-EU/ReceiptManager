@@ -5,15 +5,88 @@ import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import type { Database } from '@/lib/supabase/types';
 
 const protectedPrefixes = ['/dashboard', '/profile', '/admin', '/owner'];
-const sensitivePrefixes = ['/dashboard', '/profile', '/admin', '/owner'];
+// Admin, owner and account pages get the short timeout; all other protected
+// pages (receipts, dashboard home, activity) get the general one.
+const sensitivePrefixes = [
+  '/admin',
+  '/owner',
+  '/profile',
+  '/dashboard/profile',
+  '/dashboard/settings',
+  '/dashboard/subscription',
+  '/dashboard/critical-actions',
+];
 const authPages = ['/login', '/signup'];
 const DEFAULT_INACTIVITY_TIMEOUT_SENSITIVE_MINUTES = 15;
 const DEFAULT_INACTIVITY_TIMEOUT_GENERAL_MINUTES = 60;
 const INACTIVITY_COOKIE_NAME = 'rm_last_activity_at';
+const INACTIVITY_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 const STALE_AUTH_COOKIE_MATCH = /^sb-.*auth-token/;
 
 function isRouteInPrefixes(pathname: string, prefixes: string[]) {
   return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+function minutesFromEnv(value: string | undefined, fallback: number) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+function getSensitiveTimeoutMs() {
+  return (
+    minutesFromEnv(
+      process.env.INACTIVITY_TIMEOUT_MINUTES,
+      DEFAULT_INACTIVITY_TIMEOUT_SENSITIVE_MINUTES
+    ) *
+    60 *
+    1000
+  );
+}
+
+function getGeneralTimeoutMs() {
+  return (
+    minutesFromEnv(
+      process.env.INACTIVITY_TIMEOUT_GENERAL_MINUTES,
+      DEFAULT_INACTIVITY_TIMEOUT_GENERAL_MINUTES
+    ) *
+    60 *
+    1000
+  );
+}
+
+function setActivityCookie(response: NextResponse, now: number) {
+  response.cookies.set(INACTIVITY_COOKIE_NAME, String(now), {
+    path: '/',
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: INACTIVITY_COOKIE_MAX_AGE_SECONDS,
+  });
+}
+
+/**
+ * Counts an API call as user activity without the cost of a Supabase auth
+ * round-trip. The cookie is only refreshed while it is still within the
+ * shortest (sensitive) window, so an API call can never revive a session that
+ * has already timed out on any page. Page requests enforce the timeout itself.
+ */
+export function refreshApiActivity(request: NextRequest) {
+  const response = NextResponse.next();
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some(({ name }) => STALE_AUTH_COOKIE_MATCH.test(name));
+  const lastActivityMs = Number(request.cookies.get(INACTIVITY_COOKIE_NAME)?.value);
+  const now = Date.now();
+
+  if (
+    hasAuthCookie &&
+    Number.isFinite(lastActivityMs) &&
+    lastActivityMs > 0 &&
+    now - lastActivityMs <= getSensitiveTimeoutMs()
+  ) {
+    setActivityCookie(response, now);
+  }
+
+  return response;
 }
 
 function copySetCookieHeaders(from: NextResponse, to: NextResponse) {
@@ -76,7 +149,8 @@ export async function updateSession(request: NextRequest) {
   const hasEphemeralSessionCookie = Boolean(request.cookies.get('rm_ephemeral_session')?.value);
 
   if (safeUser && rememberChoice === '0' && !hasEphemeralSessionCookie) {
-    await supabase.auth.signOut();
+    // 'local' ends only this device's session; the default would sign out every device.
+    await supabase.auth.signOut({ scope: 'local' });
 
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/login';
@@ -92,16 +166,7 @@ export async function updateSession(request: NextRequest) {
 
   if (safeUser) {
     const isSensitiveRoute = isRouteInPrefixes(pathname, sensitivePrefixes);
-    const sensitiveValue = Number(process.env.INACTIVITY_TIMEOUT_MINUTES);
-    const generalValue = Number(process.env.INACTIVITY_TIMEOUT_GENERAL_MINUTES);
-    const timeoutMinutes = isSensitiveRoute
-      ? Number.isFinite(sensitiveValue) && sensitiveValue > 0
-        ? sensitiveValue
-        : DEFAULT_INACTIVITY_TIMEOUT_SENSITIVE_MINUTES
-      : Number.isFinite(generalValue) && generalValue > 0
-        ? generalValue
-        : DEFAULT_INACTIVITY_TIMEOUT_GENERAL_MINUTES;
-    const timeoutMs = timeoutMinutes * 60 * 1000;
+    const timeoutMs = isSensitiveRoute ? getSensitiveTimeoutMs() : getGeneralTimeoutMs();
 
     const now = Date.now();
     const lastActivityRaw = request.cookies.get(INACTIVITY_COOKIE_NAME)?.value;
@@ -115,11 +180,17 @@ export async function updateSession(request: NextRequest) {
       (!Number.isFinite(lastSignInMs) || lastActivityMs >= lastSignInMs);
 
     if (isActivityFromCurrentSession && now - lastActivityMs > timeoutMs) {
-      await supabase.auth.signOut();
+      // 'local' ends only this device's session; the default would sign out every device.
+      await supabase.auth.signOut({ scope: 'local' });
 
       const redirectUrl = request.nextUrl.clone();
       redirectUrl.pathname = '/login';
+      redirectUrl.search = '';
       redirectUrl.searchParams.set('reason', 'inactive-timeout');
+      // Send the user back to where they were once they log in again.
+      if (isProtectedRoute) {
+        redirectUrl.searchParams.set('next', `${pathname}${request.nextUrl.search}`);
+      }
 
       const redirectResponse = NextResponse.redirect(redirectUrl);
       copySetCookieHeaders(response, redirectResponse);
@@ -128,12 +199,7 @@ export async function updateSession(request: NextRequest) {
       return redirectResponse;
     }
 
-    response.cookies.set(INACTIVITY_COOKIE_NAME, String(now), {
-      path: '/',
-      httpOnly: true,
-      sameSite: 'lax',
-      maxAge: 60 * 60 * 24 * 30,
-    });
+    setActivityCookie(response, now);
   }
 
   // Redirect unauthenticated users trying to access protected routes to the login page

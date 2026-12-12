@@ -1,20 +1,30 @@
 // Route protection + session refresh via Supabase SSR.
 //
-// NOTE: Next.js only recognises a file named `middleware.ts` that exports a
-// function called `middleware`. This file is named `proxy.ts` and exports
-// `proxy`, so it does NOT run as real Next.js middleware.
-// Page-level auth guards compensate for this (each protected page redirects
-// unauthenticated users manually). The file is kept as-is to avoid breaking
-// the existing import of `updateSession`.
+// In Next.js 16, `proxy.ts` exporting `proxy` is the convention that replaced
+// `middleware.ts`, so this runs before every request matched by `config` below.
+// Page-level auth guards remain as a second line of defence.
 
-import { type NextRequest } from 'next/server';
-import { updateSession } from '@/lib/supabase/proxy';
+import { type NextRequest, NextResponse } from 'next/server';
+import { refreshApiActivity, updateSession } from '@/lib/supabase/proxy';
+
+// These routes delete the activity cookie themselves; refreshing it here would
+// add a conflicting Set-Cookie header to the same response.
+const SESSION_ENDING_API_ROUTES = ['/api/auth/logout', '/api/account/delete'];
 
 /**
  * Refreshes the Supabase session cookie and enforces route-level access rules.
  * Matched routes are checked on every request so sessions stay fresh.
  */
 export async function proxy(request: NextRequest) {
+  // API calls only count as activity; each route handler does its own auth.
+  const { pathname } = request.nextUrl;
+  if (pathname.startsWith('/api/')) {
+    if (SESSION_ENDING_API_ROUTES.includes(pathname)) {
+      return NextResponse.next();
+    }
+    return refreshApiActivity(request);
+  }
+
   return updateSession(request);
 }
 
@@ -28,5 +38,6 @@ export const config = {
     '/owner/:path*',
     '/login',
     '/signup',
+    '/api/:path*',
   ],
 };
