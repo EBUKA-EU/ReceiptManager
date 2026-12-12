@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReceiptList, { type ReceiptListItem } from '@/components/receipts/ReceiptList';
 
 type Props = {
@@ -34,10 +34,18 @@ export default function InfiniteReceiptList({
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(initialReceipts.length < totalCount);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  // State updates are not visible until the next render, so a ref is used to
+  // block a second load starting before the first one has re-rendered.
+  const inFlightRef = useRef(false);
+  // Bumped whenever the list is reset, so responses for an earlier filter are
+  // discarded instead of being appended to the new list.
+  const generationRef = useRef(0);
 
   const filterKey = useMemo(() => JSON.stringify({ query, category }), [query, category]);
 
   useEffect(() => {
+    generationRef.current += 1;
+    inFlightRef.current = false;
     setReceipts(initialReceipts);
     setPage(1);
     setHasMore(initialReceipts.length < totalCount);
@@ -45,29 +53,11 @@ export default function InfiniteReceiptList({
     setLoading(false);
   }, [initialReceipts, totalCount, filterKey]);
 
-  useEffect(() => {
-    const node = loadMoreRef.current;
-    if (!node || !hasMore || loading) return;
+  const loadMore = useCallback(async () => {
+    if (inFlightRef.current || !hasMore) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (entry?.isIntersecting) {
-          void loadMore();
-        }
-      },
-      {
-        rootMargin: '240px 0px',
-      }
-    );
-
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [hasMore, loading, page, filterKey]);
-
-  async function loadMore() {
-    if (loading || !hasMore) return;
-
+    inFlightRef.current = true;
+    const generation = generationRef.current;
     setLoading(true);
     setError(null);
 
@@ -89,6 +79,8 @@ export default function InfiniteReceiptList({
         message?: string;
       };
 
+      if (generation !== generationRef.current) return;
+
       if (!response.ok) {
         throw new Error(payload.message ?? payload.error ?? 'Failed to load more receipts.');
       }
@@ -101,11 +93,35 @@ export default function InfiniteReceiptList({
       setPage(payload.pagination.page);
       setHasMore(payload.pagination.hasMore);
     } catch (err) {
+      if (generation !== generationRef.current) return;
       setError(err instanceof Error ? err.message : 'Failed to load more receipts.');
     } finally {
-      setLoading(false);
+      if (generation === generationRef.current) {
+        inFlightRef.current = false;
+        setLoading(false);
+      }
     }
-  }
+  }, [hasMore, page, pageSize, query, category]);
+
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node || !hasMore || loading) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry?.isIntersecting) {
+          void loadMore();
+        }
+      },
+      {
+        rootMargin: '240px 0px',
+      }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadMore]);
 
   return (
     <div className="space-y-4">
