@@ -4,11 +4,11 @@ import { answerDashboardQuestion } from '@/lib/ai/dashboard-assistant';
 import { AI_CHATBOTS_ENABLED, AI_CHATBOT_DISABLED_MESSAGE } from '@/config/ai';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
-
-type ChatMessage = {
-  role: 'user' | 'assistant';
-  content: string;
-};
+import {
+  CHAT_MESSAGE_MAX_LENGTH,
+  checkChatRateLimit,
+  sanitizeChatHistory,
+} from '@/lib/ai/chat-guard';
 
 function createAuthedClient(request: NextRequest, response: NextResponse) {
   return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
@@ -62,20 +62,29 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Each question is a paid model call; limit how often one account can ask.
+  const rateCheck = checkChatRateLimit(`user:${user.id}`);
+  if (!rateCheck.allowed) {
+    const limited = jsonWithAuthCookies(
+      authResponse,
+      {
+        error: 'Too Many Requests',
+        message: 'Too many questions in a short time. Please try again in a few minutes.',
+      },
+      { status: 429 }
+    );
+    limited.headers.set('Retry-After', String(rateCheck.retryAfterSeconds));
+    return limited;
+  }
+
   try {
     const body = (await request.json()) as {
-      message?: string;
-      history?: ChatMessage[];
+      message?: unknown;
+      history?: unknown;
     };
 
-    const message = body.message?.trim();
-    const history = Array.isArray(body.history)
-      ? body.history.filter(
-          (entry): entry is ChatMessage =>
-            (entry.role === 'user' || entry.role === 'assistant') &&
-            typeof entry.content === 'string'
-        )
-      : [];
+    const message = typeof body.message === 'string' ? body.message.trim() : '';
+    const history = sanitizeChatHistory(body.history);
 
     if (!message) {
       return jsonWithAuthCookies(
@@ -85,7 +94,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (message.length > 1200) {
+    if (message.length > CHAT_MESSAGE_MAX_LENGTH) {
       return jsonWithAuthCookies(
         authResponse,
         { error: 'Bad Request', message: 'Message is too long.' },
@@ -102,15 +111,13 @@ export async function POST(request: NextRequest) {
 
     return jsonWithAuthCookies(authResponse, { answer });
   } catch (error) {
+    // Log the details for us; do not send provider or database errors to the browser.
     console.error('Dashboard assistant error:', error);
     return jsonWithAuthCookies(
       authResponse,
       {
         error: 'Assistant Error',
-        message:
-          error instanceof Error
-            ? error.message
-            : 'The dashboard assistant could not answer right now.',
+        message: 'The dashboard assistant could not answer right now.',
       },
       { status: 500 }
     );
