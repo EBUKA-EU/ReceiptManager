@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState, useRef, useEffect } from 'react';
+import { useCallback, useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { useReceiptOcr } from '@/hooks/use-receipt-ocr';
@@ -83,9 +83,13 @@ export default function ReceiptCreateForm() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [step, setStep] = useState<'form' | 'preview'>('form');
   const [ocrMessage, setOcrMessage] = useState<string | null>(null);
-  /** Seconds remaining until the rate-limit cooldown expires (0 = not limited). */
-  const [rateLimitSecondsLeft, setRateLimitSecondsLeft] = useState(0);
-  const rateLimitTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  /**
+   * When the rate-limit cooldown ends (epoch ms), or null when not limited.
+   * Counting down to a fixed time keeps the timer accurate, and the server is
+   * asked for it on mount, so leaving the page and returning does not reset it.
+   */
+  const [cooldownEndsAt, setCooldownEndsAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   const filePreviewRef = useRef<string | null>(null);
   filePreviewRef.current = filePreview;
@@ -131,26 +135,51 @@ export default function ReceiptCreateForm() {
   useEffect(() => {
     return () => {
       if (filePreviewRef.current) URL.revokeObjectURL(filePreviewRef.current);
-      if (rateLimitTimerRef.current) clearInterval(rateLimitTimerRef.current);
     };
   }, []);
 
-  const startRateLimitCountdown = (retryAfterMs: number) => {
+  const startRateLimitCountdown = useCallback((retryAfterMs: number) => {
     if (retryAfterMs <= 0) return;
-    if (rateLimitTimerRef.current) clearInterval(rateLimitTimerRef.current);
-    const seconds = Math.ceil(retryAfterMs / 1000);
-    setRateLimitSecondsLeft(seconds);
-    rateLimitTimerRef.current = setInterval(() => {
-      setRateLimitSecondsLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(rateLimitTimerRef.current!);
-          rateLimitTimerRef.current = null;
-          return 0;
+    const current = Date.now();
+    setNow(current);
+    setCooldownEndsAt(current + retryAfterMs);
+  }, []);
+
+  // Restore any cooldown still running from an earlier upload.
+  useEffect(() => {
+    let cancelled = false;
+
+    fetch('/api/receipts/cooldown', { cache: 'no-store' })
+      .then((res) => (res.ok ? (res.json() as Promise<{ retry_after_ms?: number }>) : null))
+      .then((payload) => {
+        if (!cancelled && typeof payload?.retry_after_ms === 'number') {
+          startRateLimitCountdown(payload.retry_after_ms);
         }
-        return prev - 1;
+      })
+      .catch(() => {
+        // The server still enforces the cooldown; the timer is only a hint.
       });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [startRateLimitCountdown]);
+
+  // Tick once a second while a cooldown is running.
+  useEffect(() => {
+    if (cooldownEndsAt === null) return;
+
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= cooldownEndsAt) setCooldownEndsAt(null);
     }, 1000);
-  };
+
+    return () => clearInterval(timer);
+  }, [cooldownEndsAt]);
+
+  const rateLimitSecondsLeft =
+    cooldownEndsAt === null ? 0 : Math.max(0, Math.ceil((cooldownEndsAt - now) / 1000));
 
   const resetForm = () => {
     setMerchantName('');

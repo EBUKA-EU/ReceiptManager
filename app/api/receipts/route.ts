@@ -5,10 +5,12 @@ import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
 import { sanitizeStoredOptionalText, sanitizeStoredText } from '@/lib/security/sanitize';
 import {
-  checkRateLimit,
-  recordAllowed,
+  clearBlockedAttempts,
+  getCooldownMs,
+  getUploadCooldownRemainingMs,
+  recordBlockedAttempt,
   releaseInFlight,
-  RATE_LIMIT_COOLDOWN_MS,
+  tryAcquireInFlight,
 } from '@/lib/security/rate-limit';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
@@ -248,6 +250,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Only one create per user may run at a time. The lock is taken before the
+  // cooldown check so a second request cannot pass the check while the first
+  // is still saving, and the `finally` below releases it on every path.
+  if (!tryAcquireInFlight(user.id)) {
+    return jsonWithAuthCookies(
+      response,
+      {
+        error: 'Conflict',
+        message: 'Another receipt upload is still in progress. Please wait for it to finish.',
+        code: 'UPLOAD_IN_PROGRESS',
+      },
+      { status: 409 }
+    );
+  }
+
   try {
     const { data: actorProfile } = await supabase
       .from('profiles')
@@ -258,16 +275,27 @@ export async function POST(request: NextRequest) {
     const actorRole = actorProfile?.role ?? 'user';
 
     // -----------------------------------------------------------------------
-    // Rate limiting — check before any expensive processing.  We resolve
-    // entitlements here so the cooldown window can differ by plan.  If the
-    // full entitlements object is needed later it is resolved again; the
-    // extra query is cheap compared to the file-upload + AI validation path.
+    // Rate limiting — check before any expensive processing. The cooldown is
+    // measured from the user's last saved receipt, so it holds across server
+    // instances and restarts, and failed attempts never start it.
     // -----------------------------------------------------------------------
     const earlyEntitlements = await resolveUserEntitlements(user.id);
-    const rateLimit = checkRateLimit(user.id, earlyEntitlements.plan);
+    const cooldown = await getUploadCooldownRemainingMs(supabase, user.id, earlyEntitlements.plan);
 
-    if (!rateLimit.allowed) {
-      if (rateLimit.isAbuse) {
+    if (cooldown.error) {
+      console.error('Failed to check upload cooldown:', cooldown.error);
+      return jsonWithAuthCookies(
+        response,
+        {
+          error: 'Database Read Error',
+          message: 'Could not check your upload limit. Please try again.',
+        },
+        { status: 500 }
+      );
+    }
+
+    if (cooldown.remainingMs > 0) {
+      if (recordBlockedAttempt(user.id, earlyEntitlements.plan)) {
         await logRateLimitAbuseAudit({
           userId: user.id,
           actorRole,
@@ -276,14 +304,14 @@ export async function POST(request: NextRequest) {
         });
       }
 
-      const retryAfterSec = Math.ceil((rateLimit.retryAfterMs ?? 0) / 1000);
+      const retryAfterSec = Math.ceil(cooldown.remainingMs / 1000);
       const jsonRes = jsonWithAuthCookies(
         response,
         {
           error: 'Too Many Requests',
           message: `You are creating receipts too quickly. Please wait ${retryAfterSec} seconds before trying again.`,
           code: 'RATE_LIMIT_EXCEEDED',
-          retry_after_ms: rateLimit.retryAfterMs,
+          retry_after_ms: cooldown.remainingMs,
         },
         { status: 429 }
       );
@@ -417,7 +445,6 @@ export async function POST(request: NextRequest) {
       }
 
       if (isReceiptLimitReached(currentCycleReceiptCount ?? 0, entitlements.monthlyReceiptLimit)) {
-        releaseInFlight(user.id);
         await logReceiptCreateBlockedAudit({
           userId: user.id,
           actorRole,
@@ -471,7 +498,6 @@ export async function POST(request: NextRequest) {
         aiExtractedData = validation.extractedData;
 
         if (!validation.isValid) {
-          releaseInFlight(user.id);
           return jsonWithAuthCookies(
             response,
             {
@@ -493,7 +519,6 @@ export async function POST(request: NextRequest) {
           console.warn('AI validation skipped — OPENROUTER_API_KEY not configured.');
         } else {
           console.error('AI validation failed:', aiError);
-          releaseInFlight(user.id);
           return jsonWithAuthCookies(
             response,
             {
@@ -517,7 +542,6 @@ export async function POST(request: NextRequest) {
       });
 
     if (uploadError) {
-      releaseInFlight(user.id);
       return jsonWithAuthCookies(
         response,
         {
@@ -557,7 +581,6 @@ export async function POST(request: NextRequest) {
           insertError.details?.toLowerCase()?.includes('monthly receipt limit reached'));
 
       if (isLimitReachedDbError) {
-        releaseInFlight(user.id);
         await logReceiptCreateBlockedAudit({
           userId: user.id,
           actorRole,
@@ -593,16 +616,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Record the successful create — releases the in-flight lock and starts
-    // the cooldown window.
-    recordAllowed(user.id);
+    // The saved receipt's created_at now starts the cooldown window.
+    clearBlockedAttempts(user.id);
 
     return jsonWithAuthCookies(
       response,
       {
         data: receipt,
         message: 'Receipt created successfully.',
-        cooldown_ms: RATE_LIMIT_COOLDOWN_MS[earlyEntitlements.plan] ?? RATE_LIMIT_COOLDOWN_MS.free,
+        cooldown_ms: getCooldownMs(earlyEntitlements.plan),
       },
       { status: 201 }
     );
@@ -617,5 +639,7 @@ export async function POST(request: NextRequest) {
       },
       { status: 500 }
     );
+  } finally {
+    releaseInFlight(user.id);
   }
 }
