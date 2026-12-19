@@ -5,10 +5,21 @@ import InfiniteReceiptList from '@/components/receipts/InfiniteReceiptList';
 import type { ReceiptListItem } from '@/components/receipts/ReceiptList';
 
 vi.mock('@/components/receipts/ReceiptList', () => ({
-  default: ({ initialReceipts }: { initialReceipts: ReceiptListItem[] }) => (
+  default: ({
+    initialReceipts,
+    onReceiptDeleted,
+  }: {
+    initialReceipts: ReceiptListItem[];
+    onReceiptDeleted?: (id: string) => void;
+  }) => (
     <ul>
       {initialReceipts.map((receipt) => (
-        <li key={receipt.id}>{receipt.merchant_name}</li>
+        <li key={receipt.id}>
+          {receipt.merchant_name}
+          <button type="button" onClick={() => onReceiptDeleted?.(receipt.id)}>
+            Delete {receipt.merchant_name}
+          </button>
+        </li>
       ))}
     </ul>
   ),
@@ -112,5 +123,24 @@ describe('InfiniteReceiptList', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Load more' })).not.toBeDisabled()
     );
+  });
+
+  it('keeps a deleted receipt gone and continues from the receipts shown', async () => {
+    fetchMock.mockResolvedValue(pageResponse([receipt('3', 'Bookshop')], 2, true));
+    render(
+      <InfiniteReceiptList
+        {...baseProps}
+        initialReceipts={[receipt('1', 'Coffee Shop'), receipt('2', 'Bakery')]}
+      />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Bakery' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
+
+    expect(await screen.findByText('Bookshop')).toBeInTheDocument();
+    expect(screen.queryByText('Bakery')).not.toBeInTheDocument();
+    // One receipt is left on screen, so the next request starts after it.
+    expect(String(fetchMock.mock.calls[0][0])).toContain('offset=1');
+    expect(screen.getByText(/Showing 2 of 9 receipts/)).toBeInTheDocument();
   });
 });

@@ -157,7 +157,6 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q')?.trim() ?? '';
     const category = searchParams.get('category')?.trim() ?? '';
-    const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
     const pageSize = Math.min(
       50,
       Math.max(
@@ -165,7 +164,13 @@ export async function GET(request: NextRequest) {
         parseInt(searchParams.get('pageSize') ?? String(DEFAULT_LIST_PAGE_SIZE), 10) || 10
       )
     );
-    const from = (page - 1) * pageSize;
+    // `offset` (rows already shown) takes priority over `page`, so a list that
+    // has deleted rows can continue exactly where it is.
+    const offsetParam = parseInt(searchParams.get('offset') ?? '', 10);
+    const hasOffset = Number.isFinite(offsetParam) && offsetParam >= 0;
+    const requestedPage = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
+    const from = hasOffset ? offsetParam : (requestedPage - 1) * pageSize;
+    const page = Math.floor(from / pageSize) + 1;
     const to = from + pageSize - 1;
 
     let receiptsQuery = supabase

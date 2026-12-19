@@ -29,7 +29,8 @@ export default function InfiniteReceiptList({
   category,
 }: Props) {
   const [receipts, setReceipts] = useState(initialReceipts);
-  const [page, setPage] = useState(1);
+  // Receipts deleted since the list was loaded; keeps the shown total right.
+  const [deletedCount, setDeletedCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(initialReceipts.length < totalCount);
@@ -47,7 +48,7 @@ export default function InfiniteReceiptList({
     generationRef.current += 1;
     inFlightRef.current = false;
     setReceipts(initialReceipts);
-    setPage(1);
+    setDeletedCount(0);
     setHasMore(initialReceipts.length < totalCount);
     setError(null);
     setLoading(false);
@@ -62,8 +63,11 @@ export default function InfiniteReceiptList({
     setError(null);
 
     try {
+      // Continue from the number of receipts shown, not a page number: after a
+      // delete every later receipt moves up one place, and a page-based
+      // request would skip one.
       const params = new URLSearchParams({
-        page: String(page + 1),
+        offset: String(receipts.length),
         pageSize: String(pageSize),
       });
 
@@ -90,7 +94,6 @@ export default function InfiniteReceiptList({
         const incoming = payload.data.filter((receipt) => !seen.has(receipt.id));
         return [...current, ...incoming];
       });
-      setPage(payload.pagination.page);
       setHasMore(payload.pagination.hasMore);
     } catch (err) {
       if (generation !== generationRef.current) return;
@@ -101,7 +104,14 @@ export default function InfiniteReceiptList({
         setLoading(false);
       }
     }
-  }, [hasMore, page, pageSize, query, category]);
+  }, [hasMore, receipts.length, pageSize, query, category]);
+
+  // Drop a deleted receipt here too. Otherwise the next "Load more" hands the
+  // old list back to ReceiptList and the deleted receipt reappears.
+  const handleReceiptDeleted = useCallback((receiptId: string) => {
+    setReceipts((current) => current.filter((receipt) => receipt.id !== receiptId));
+    setDeletedCount((count) => count + 1);
+  }, []);
 
   useEffect(() => {
     const node = loadMoreRef.current;
@@ -125,7 +135,7 @@ export default function InfiniteReceiptList({
 
   return (
     <div className="space-y-4">
-      <ReceiptList initialReceipts={receipts} />
+      <ReceiptList initialReceipts={receipts} onReceiptDeleted={handleReceiptDeleted} />
 
       {error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -135,7 +145,8 @@ export default function InfiniteReceiptList({
 
       {receipts.length > 0 && (
         <div className="rounded-2xl border border-border bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
-          Showing {receipts.length} of {totalCount} receipts
+          Showing {receipts.length} of {Math.max(totalCount - deletedCount, receipts.length)}{' '}
+          receipts
         </div>
       )}
 

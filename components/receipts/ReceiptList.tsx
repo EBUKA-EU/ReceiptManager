@@ -18,6 +18,8 @@ type ReceiptListProps = {
   initialReceipts: ReceiptListItem[];
   showHeader?: boolean;
   embedded?: boolean;
+  /** Called after a receipt is deleted, so a parent holding the list can drop it too. */
+  onReceiptDeleted?: (receiptId: string) => void;
 };
 
 function formatAmount(amount: number, currency: string) {
@@ -45,6 +47,7 @@ export default function ReceiptList({
   initialReceipts,
   showHeader = true,
   embedded = false,
+  onReceiptDeleted,
 }: ReceiptListProps) {
   // Local list state enables immediate UI updates (optimistic delete).
   const [receipts, setReceipts] = useState(initialReceipts);
@@ -96,6 +99,7 @@ export default function ReceiptList({
 
       // Close modal after successful deletion.
       setReceiptToDelete(null);
+      onReceiptDeleted?.(deletingId);
     } catch (error) {
       // Roll back optimistic change and surface failure reason.
       setReceipts(previousReceipts);
