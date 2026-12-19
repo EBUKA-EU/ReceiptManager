@@ -70,6 +70,14 @@ const tiers = [
   },
 ];
 
+function ctaClassName(highlighted: boolean) {
+  return `block w-full rounded-lg px-4 py-3 text-center text-sm font-medium transition-colors ${
+    highlighted
+      ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+      : 'border border-border text-foreground hover:bg-muted'
+  }`;
+}
+
 type PricingPageProps = {
   searchParams: Promise<{
     checkout?: string;
@@ -134,16 +142,17 @@ export default async function PricingPage({ searchParams }: PricingPageProps) {
               </CardContent>
 
               <CardFooter>
-                <Link
-                  href={tier.href}
-                  className={`block w-full rounded-lg px-4 py-3 text-center text-sm font-medium transition-colors ${
-                    tier.highlighted
-                      ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                      : 'border border-border text-foreground hover:bg-muted'
-                  }`}
-                >
-                  {tier.cta}
-                </Link>
+                {tier.href.startsWith('/api/') ? (
+                  // A plain link for API routes: <Link> would prefetch the
+                  // checkout route and create a Stripe session without a click.
+                  <a href={tier.href} className={ctaClassName(tier.highlighted)}>
+                    {tier.cta}
+                  </a>
+                ) : (
+                  <Link href={tier.href} className={ctaClassName(tier.highlighted)}>
+                    {tier.cta}
+                  </Link>
+                )}
               </CardFooter>
             </Card>
           ))}
