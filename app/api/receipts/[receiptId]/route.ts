@@ -2,6 +2,11 @@ import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
+import {
+  consumeFileReplacement,
+  releaseInFlight,
+  tryAcquireInFlight,
+} from '@/lib/security/rate-limit';
 import { sanitizeStoredText, sanitizeStoredOptionalText } from '@/lib/security/sanitize';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
@@ -102,6 +107,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   // Resolve dynamic route segment: /api/receipts/[receiptId].
   const { receiptId } = await context.params;
+
+  // Set once this request holds the upload lock, so `finally` never releases
+  // a lock that belongs to another request.
+  let holdsUploadLock = false;
 
   try {
     // Read existing row first so we can clean up old file if replacement succeeds.
@@ -298,6 +307,38 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         );
       }
 
+      // Replacing a file is limited separately from creating receipts, so a
+      // wrong file can be fixed right away. Edits without a file never get here.
+      if (!tryAcquireInFlight(user.id)) {
+        return jsonWithAuthCookies(
+          response,
+          {
+            error: 'Conflict',
+            message: 'Another receipt upload is still in progress. Please wait for it to finish.',
+            code: 'UPLOAD_IN_PROGRESS',
+          },
+          { status: 409 }
+        );
+      }
+      holdsUploadLock = true;
+
+      const retryAfterMs = consumeFileReplacement(user.id);
+      if (retryAfterMs > 0) {
+        const minutes = Math.ceil(retryAfterMs / 60_000);
+        const limitedResponse = jsonWithAuthCookies(
+          response,
+          {
+            error: 'Too Many Requests',
+            message: `You've replaced files too many times. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}. You can still edit the other details.`,
+            code: 'RATE_LIMIT_EXCEEDED',
+            retry_after_ms: retryAfterMs,
+          },
+          { status: 429 }
+        );
+        limitedResponse.headers.set('Retry-After', String(Math.ceil(retryAfterMs / 1000)));
+        return limitedResponse;
+      }
+
       const fileBuffer = Buffer.from(await replacementFile.arrayBuffer());
 
       // A new file needs a new validation: the old result described the old
@@ -454,6 +495,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       },
       { status: 500 }
     );
+  } finally {
+    if (holdsUploadLock) releaseInFlight(user.id);
   }
 }
 

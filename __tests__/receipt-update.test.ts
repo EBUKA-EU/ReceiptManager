@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
+let userId = 'user-1';
 const userUpdates: Record<string, unknown>[] = [];
 const serviceUpdates: Record<string, unknown>[] = [];
 
@@ -24,7 +25,7 @@ vi.mock('@/lib/ai/validate-receipt', () => ({ validateReceiptFile: vi.fn() }));
 
 vi.mock('@supabase/ssr', () => ({
   createServerClient: () => ({
-    auth: { getUser: async () => ({ data: { user: { id: 'user-1' } } }) },
+    auth: { getUser: async () => ({ data: { user: { id: userId } } }) },
     from: () => {
       const read: Record<string, unknown> = {};
       for (const m of ['select', 'eq', 'is']) read[m] = () => read;
@@ -51,10 +52,38 @@ vi.mock('@/lib/supabase/admin', () => ({
 }));
 
 import { PATCH } from '@/app/api/receipts/[receiptId]/route';
+import {
+  consumeFileReplacement,
+  FILE_REPLACEMENT_MAX,
+  FILE_REPLACEMENT_WINDOW_MS,
+  releaseInFlight,
+  tryAcquireInFlight,
+} from '@/lib/security/rate-limit';
 
 const context = { params: Promise.resolve({ receiptId: 'r1' }) };
 
+function replaceFile(type = 'image/png') {
+  const form = new FormData();
+  form.append('receipt_file', new File([new Uint8Array([1])], 'new.png', { type }));
+  return PATCH(
+    new NextRequest('https://app.example.com/api/receipts/r1', { method: 'PATCH', body: form }),
+    context
+  );
+}
+
+function editDetails() {
+  return PATCH(
+    new NextRequest('https://app.example.com/api/receipts/r1', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ merchant_name: 'Renamed' }),
+    }),
+    context
+  );
+}
+
 beforeEach(() => {
+  userId = 'user-1';
   userUpdates.length = 0;
   serviceUpdates.length = 0;
 });
@@ -95,5 +124,53 @@ describe('PATCH /api/receipts/[receiptId]', () => {
     expect(response.status).toBe(200);
     expect(serviceUpdates).toEqual([]);
     expect(userUpdates).toEqual([{ merchant_name: 'Renamed' }]);
+  });
+});
+
+describe('file replacement limit', () => {
+  it('blocks replacements over the limit but still allows detail edits', async () => {
+    userId = 'user-limit';
+    for (let i = 0; i < FILE_REPLACEMENT_MAX; i += 1) {
+      expect((await replaceFile()).status).toBe(200);
+    }
+
+    const blocked = await replaceFile();
+    const body = await blocked.json();
+    expect(blocked.status).toBe(429);
+    expect(body.message).toContain('Try again in 10 minutes');
+    expect(Number(blocked.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect(serviceUpdates).toHaveLength(FILE_REPLACEMENT_MAX);
+
+    expect((await editDetails()).status).toBe(200);
+  });
+
+  it('does not count files rejected for their type', async () => {
+    userId = 'user-bad-type';
+    for (let i = 0; i < FILE_REPLACEMENT_MAX; i += 1) {
+      expect((await replaceFile('text/plain')).status).toBe(400);
+    }
+    expect((await replaceFile()).status).toBe(200);
+  });
+
+  it('refuses a replacement while another upload runs and leaves its lock alone', async () => {
+    userId = 'user-busy';
+    expect(tryAcquireInFlight(userId)).toBe(true);
+
+    expect((await replaceFile()).status).toBe(409);
+    expect((await editDetails()).status).toBe(200);
+    expect(tryAcquireInFlight(userId)).toBe(false);
+
+    releaseInFlight(userId);
+    expect((await replaceFile()).status).toBe(200);
+  });
+
+  it('frees a slot once the oldest replacement leaves the window', () => {
+    const start = 1_000_000;
+    for (let i = 0; i < FILE_REPLACEMENT_MAX; i += 1) {
+      expect(consumeFileReplacement('window', start + i)).toBe(0);
+    }
+    expect(consumeFileReplacement('window', start + 1000)).toBe(FILE_REPLACEMENT_WINDOW_MS - 1000);
+    expect(consumeFileReplacement('someone-else', start + 1000)).toBe(0);
+    expect(consumeFileReplacement('window', start + FILE_REPLACEMENT_WINDOW_MS)).toBe(0);
   });
 });

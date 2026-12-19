@@ -1,5 +1,5 @@
 /**
- * Rate limiting for the receipt creation endpoint.
+ * Rate limiting for creating receipts and replacing receipt files.
  *
  * Cooldown windows by plan (time that must pass between successful creates):
  *   - free      → 2 minutes (120 000 ms)
@@ -10,9 +10,11 @@
  * database, so it is shared by every server instance, survives restarts and
  * only starts after a receipt is actually saved.
  *
- * Two small in-memory helpers sit alongside it:
- *   - an in-flight lock that stops the same user running two creates at once
- *     on one instance (the lock expires on its own so it can never stick);
+ * Three small in-memory helpers sit alongside it:
+ *   - an in-flight lock that stops the same user running two uploads (creates
+ *     or file replacements) at once on one instance (the lock expires on its
+ *     own so it can never stick);
+ *   - a cap on how often a user can replace receipt files;
  *   - a counter of blocked attempts, used only to flag likely abuse in the
  *     audit log.
  */
@@ -89,7 +91,7 @@ export async function getUploadCooldownRemainingMs(
 const inFlight = new Map<string, number>();
 
 /**
- * Takes the in-flight lock for `userId`. Returns false when another create
+ * Takes the in-flight lock for `userId`. Returns false when another upload
  * for the same user is already running. Always pair a successful call with
  * `releaseInFlight` in a `finally` block.
  */
@@ -105,6 +107,42 @@ export function tryAcquireInFlight(userId: string, now: number = Date.now()): bo
 
 export function releaseInFlight(userId: string): void {
   inFlight.delete(userId);
+}
+
+// ---------------------------------------------------------------------------
+// File replacement limit (per instance)
+// ---------------------------------------------------------------------------
+
+export const FILE_REPLACEMENT_MAX = 5;
+export const FILE_REPLACEMENT_WINDOW_MS = 10 * 60 * 1000;
+
+/** userId → times of recent file replacement attempts, oldest first. */
+const fileReplacements = new Map<string, number[]>();
+
+/** Above this many tracked users, expired entries are pruned to bound memory. */
+const MAX_TRACKED_REPLACEMENT_USERS = 10_000;
+
+/**
+ * Counts a file replacement attempt against the user's limit. Returns 0 when
+ * it is allowed, otherwise the milliseconds until the next one is. Attempts
+ * count even if they fail later, because each can cost a paid AI check.
+ */
+export function consumeFileReplacement(userId: string, now: number = Date.now()): number {
+  const windowStart = now - FILE_REPLACEMENT_WINDOW_MS;
+  const recent = (fileReplacements.get(userId) ?? []).filter((time) => time > windowStart);
+
+  if (recent.length >= FILE_REPLACEMENT_MAX) {
+    return recent[0] + FILE_REPLACEMENT_WINDOW_MS - now;
+  }
+
+  if (fileReplacements.size >= MAX_TRACKED_REPLACEMENT_USERS) {
+    for (const [trackedUserId, times] of fileReplacements) {
+      if (times[times.length - 1] <= windowStart) fileReplacements.delete(trackedUserId);
+    }
+  }
+
+  fileReplacements.set(userId, [...recent, now]);
+  return 0;
 }
 
 // ---------------------------------------------------------------------------
