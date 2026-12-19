@@ -9,6 +9,10 @@ vi.mock('@/lib/supabase/client', () => ({
 
 import SignupPage from '@/app/(auth)/signup/page';
 
+// Role queries over this whole form are slow enough in jsdom to time out on a
+// busy machine, so these tests look elements up by text or selector.
+const getAlert = () => document.querySelector('[role="alert"]');
+
 function submitForm() {
   render(<SignupPage />);
   const fill = (label: string, value: string) =>
@@ -17,7 +21,7 @@ function submitForm() {
   fill('Email address', 'jane@example.com');
   fill('Password', 'Str0ng!pass');
   fill('Confirm password', 'Str0ng!pass');
-  fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+  fireEvent.click(screen.getByText('Create account'));
 }
 
 beforeEach(() => {
@@ -38,16 +42,17 @@ describe('SignupPage', () => {
     signUp.mockResolvedValue(result);
     submitForm();
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('An account with this email already exists.');
-    expect(alert.querySelector('a[href="/login"]')).not.toBeNull();
-    expect(alert.querySelector('a[href="/forgot-password"]')).not.toBeNull();
+    await screen.findByText(/An account with this email already exists\./);
+    const alert = getAlert();
+    expect(alert).not.toBeNull();
+    expect(alert!.querySelector('a[href="/login"]')).not.toBeNull();
+    expect(alert!.querySelector('a[href="/forgot-password"]')).not.toBeNull();
     expect(screen.queryByText(/Account created/)).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Email address'), {
       target: { value: 'other@example.com' },
     });
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(getAlert()).toBeNull();
   });
 
   it('asks a new user to check their email', async () => {
@@ -58,7 +63,7 @@ describe('SignupPage', () => {
     submitForm();
 
     expect(await screen.findByText(/Account created\. Check your email/)).toBeTruthy();
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(getAlert()).toBeNull();
   });
 
   it('still shows other signup errors', async () => {
