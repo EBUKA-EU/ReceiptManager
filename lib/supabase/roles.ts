@@ -52,6 +52,14 @@ export async function resolveUserRole(
   return 'user';
 }
 
+// Picks the strongest of a user's roles, matching custom_access_token_hook
+// (owner > admin > user). Used to keep profiles.role in step with user_roles.
+export function highestRole(roles: ReadonlyArray<string | null | undefined>): AppRole {
+  if (roles.includes('owner')) return 'owner';
+  if (roles.includes('admin')) return 'admin';
+  return 'user';
+}
+
 // Checks if a role has admin-level access (admin or owner).
 export function isAdminOrOwner(role: AppRole): boolean {
   return role === 'admin' || role === 'owner';

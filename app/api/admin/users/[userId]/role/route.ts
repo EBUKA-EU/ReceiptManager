@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
-import { resolveUserRole } from '@/lib/supabase/roles';
+import { highestRole, resolveUserRole } from '@/lib/supabase/roles';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
 import type { AppRole, Database } from '@/lib/supabase/types';
 
@@ -99,6 +99,33 @@ export async function POST(request: NextRequest, context: RouteContext) {
   }
 
   const serviceClient = createServiceRoleClient();
+
+  // An owner already has every admin permission. Granting or revoking admin on
+  // an owner used to overwrite their profiles.role with admin/user and so
+  // demote them, so refuse it.
+  const { data: targetRoleRows, error: targetRolesError } = await serviceClient
+    .from('user_roles')
+    .select('role')
+    .eq('user_id', userId);
+
+  if (targetRolesError) {
+    return jsonWithAuthCookies(
+      response,
+      { error: 'Database Error', message: targetRolesError.message },
+      { status: 500 }
+    );
+  }
+
+  if (highestRole((targetRoleRows ?? []).map((row) => row.role)) === 'owner') {
+    return jsonWithAuthCookies(
+      response,
+      {
+        error: 'Forbidden',
+        message: 'Owners already have full access; their admin role cannot be changed.',
+      },
+      { status: 403 }
+    );
+  }
 
   // Resolve actor and target names for audit logging
   const [{ data: actorProfile }, { data: targetProfileData }] = await Promise.all([
