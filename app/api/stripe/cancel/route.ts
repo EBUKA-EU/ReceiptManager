@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
 import { getStripeServerClient } from '@/lib/stripe/server';
+import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
@@ -84,7 +85,10 @@ export async function POST(request: NextRequest) {
       cancel_at_period_end: true,
     });
 
-    const { error: updateError } = await supabase
+    // Users can only read their subscription row (there is no update policy),
+    // so a write with their session silently changes nothing. Record the
+    // cancellation with the service role; the Stripe webhook confirms it later.
+    const { error: updateError } = await createServiceRoleClient()
       .from('subscriptions')
       .update({
         cancel_at_period_end: true,
