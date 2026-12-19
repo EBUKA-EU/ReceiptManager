@@ -3,7 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const createSession = vi.fn();
+const billing = vi.hoisted(() => ({ enabled: true }));
 let existingSubscription: Record<string, unknown> | null = null;
+
+vi.mock('@/config/billing', () => ({
+  get PRO_CHECKOUT_ENABLED() {
+    return billing.enabled;
+  },
+}));
 
 vi.mock('@/lib/supabase/env', () => ({
   supabaseUrl: 'https://example.supabase.co',
@@ -35,11 +42,22 @@ import { hasLiveSubscription } from '@/lib/stripe/subscription-state';
 const checkout = () => GET(new NextRequest('https://app.example.com/api/stripe/checkout'));
 
 beforeEach(() => {
+  billing.enabled = true;
   existingSubscription = null;
   createSession.mockReset().mockResolvedValue({ url: 'https://checkout.stripe.com/c/pay/x' });
 });
 
 describe('GET /api/stripe/checkout', () => {
+  it('returns to pricing without contacting Stripe while checkout is off', async () => {
+    billing.enabled = false;
+
+    const response = await checkout();
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('https://app.example.com/pricing');
+    expect(createSession).not.toHaveBeenCalled();
+  });
+
   it('sends a user who already pays to manage their subscription', async () => {
     existingSubscription = {
       plan_type: 'pro',

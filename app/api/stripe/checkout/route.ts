@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import { hasLiveSubscription } from '@/lib/stripe/subscription-state';
 import { getStripeServerClient } from '@/lib/stripe/server';
@@ -23,6 +24,14 @@ function createAuthedClient(request: NextRequest, response: NextResponse) {
 }
 
 export async function GET(request: NextRequest) {
+  // Enforced here as well as in the UI, because this URL can be opened directly.
+  if (!PRO_CHECKOUT_ENABLED) {
+    const pricingUrl = request.nextUrl.clone();
+    pricingUrl.pathname = '/pricing';
+    pricingUrl.search = '';
+    return NextResponse.redirect(pricingUrl, { status: 303 });
+  }
+
   const response = NextResponse.next();
   const supabase = createAuthedClient(request, response);
   const stripe = getStripeServerClient();
