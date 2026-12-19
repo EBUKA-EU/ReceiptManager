@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { buildIlikeSearchFilter } from '@/lib/security/postgrest-filter';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
 import type { ReceiptListItem } from '@/components/receipts/ReceiptList';
 import InfiniteReceiptList from '@/components/receipts/InfiniteReceiptList';
@@ -60,7 +61,7 @@ export default async function DashboardReceiptsPage({ searchParams }: DashboardR
 
   if (query) {
     receiptsBaseQuery = receiptsBaseQuery.or(
-      `merchant_name.ilike.%${query}%,category.ilike.%${query}%`
+      buildIlikeSearchFilter(['merchant_name', 'category'], query)
     );
   }
 

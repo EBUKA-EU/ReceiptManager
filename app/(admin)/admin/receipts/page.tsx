@@ -1,6 +1,7 @@
 ﻿import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { ReceiptText, RefreshCw, Trash2 } from 'lucide-react';
+import { buildIlikeSearchFilter, escapeLikePattern } from '@/lib/security/postgrest-filter';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import ReceiptModerationList, {
@@ -72,7 +73,7 @@ export default async function AdminReceiptsPage({ searchParams }: AdminReceiptsP
     const { data: ownerMatches } = await supabase
       .from('profiles')
       .select('id')
-      .ilike('full_name', `%${query}%`)
+      .ilike('full_name', `%${escapeLikePattern(query)}%`)
       .limit(50);
     ownerSearchIds = (ownerMatches ?? []).map((row) => row.id);
   }
@@ -94,13 +95,13 @@ export default async function AdminReceiptsPage({ searchParams }: AdminReceiptsP
     receiptsBaseQuery = receiptsBaseQuery.eq('category', category);
   }
 
-  if (query && ownerSearchIds.length > 0) {
+  if (query) {
+    const textFilter = buildIlikeSearchFilter(['merchant_name', 'category'], query);
+    // ownerSearchIds are UUIDs from the database, so they are safe to list.
     receiptsBaseQuery = receiptsBaseQuery.or(
-      `merchant_name.ilike.%${query}%,category.ilike.%${query}%,user_id.in.(${ownerSearchIds.join(',')})`
-    );
-  } else if (query) {
-    receiptsBaseQuery = receiptsBaseQuery.or(
-      `merchant_name.ilike.%${query}%,category.ilike.%${query}%`
+      ownerSearchIds.length > 0
+        ? `${textFilter},user_id.in.(${ownerSearchIds.join(',')})`
+        : textFilter
     );
   }
 

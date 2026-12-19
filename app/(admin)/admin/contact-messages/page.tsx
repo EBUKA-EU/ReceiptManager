@@ -4,6 +4,7 @@
 
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
+import { buildIlikeSearchFilter } from '@/lib/security/postgrest-filter';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
@@ -59,9 +60,7 @@ export default async function AdminContactMessagesPage({
     });
 
   if (query) {
-    messagesQuery = messagesQuery.or(
-      `name.ilike.%${query}%,email.ilike.%${query}%,message.ilike.%${query}%`
-    );
+    messagesQuery = messagesQuery.or(buildIlikeSearchFilter(['name', 'email', 'message'], query));
   }
 
   if (status === 'new' || status === 'resolved') {

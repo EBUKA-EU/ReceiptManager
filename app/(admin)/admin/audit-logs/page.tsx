@@ -3,6 +3,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Clock3, ScrollText, ShieldCheck, Trash2 } from 'lucide-react';
+import { buildIlikeSearchFilter } from '@/lib/security/postgrest-filter';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { resolveAuditLogTargets } from '@/lib/dashboard/audit-log-targets';
@@ -87,7 +88,7 @@ export default async function AdminAuditLogsPage({ searchParams }: AdminAuditLog
 
   if (query) {
     auditLogsQuery = auditLogsQuery.or(
-      `action.ilike.%${query}%,actor_name.ilike.%${query}%,target_name.ilike.%${query}%,reason.ilike.%${query}%`
+      buildIlikeSearchFilter(['action', 'actor_name', 'target_name', 'reason'], query)
     );
   }
 

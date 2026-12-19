@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
+import { buildIlikeSearchFilter } from '@/lib/security/postgrest-filter';
 import { sanitizeStoredOptionalText, sanitizeStoredText } from '@/lib/security/sanitize';
 import {
   clearBlockedAttempts,
@@ -182,7 +183,9 @@ export async function GET(request: NextRequest) {
       .is('deleted_at', null);
 
     if (query) {
-      receiptsQuery = receiptsQuery.or(`merchant_name.ilike.%${query}%,category.ilike.%${query}%`);
+      receiptsQuery = receiptsQuery.or(
+        buildIlikeSearchFilter(['merchant_name', 'category'], query)
+      );
     }
 
     if (category) {
