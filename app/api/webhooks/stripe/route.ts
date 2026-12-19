@@ -3,6 +3,11 @@ import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { getStripeServerClient } from '@/lib/stripe/server';
+import {
+  getInvoiceCustomerId,
+  getInvoiceSubscriptionId,
+  toStoredSubscriptionStatus,
+} from '@/lib/stripe/webhook-helpers';
 import { supabaseServiceRoleKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database, PlanType, SubscriptionStatus } from '@/lib/supabase/types';
 
@@ -224,7 +229,7 @@ export async function POST(request: Request) {
             supabase,
             userId,
             planType,
-            status: subscription.status as SubscriptionStatus,
+            status: toStoredSubscriptionStatus(subscription.status),
             currentPeriodStart: period.currentPeriodStart,
             currentPeriodEnd: period.currentPeriodEnd,
             stripeSubscriptionId: subscription.id,
@@ -255,7 +260,7 @@ export async function POST(request: Request) {
             supabase,
             userId,
             planType,
-            status: subscription.status as SubscriptionStatus,
+            status: toStoredSubscriptionStatus(subscription.status),
             currentPeriodStart: period.currentPeriodStart,
             currentPeriodEnd: period.currentPeriodEnd,
             stripeSubscriptionId: subscription.id,
@@ -302,15 +307,9 @@ export async function POST(request: Request) {
       }
 
       case 'invoice.payment_failed': {
-        const invoice = event.data.object as Stripe.Invoice & {
-          subscription?: string | Stripe.Subscription | null;
-        };
-        const stripeSubscriptionId =
-          typeof invoice.subscription === 'string'
-            ? invoice.subscription
-            : invoice.subscription?.id;
-        const stripeCustomerId =
-          typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
+        const invoice = event.data.object as Stripe.Invoice;
+        const stripeSubscriptionId = getInvoiceSubscriptionId(invoice);
+        const stripeCustomerId = getInvoiceCustomerId(invoice);
         const localSubscription = await getLocalSubscriptionByStripeIds({
           supabase,
           stripeSubscriptionId,
@@ -318,14 +317,16 @@ export async function POST(request: Request) {
         });
 
         if (localSubscription) {
+          // Only overwrite the Stripe ids when the invoice carries them, so
+          // the stored subscription id (needed to cancel) is never cleared.
+          const periodEnd = toIsoFromUnix(invoice.lines.data[0]?.period?.end);
           const { error } = await supabase
             .from('subscriptions')
             .update({
               status: 'past_due',
-              stripe_subscription_id: stripeSubscriptionId ?? null,
-              stripe_customer_id: stripeCustomerId ?? null,
-              cancel_at_period_end: localSubscription.cancel_at_period_end,
-              current_period_end: toIsoFromUnix(invoice.lines.data[0]?.period?.end),
+              ...(stripeSubscriptionId ? { stripe_subscription_id: stripeSubscriptionId } : {}),
+              ...(stripeCustomerId ? { stripe_customer_id: stripeCustomerId } : {}),
+              ...(periodEnd ? { current_period_end: periodEnd } : {}),
             })
             .eq('user_id', localSubscription.user_id);
 
