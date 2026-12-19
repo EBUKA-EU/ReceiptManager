@@ -5,14 +5,19 @@ import {
   CHAT_HISTORY_MAX_ENTRIES,
   CHAT_MESSAGE_MAX_LENGTH,
   CHAT_RATE_LIMIT_MAX_REQUESTS,
-  CHAT_RATE_LIMIT_WINDOW_MS,
-  checkChatRateLimit,
   getClientIp,
-  resetChatRateLimitForTests,
   sanitizeChatHistory,
 } from '@/lib/ai/chat-guard';
+import { resetLocalRateLimitsForTests } from '@/lib/security/shared-rate-limit';
 
 const answerVisitorQuestion = vi.fn();
+
+// No database here, so the limits fall back to the in-memory count.
+vi.mock('@/lib/supabase/admin', () => ({
+  createServiceRoleClient: () => {
+    throw new Error('no database in this test');
+  },
+}));
 
 vi.mock('@/config/ai', () => ({
   AI_CHATBOTS_ENABLED: true,
@@ -36,7 +41,8 @@ function ask(ip: string, body: unknown = { message: 'What plans do you have?' })
 }
 
 beforeEach(() => {
-  resetChatRateLimitForTests();
+  resetLocalRateLimitsForTests();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
   answerVisitorQuestion.mockReset();
   answerVisitorQuestion.mockResolvedValue('We have Free, Pro and Business.');
 });
@@ -59,20 +65,6 @@ describe('sanitizeChatHistory', () => {
     expect(result).toHaveLength(CHAT_HISTORY_MAX_ENTRIES);
     expect(result[0].content.startsWith('12')).toBe(true);
     expect(result.every((entry) => entry.content.length === CHAT_MESSAGE_MAX_LENGTH)).toBe(true);
-  });
-});
-
-describe('checkChatRateLimit', () => {
-  it('blocks after the limit and allows again once the window passes', () => {
-    const start = 1_000_000;
-    for (let i = 0; i < CHAT_RATE_LIMIT_MAX_REQUESTS; i += 1) {
-      expect(checkChatRateLimit('k', start + i).allowed).toBe(true);
-    }
-
-    const blocked = checkChatRateLimit('k', start + 100);
-    expect(blocked.allowed).toBe(false);
-    expect(checkChatRateLimit('other', start + 100).allowed).toBe(true);
-    expect(checkChatRateLimit('k', start + CHAT_RATE_LIMIT_WINDOW_MS + 1).allowed).toBe(true);
   });
 });
 

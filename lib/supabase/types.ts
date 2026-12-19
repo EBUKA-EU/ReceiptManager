@@ -392,6 +392,20 @@ export interface Database {
         };
         Returns: boolean;
       };
+      consume_rate_limit: {
+        Args: {
+          p_key: string;
+          p_max: number;
+          p_window_ms: number;
+        };
+        Returns: number;
+      };
+      refund_rate_limit: {
+        Args: {
+          p_key: string;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
       app_role: AppRole;

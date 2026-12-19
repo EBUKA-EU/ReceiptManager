@@ -3,7 +3,10 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import {
+  aiCheckLimitBody,
+  consumeAiCheck,
   consumeFileReplacement,
+  refundAiCheck,
   releaseInFlight,
   tryAcquireInFlight,
 } from '@/lib/security/rate-limit';
@@ -322,7 +325,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       }
       holdsUploadLock = true;
 
-      const retryAfterMs = consumeFileReplacement(user.id);
+      const retryAfterMs = await consumeFileReplacement(user.id);
       if (retryAfterMs > 0) {
         const minutes = Math.ceil(retryAfterMs / 60_000);
         const limitedResponse = jsonWithAuthCookies(
@@ -349,6 +352,15 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       updates.ai_extracted_data = {};
 
       if (AI_RECEIPT_VALIDATION_ENABLED) {
+        const aiRetryAfterMs = await consumeAiCheck(user.id);
+        if (aiRetryAfterMs > 0) {
+          const limitedResponse = jsonWithAuthCookies(response, aiCheckLimitBody(aiRetryAfterMs), {
+            status: 429,
+          });
+          limitedResponse.headers.set('Retry-After', String(Math.ceil(aiRetryAfterMs / 1000)));
+          return limitedResponse;
+        }
+
         try {
           const validation = await validateReceiptFile(fileBuffer, replacementFile.type);
 
@@ -363,6 +375,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
               { status: 422 }
             );
           }
+
+          await refundAiCheck(user.id);
 
           updates.validation_status = validation.status;
           updates.validation_reason = validation.reason;

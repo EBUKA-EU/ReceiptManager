@@ -10,17 +10,20 @@
  * database, so it is shared by every server instance, survives restarts and
  * only starts after a receipt is actually saved.
  *
- * Three small in-memory helpers sit alongside it:
+ * File replacements and failed AI receipt checks have their own limits, also
+ * shared through the database (see shared-rate-limit.ts).
+ *
+ * Two small in-memory helpers sit alongside these:
  *   - an in-flight lock that stops the same user running two uploads (creates
  *     or file replacements) at once on one instance (the lock expires on its
  *     own so it can never stick);
- *   - a cap on how often a user can replace receipt files;
  *   - a counter of blocked attempts, used only to flag likely abuse in the
  *     audit log.
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BillingPlan } from '@/lib/billing/entitlements';
+import { consumeRateLimit, refundRateLimit } from '@/lib/security/shared-rate-limit';
 import type { Database } from '@/lib/supabase/types';
 
 /** Millisecond cooldowns keyed by plan. */
@@ -110,39 +113,54 @@ export function releaseInFlight(userId: string): void {
 }
 
 // ---------------------------------------------------------------------------
-// File replacement limit (per instance)
+// File replacement and AI check limits (shared by every instance)
 // ---------------------------------------------------------------------------
 
 export const FILE_REPLACEMENT_MAX = 5;
 export const FILE_REPLACEMENT_WINDOW_MS = 10 * 60 * 1000;
-
-/** userId → times of recent file replacement attempts, oldest first. */
-const fileReplacements = new Map<string, number[]>();
-
-/** Above this many tracked users, expired entries are pruned to bound memory. */
-const MAX_TRACKED_REPLACEMENT_USERS = 10_000;
 
 /**
  * Counts a file replacement attempt against the user's limit. Returns 0 when
  * it is allowed, otherwise the milliseconds until the next one is. Attempts
  * count even if they fail later, because each can cost a paid AI check.
  */
-export function consumeFileReplacement(userId: string, now: number = Date.now()): number {
-  const windowStart = now - FILE_REPLACEMENT_WINDOW_MS;
-  const recent = (fileReplacements.get(userId) ?? []).filter((time) => time > windowStart);
+export function consumeFileReplacement(userId: string): Promise<number> {
+  return consumeRateLimit(`replace:${userId}`, {
+    max: FILE_REPLACEMENT_MAX,
+    windowMs: FILE_REPLACEMENT_WINDOW_MS,
+  });
+}
 
-  if (recent.length >= FILE_REPLACEMENT_MAX) {
-    return recent[0] + FILE_REPLACEMENT_WINDOW_MS - now;
-  }
+export const FAILED_AI_CHECK_MAX = 10;
+export const FAILED_AI_CHECK_WINDOW_MS = 60 * 60 * 1000;
 
-  if (fileReplacements.size >= MAX_TRACKED_REPLACEMENT_USERS) {
-    for (const [trackedUserId, times] of fileReplacements) {
-      if (times[times.length - 1] <= windowStart) fileReplacements.delete(trackedUserId);
-    }
-  }
+/**
+ * Call before each paid AI receipt check. Returns 0 when it may run, otherwise
+ * the milliseconds until the next one may. The upload cooldown only starts
+ * once a receipt is saved, so without this a rejected file could be retried
+ * nonstop. Call `refundAiCheck` when the file passes, so only rejected or
+ * failed checks use up the limit.
+ */
+export function consumeAiCheck(userId: string): Promise<number> {
+  return consumeRateLimit(`ai-check:${userId}`, {
+    max: FAILED_AI_CHECK_MAX,
+    windowMs: FAILED_AI_CHECK_WINDOW_MS,
+  });
+}
 
-  fileReplacements.set(userId, [...recent, now]);
-  return 0;
+export function refundAiCheck(userId: string): Promise<void> {
+  return refundRateLimit(`ai-check:${userId}`);
+}
+
+/** Response body for a user who has used up their failed AI checks. */
+export function aiCheckLimitBody(retryAfterMs: number) {
+  const minutes = Math.ceil(retryAfterMs / 60_000);
+  return {
+    error: 'Too Many Requests',
+    message: `Too many files could not be verified as receipts. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
+    code: 'AI_CHECK_LIMIT_EXCEEDED',
+    retry_after_ms: retryAfterMs,
+  };
 }
 
 // ---------------------------------------------------------------------------

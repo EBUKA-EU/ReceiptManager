@@ -2,9 +2,9 @@
 //
 // Every chat request is a paid model call, and the visitor assistant is open
 // to anyone, so cap how often one caller can ask and how much text one request
-// can send. The limiter lives in memory per server instance (like the other
-// limiters in lib/security), so it slows abuse down rather than being a hard
-// global quota.
+// can send. The count is shared by every server instance.
+
+import { consumeRateLimit } from '@/lib/security/shared-rate-limit';
 
 export const CHAT_MESSAGE_MAX_LENGTH = 1200;
 export const CHAT_HISTORY_MAX_ENTRIES = 8;
@@ -36,37 +36,17 @@ export function sanitizeChatHistory(raw: unknown): ChatMessage[] {
     }));
 }
 
-const requestLog = new Map<string, number[]>();
-
 // retryAfterSeconds is 0 when the request is allowed.
 export type ChatRateLimitResult = { allowed: boolean; retryAfterSeconds: number };
 
-// Sliding window: at most CHAT_RATE_LIMIT_MAX_REQUESTS per window per key.
-export function checkChatRateLimit(key: string, now: number = Date.now()): ChatRateLimitResult {
-  const windowStart = now - CHAT_RATE_LIMIT_WINDOW_MS;
-  const recent = (requestLog.get(key) ?? []).filter((time) => time > windowStart);
+// At most CHAT_RATE_LIMIT_MAX_REQUESTS per sliding window per key.
+export async function checkChatRateLimit(key: string): Promise<ChatRateLimitResult> {
+  const retryAfterMs = await consumeRateLimit(`chat:${key}`, {
+    max: CHAT_RATE_LIMIT_MAX_REQUESTS,
+    windowMs: CHAT_RATE_LIMIT_WINDOW_MS,
+  });
 
-  if (recent.length >= CHAT_RATE_LIMIT_MAX_REQUESTS) {
-    requestLog.set(key, recent);
-    const retryAfterMs = recent[0] + CHAT_RATE_LIMIT_WINDOW_MS - now;
-    return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil(retryAfterMs / 1000)) };
-  }
-
-  recent.push(now);
-  requestLog.set(key, recent);
-
-  // Drop idle keys now and then so the map cannot grow without bound.
-  if (requestLog.size > 10_000) {
-    for (const [storedKey, times] of requestLog) {
-      if (times[times.length - 1] <= windowStart) requestLog.delete(storedKey);
-    }
-  }
-
-  return { allowed: true, retryAfterSeconds: 0 };
-}
-
-export function resetChatRateLimitForTests(): void {
-  requestLog.clear();
+  return { allowed: retryAfterMs === 0, retryAfterSeconds: Math.ceil(retryAfterMs / 1000) };
 }
 
 // Best-effort caller address for anonymous visitors (Vercel sets these headers).

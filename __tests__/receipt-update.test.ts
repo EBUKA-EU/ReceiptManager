@@ -53,9 +53,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 import { PATCH } from '@/app/api/receipts/[receiptId]/route';
 import {
-  consumeFileReplacement,
   FILE_REPLACEMENT_MAX,
-  FILE_REPLACEMENT_WINDOW_MS,
   releaseInFlight,
   tryAcquireInFlight,
 } from '@/lib/security/rate-limit';
@@ -162,15 +160,5 @@ describe('file replacement limit', () => {
 
     releaseInFlight(userId);
     expect((await replaceFile()).status).toBe(200);
-  });
-
-  it('frees a slot once the oldest replacement leaves the window', () => {
-    const start = 1_000_000;
-    for (let i = 0; i < FILE_REPLACEMENT_MAX; i += 1) {
-      expect(consumeFileReplacement('window', start + i)).toBe(0);
-    }
-    expect(consumeFileReplacement('window', start + 1000)).toBe(FILE_REPLACEMENT_WINDOW_MS - 1000);
-    expect(consumeFileReplacement('someone-else', start + 1000)).toBe(0);
-    expect(consumeFileReplacement('window', start + FILE_REPLACEMENT_WINDOW_MS)).toBe(0);
   });
 });

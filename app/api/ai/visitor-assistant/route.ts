@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
 
   // Anyone can call this endpoint and each call is a paid model request, so
   // limit how often one address can ask.
-  const rateCheck = checkChatRateLimit(`visitor:${getClientIp(request.headers)}`);
+  const rateCheck = await checkChatRateLimit(`visitor:${getClientIp(request.headers)}`);
   if (!rateCheck.allowed) {
     return NextResponse.json(
       {

@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
   }
 
   // Each question is a paid model call; limit how often one account can ask.
-  const rateCheck = checkChatRateLimit(`user:${user.id}`);
+  const rateCheck = await checkChatRateLimit(`user:${user.id}`);
   if (!rateCheck.allowed) {
     const limited = jsonWithAuthCookies(
       authResponse,

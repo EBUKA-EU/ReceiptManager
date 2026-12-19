@@ -7,10 +7,13 @@ import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/en
 import { buildIlikeSearchFilter } from '@/lib/security/postgrest-filter';
 import { sanitizeStoredOptionalText, sanitizeStoredText } from '@/lib/security/sanitize';
 import {
+  aiCheckLimitBody,
   clearBlockedAttempts,
+  consumeAiCheck,
   getCooldownMs,
   getUploadCooldownRemainingMs,
   recordBlockedAttempt,
+  refundAiCheck,
   releaseInFlight,
   tryAcquireInFlight,
 } from '@/lib/security/rate-limit';
@@ -506,6 +509,15 @@ export async function POST(request: NextRequest) {
     // While AI validation is switched off (see config/ai.ts), uploads are
     // accepted and stay 'pending'.
     if (AI_RECEIPT_VALIDATION_ENABLED) {
+      const aiRetryAfterMs = await consumeAiCheck(user.id);
+      if (aiRetryAfterMs > 0) {
+        const limitedResponse = jsonWithAuthCookies(response, aiCheckLimitBody(aiRetryAfterMs), {
+          status: 429,
+        });
+        limitedResponse.headers.set('Retry-After', String(Math.ceil(aiRetryAfterMs / 1000)));
+        return limitedResponse;
+      }
+
       try {
         const validation = await validateReceiptFile(fileBuffer, candidateFile.type);
         validationStatus = validation.status;
@@ -524,6 +536,8 @@ export async function POST(request: NextRequest) {
             { status: 422 }
           );
         }
+
+        await refundAiCheck(user.id);
       } catch (aiError) {
         // Only allow the upload to proceed silently when the API key is not
         // configured at all (e.g. local dev without OpenRouter). Any other
@@ -533,6 +547,7 @@ export async function POST(request: NextRequest) {
 
         if (isKeyMissing) {
           console.warn('AI validation skipped — OPENROUTER_API_KEY not configured.');
+          await refundAiCheck(user.id);
         } else {
           console.error('AI validation failed:', aiError);
           return jsonWithAuthCookies(
