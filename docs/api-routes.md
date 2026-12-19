@@ -150,8 +150,6 @@ Server Actions are great for form submissions and mutations. Use API routes when
 ## Example Routes in This Project
 
 - `GET /api/health` — Health check endpoint
-- `GET /api/example` — Returns a list of example items
-- `POST /api/example` — Creates a new example item with validation
 
 ## Useful Resources
 

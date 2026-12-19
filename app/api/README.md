@@ -5,7 +5,6 @@ This directory contains your Next.js App Router API route handlers.
 ## Existing Routes
 
 - **`/api/health`** — Health check endpoint (GET)
-- **`/api/example`** — Example CRUD endpoint (GET, POST)
 
 ## Adding New Routes
 

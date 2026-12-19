@@ -13,17 +13,6 @@
 // =============================================================================
 
 /**
- * Example type — demonstrates the pattern for defining shared types.
- * STUDENT: Replace this with your actual application types.
- */
-export interface ExampleItem {
-  id: string;
-  title: string;
-  description: string;
-  createdAt: string;
-}
-
-/**
  * Standard API response wrapper.
  * Use this pattern to keep your API responses consistent.
  */
