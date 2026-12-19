@@ -3,6 +3,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import ThemeToggle from '@/components/theme/ThemeToggle';
 import CriticalAccountActions from '@/components/profile/CriticalAccountActions';
@@ -96,7 +97,9 @@ export default async function SettingsPage() {
               <span className="font-medium text-foreground">
                 {profile?.subscription_status ?? 'active'}
               </span>
-              {isPaidPlan ? '' : ' · Upgrade to receive billing-related plan management alerts.'}
+              {!isPaidPlan && PRO_CHECKOUT_ENABLED
+                ? ' · Upgrade to receive billing-related plan management alerts.'
+                : ''}
             </p>
           </div>
         </SectionCard>

@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 import { resolveUserEntitlements } from '@/lib/billing/entitlements';
 import CancelSubscriptionButton from '@/components/billing/CancelSubscriptionButton';
 import PageHeader from '@/components/dashboard/PageHeader';
@@ -89,7 +90,7 @@ export default async function SubscriptionPage() {
                       : `Up to ${entitlements.monthlyReceiptLimit ?? 22} receipt uploads per billing period.`}
                 </p>
               </div>
-              {!isPaidPlan && (
+              {!isPaidPlan && PRO_CHECKOUT_ENABLED && (
                 <Link
                   href="/pricing"
                   className="shrink-0 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"

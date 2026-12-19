@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 
 type Props = {
   isPro: boolean;
@@ -38,9 +39,13 @@ export default function ExportReceiptsButton({ isPro }: Props) {
         >
           Export Report
         </button>
-        <Link href="/pricing" className="text-xs font-medium text-primary hover:underline">
-          Pro feature — Upgrade to export
-        </Link>
+        {PRO_CHECKOUT_ENABLED ? (
+          <Link href="/pricing" className="text-xs font-medium text-primary hover:underline">
+            Pro feature — Upgrade to export
+          </Link>
+        ) : (
+          <span className="text-xs text-muted-foreground">Pro feature — coming soon</span>
+        )}
       </div>
     );
   }

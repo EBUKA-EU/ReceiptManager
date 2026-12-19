@@ -3,6 +3,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 import CancelSubscriptionButton from '@/components/billing/CancelSubscriptionButton';
 import { resolveUserRole } from '@/lib/supabase/roles';
 import CriticalAccountActions from '@/components/profile/CriticalAccountActions';
@@ -250,7 +251,9 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
                 ? `Your ${planType} subscription has been cancelled and is currently ${subscriptionStatus}.`
                 : isPaidPlan
                   ? `Your ${planType} subscription is currently ${subscriptionStatus}.`
-                  : 'You are currently on the Free plan. Upgrade to unlock premium features.'}
+                  : PRO_CHECKOUT_ENABLED
+                    ? 'You are currently on the Free plan. Upgrade to unlock premium features.'
+                    : 'You are currently on the Free plan. The Pro plan is coming soon.'}
             </p>
             {profile?.subscription_current_period_end && (
               <p className="mt-2 text-xs text-muted-foreground">
@@ -259,12 +262,14 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
               </p>
             )}
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <Link
-                href={isPaidPlan ? '/dashboard/subscription' : '/pricing'}
-                className="inline-block rounded-lg bg-primary px-6 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-              >
-                {isPaidPlan ? 'Manage Plan' : 'Upgrade to Pro'}
-              </Link>
+              {(isPaidPlan || PRO_CHECKOUT_ENABLED) && (
+                <Link
+                  href={isPaidPlan ? '/dashboard/subscription' : '/pricing'}
+                  className="inline-block rounded-lg bg-primary px-6 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                >
+                  {isPaidPlan ? 'Manage Plan' : 'Upgrade to Pro'}
+                </Link>
+              )}
               {isPaidPlan && !cancellationScheduled && (
                 <CancelSubscriptionButton
                   currentPeriodEndLabel={

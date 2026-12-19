@@ -3,6 +3,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { buildIlikeSearchFilter } from '@/lib/security/postgrest-filter';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
@@ -131,9 +132,18 @@ export default async function DashboardReceiptsPage({ searchParams }: DashboardR
                 >
                   + Add receipt
                 </button>
-                <Link href="/pricing" className="text-xs font-medium text-primary hover:underline">
-                  Limit reached — Upgrade to Pro
-                </Link>
+                {PRO_CHECKOUT_ENABLED ? (
+                  <Link
+                    href="/pricing"
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Limit reached — Upgrade to Pro
+                  </Link>
+                ) : (
+                  <span className="text-xs text-muted-foreground">
+                    Limit reached — resets next billing period
+                  </span>
+                )}
               </div>
             ) : (
               <Link

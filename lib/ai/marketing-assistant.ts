@@ -1,4 +1,5 @@
 import { generateText } from 'ai';
+import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 import { createOpenRouterClient } from '@/lib/ai/openrouter';
 
 type ChatMessage = {
@@ -20,16 +21,15 @@ Core public features:
 - Dashboard views for recent receipts and activity
 - Receipt export options, including PDF reports for paid users
 - Private receipt storage
-- Stripe-hosted Pro checkout flow
 
 Plans:
 - Free: $0/month
-- Pro: $19/month
+- Pro: $19/month${PRO_CHECKOUT_ENABLED ? '' : ' (coming soon, not available to buy yet)'}
 - Enterprise: custom pricing through contact sales
 
 Public plan positioning:
 - Free is a simple starting point for storing and organizing personal receipts.
-- Pro is for users who want premium features and a Stripe-based upgrade path.
+- Pro is for users who want unlimited uploads and report exports.
 - Enterprise is for teams that need managed rollout, custom billing, and admin workflows.
 
 Publicly stated plan examples:

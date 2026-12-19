@@ -10,6 +10,7 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 
 export const metadata: Metadata = {
   title: 'Pricing',
@@ -40,7 +41,7 @@ const tiers = [
     name: 'Pro',
     price: '$19',
     period: '/month',
-    description: 'For users who want premium features and a proper upgrade path via Stripe.',
+    description: 'For users who want unlimited uploads and report exports.',
     features: [
       'Everything in Free',
       'Stripe-hosted checkout flow',
@@ -96,8 +97,9 @@ export default async function PricingPage({ searchParams }: PricingPageProps) {
             Transparent plans for every stage
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground">
-            Start free, then upgrade through Stripe Checkout when you are ready to unlock the Pro
-            plan in test mode.
+            {PRO_CHECKOUT_ENABLED
+              ? 'Start free, then upgrade to Pro when you are ready.'
+              : 'Start free today. The Pro plan is coming soon.'}
           </p>
         </div>
 
@@ -142,7 +144,15 @@ export default async function PricingPage({ searchParams }: PricingPageProps) {
               </CardContent>
 
               <CardFooter>
-                {tier.href.startsWith('/api/') ? (
+                {tier.name === 'Pro' && !PRO_CHECKOUT_ENABLED ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="block w-full cursor-not-allowed rounded-lg bg-muted px-4 py-3 text-center text-sm font-medium text-muted-foreground"
+                  >
+                    Coming soon
+                  </button>
+                ) : tier.href.startsWith('/api/') ? (
                   // A plain link for API routes: <Link> would prefetch the
                   // checkout route and create a Stripe session without a click.
                   <a href={tier.href} className={ctaClassName(tier.highlighted)}>

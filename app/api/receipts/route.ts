@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
+import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
 import { buildIlikeSearchFilter } from '@/lib/security/postgrest-filter';
 import { sanitizeStoredOptionalText, sanitizeStoredText } from '@/lib/security/sanitize';
@@ -18,6 +19,9 @@ import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database, ReceiptAiExtractedData } from '@/lib/supabase/types';
 
 const RECEIPTS_BUCKET = 'receipts-private';
+const LIMIT_REACHED_NEXT_STEP = PRO_CHECKOUT_ENABLED
+  ? 'Upgrade to Pro for unlimited uploads.'
+  : 'You can upload again when your next billing period starts.';
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'application/pdf']);
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 const DEFAULT_LIST_PAGE_SIZE = 10;
@@ -473,9 +477,9 @@ export async function POST(request: NextRequest) {
           response,
           {
             error: 'Pro subscription required',
-            message: `You have reached the ${entitlements.plan === 'free' ? 'Free' : 'current'} plan limit of ${entitlements.monthlyReceiptLimit} receipts for this billing period. Upgrade to Pro for unlimited uploads.`,
+            message: `You have reached the ${entitlements.plan === 'free' ? 'Free' : 'current'} plan limit of ${entitlements.monthlyReceiptLimit} receipts for this billing period. ${LIMIT_REACHED_NEXT_STEP}`,
             code: 'FREE_PLAN_LIMIT_REACHED',
-            upgrade_url: '/pricing',
+            ...(PRO_CHECKOUT_ENABLED ? { upgrade_url: '/pricing' } : {}),
           },
           { status: 403 }
         );
@@ -612,10 +616,9 @@ export async function POST(request: NextRequest) {
           response,
           {
             error: 'Pro subscription required',
-            message:
-              'You have reached your monthly receipt upload limit. Upgrade to Pro for higher or unlimited uploads.',
+            message: `You have reached your monthly receipt upload limit. ${LIMIT_REACHED_NEXT_STEP}`,
             code: 'FREE_PLAN_LIMIT_REACHED',
-            upgrade_url: '/pricing',
+            ...(PRO_CHECKOUT_ENABLED ? { upgrade_url: '/pricing' } : {}),
           },
           { status: 403 }
         );
