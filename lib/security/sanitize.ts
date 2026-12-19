@@ -22,10 +22,10 @@ function normalizeWhitespace(input: string, preserveNewlines: boolean) {
     .trim();
 }
 
-function neutralizeHtmlDelimiters(input: string) {
-  // Neutralize raw HTML/script delimiters so stored content remains plain text.
-  return input.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
+// Stored text is kept as the user typed it (including < and >). It is safe to
+// display because React escapes text when it renders it, and the app never
+// inserts stored text as raw HTML. HTML-encoding it here as well made "<"
+// show up as "&lt;" on screen and in exports.
 
 export function sanitizeStoredText(value: unknown, options: SanitizeTextOptions = {}) {
   // Non-string values are treated as empty input.
@@ -38,9 +38,8 @@ export function sanitizeStoredText(value: unknown, options: SanitizeTextOptions 
   // Canonicalize unicode/newlines first, then strip control chars.
   let normalized = value.normalize('NFKC').replace(/\r\n?/g, '\n').replace(CONTROL_CHARS_REGEX, '');
 
-  // Apply whitespace normalization and neutralize risky delimiters.
+  // Apply whitespace normalization.
   normalized = normalizeWhitespace(normalized, preserveNewlines);
-  normalized = neutralizeHtmlDelimiters(normalized);
 
   // Lowercase when the field requires case-insensitive canonical form (e.g., email).
   if (lowerCase) {

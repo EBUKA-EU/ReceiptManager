@@ -19,11 +19,14 @@ describe('sanitize utilities', () => {
     ).toBe('first line\n\nsecond line');
   });
 
-  // Verifies that angle brackets are neutralized before persistence.
-  it('neutralizes angle brackets', () => {
-    expect(sanitizeStoredText('<script>alert(1)</script>')).toBe(
-      '&lt;script&gt;alert(1)&lt;/script&gt;'
-    );
+  // Text is stored as typed; React escapes it on display, so encoding it here
+  // only made "<" appear as "&lt;".
+  it('keeps angle brackets as typed', () => {
+    expect(sanitizeStoredText('Fish & Chips <deluxe>')).toBe('Fish & Chips <deluxe>');
+  });
+
+  it('still strips control characters', () => {
+    expect(sanitizeStoredText('Shop\u0000\u0007 Name')).toBe('Shop Name');
   });
 
   // Verifies optional fields become null instead of empty strings.
