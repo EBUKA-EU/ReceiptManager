@@ -39,7 +39,8 @@ export interface Database {
       audit_logs: {
         Row: {
           id: string;
-          actor_user_id: string;
+          // Null once the acting account has been deleted (the log entry is kept).
+          actor_user_id: string | null;
           actor_role: string;
           actor_name: string;
           action: string;
@@ -64,7 +65,7 @@ export interface Database {
           created_at?: string;
         };
         Update: {
-          actor_user_id?: string;
+          actor_user_id?: string | null;
           actor_role?: string;
           actor_name?: string;
           action?: string;
