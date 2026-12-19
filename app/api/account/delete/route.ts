@@ -1,6 +1,11 @@
 import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { type NextRequest, NextResponse } from 'next/server';
+import {
+  cancelSubscriptionForDeletedAccount,
+  removeUserStorageFolders,
+} from '@/lib/account/delete-account-data';
+import { getStripeServerClient } from '@/lib/stripe/server';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
@@ -75,6 +80,46 @@ export async function DELETE(request: NextRequest) {
   try {
     const adminClient = createClient<Database>(supabaseUrl, serviceRoleKey);
 
+    // 1. Stop billing first. If a paid subscription cannot be cancelled, the
+    //    account is kept so the user is never charged for a deleted account.
+    const { data: subscription, error: subscriptionError } = await adminClient
+      .from('subscriptions')
+      .select('stripe_subscription_id')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (subscriptionError) {
+      console.error('Failed to read subscription before account deletion:', subscriptionError);
+      return NextResponse.json(
+        {
+          error: 'Account Delete Error',
+          message: 'Could not delete account right now. Please try again.',
+        },
+        { status: 500 }
+      );
+    }
+
+    if (subscription?.stripe_subscription_id) {
+      try {
+        await cancelSubscriptionForDeletedAccount(
+          getStripeServerClient(),
+          subscription.stripe_subscription_id
+        );
+      } catch (stripeError) {
+        console.error('Failed to cancel subscription before account deletion:', stripeError);
+        return NextResponse.json(
+          {
+            error: 'Subscription Cancel Error',
+            message:
+              'We could not cancel your subscription, so your account was not deleted. Please try again or contact support.',
+          },
+          { status: 502 }
+        );
+      }
+    }
+
+    // 2. Delete the account. Database rows owned by the user are removed by
+    //    ON DELETE CASCADE.
     const { error: deleteError } = await adminClient.auth.admin.deleteUser(user.id);
 
     if (deleteError) {
@@ -85,6 +130,14 @@ export async function DELETE(request: NextRequest) {
         },
         { status: 500 }
       );
+    }
+
+    // 3. Remove the user's receipt and avatar files. This runs after the
+    //    account is gone so a failed deletion never leaves an account without
+    //    its files; a cleanup failure is logged rather than shown to the user.
+    const failedBuckets = await removeUserStorageFolders(adminClient.storage, user.id);
+    if (failedBuckets.length > 0) {
+      console.error('Storage cleanup incomplete for deleted user', user.id, failedBuckets);
     }
 
     const { error: signOutError } = await supabase.auth.signOut();
