@@ -105,12 +105,14 @@ export default async function SettingsPage() {
           <p className="mb-4 text-sm text-muted-foreground">
             Download all your receipt data as a CSV file.
           </p>
-          <button
-            type="button"
-            className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+          {/* A plain link: the browser downloads the file the route returns. */}
+          <a
+            href="/api/account/export"
+            download
+            className="inline-block rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
             Export receipts as CSV
-          </button>
+          </a>
         </SectionCard>
 
         <SectionCard title="Danger Zone">
