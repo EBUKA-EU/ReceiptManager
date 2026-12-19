@@ -110,6 +110,7 @@ export default async function AdminReceiptsPage({ searchParams }: AdminReceiptsP
 
   const { data: receipts } = await receiptsBaseQuery
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .range(pagination.offset, pagination.offset + PAGE_SIZE - 1);
 
   // Resolve owner names

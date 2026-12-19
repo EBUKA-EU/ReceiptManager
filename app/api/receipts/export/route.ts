@@ -4,6 +4,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { resolveUserEntitlements } from '@/lib/billing/entitlements';
 import { buildReceiptReportPdf } from '@/lib/exports/receipt-report-pdf';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
+import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import type { Database } from '@/lib/supabase/types';
 
 function createAuthedClient(request: NextRequest, response: NextResponse) {
@@ -122,15 +123,20 @@ export async function GET(request: NextRequest) {
   // Set endDate to end-of-day UTC so the upper bound is inclusive for the full day.
   endDate.setUTCHours(23, 59, 59, 999);
 
-  // --- Fetch user-owned receipts within date range ---
-  const { data: receipts, error: dbError } = await supabase
-    .from('receipts')
-    .select('id, merchant_name, category, amount, currency, purchased_at')
-    .eq('user_id', user.id)
-    .is('deleted_at', null)
-    .gte('purchased_at', startDate.toISOString())
-    .lte('purchased_at', endDate.toISOString())
-    .order('purchased_at', { ascending: true });
+  // --- Fetch user-owned receipts within date range (all of them, past the
+  //     API's 1000-row limit) ---
+  const { data: receipts, error: dbError } = await fetchAllRows((from, to) =>
+    supabase
+      .from('receipts')
+      .select('id, merchant_name, category, amount, currency, purchased_at')
+      .eq('user_id', user.id)
+      .is('deleted_at', null)
+      .gte('purchased_at', startDate.toISOString())
+      .lte('purchased_at', endDate.toISOString())
+      .order('purchased_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to)
+  );
 
   if (dbError) {
     console.error('Receipt export DB error:', dbError);

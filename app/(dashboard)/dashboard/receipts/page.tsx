@@ -77,6 +77,9 @@ export default async function DashboardReceiptsPage({ searchParams }: DashboardR
 
   const { data: rawReceipts, error } = await receiptsBaseQuery
     .order('purchased_at', { ascending: false })
+    // Tie-breaker: same order as /api/receipts, so "Load more" continues the
+    // same sequence even when receipts share a purchase date.
+    .order('id', { ascending: false })
     .range(0, PAGE_SIZE - 1);
 
   if (error) {

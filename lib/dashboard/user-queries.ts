@@ -3,6 +3,7 @@
 // Pages import these instead of writing inline queries.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import type { Database } from '@/lib/supabase/types';
 import type { ReceiptListItem } from '@/components/receipts/ReceiptList';
 import { resolveUserEntitlements, isReceiptLimitReached } from '@/lib/billing/entitlements';
@@ -98,12 +99,17 @@ export async function getUserDashboardData(
   const [{ data: profile, error: profileError }, { data: rawReceipts, error: receiptsError }] =
     await Promise.all([
       supabase.from('profiles').select('created_at').eq('id', userId).maybeSingle(),
-      supabase
-        .from('receipts')
-        .select('id, merchant_name, amount, category, purchased_at, currency, created_at')
-        .eq('user_id', userId)
-        .is('deleted_at', null)
-        .order('purchased_at', { ascending: false }),
+      // Totals need every receipt, not just the first 1000 the API returns.
+      fetchAllRows((from, to) =>
+        supabase
+          .from('receipts')
+          .select('id, merchant_name, amount, category, purchased_at, currency, created_at')
+          .eq('user_id', userId)
+          .is('deleted_at', null)
+          .order('purchased_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to)
+      ),
     ]);
 
   if (profileError || receiptsError) {

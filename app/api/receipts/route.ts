@@ -196,7 +196,11 @@ export async function GET(request: NextRequest) {
       data: receipts,
       error,
       count,
-    } = await receiptsQuery.order('purchased_at', { ascending: false }).range(from, to);
+    } = await receiptsQuery
+      .order('purchased_at', { ascending: false })
+      // Tie-breaker so receipts sharing a date keep one order across pages.
+      .order('id', { ascending: false })
+      .range(from, to);
 
     // Surface database read failures with a structured API error.
     if (error) {
