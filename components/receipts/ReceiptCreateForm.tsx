@@ -91,6 +91,10 @@ export default function ReceiptCreateForm() {
   const [cooldownEndsAt, setCooldownEndsAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
+  // The date starts as today, so "empty" cannot tell whether the user picked
+  // it. Track edits instead, so a scanned date replaces only the default.
+  const purchasedAtEditedRef = useRef(false);
+
   const filePreviewRef = useRef<string | null>(null);
   filePreviewRef.current = filePreview;
 
@@ -115,7 +119,7 @@ export default function ReceiptCreateForm() {
       setAmount(ocrResult.amount);
       filled++;
     }
-    if (ocrResult.date && !purchasedAt) {
+    if (ocrResult.date && !purchasedAtEditedRef.current) {
       setPurchasedAt(ocrResult.date);
       filled++;
     }
@@ -186,6 +190,7 @@ export default function ReceiptCreateForm() {
     setAmount('');
     setCategory('');
     setPurchasedAt(getLocalDateString());
+    purchasedAtEditedRef.current = false;
     setNotes('');
     setFile(null);
     if (filePreview) URL.revokeObjectURL(filePreview);
@@ -649,6 +654,7 @@ export default function ReceiptCreateForm() {
               required
               value={purchasedAt}
               onChange={(e) => {
+                purchasedAtEditedRef.current = true;
                 setPurchasedAt(e.target.value);
                 setFieldErrors((prev) => ({ ...prev, purchased_at: undefined }));
               }}
