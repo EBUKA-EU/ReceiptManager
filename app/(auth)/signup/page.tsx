@@ -57,6 +57,7 @@ export default function SignupPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [emailTaken, setEmailTaken] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -91,6 +92,7 @@ export default function SignupPage() {
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
+    setEmailTaken(false);
 
     if (!isPasswordStrong) {
       setErrorMessage('Password does not meet all security requirements.');
@@ -104,7 +106,7 @@ export default function SignupPage() {
 
     setIsSubmitting(true);
 
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: formData.email,
       password: formData.password,
       options: {
@@ -116,6 +118,14 @@ export default function SignupPage() {
     });
 
     setIsSubmitting(false);
+
+    // For an email that already has a confirmed account, Supabase reports success
+    // but sends no email and returns a user with no identities. With email
+    // confirmation turned off it returns the user_already_exists error instead.
+    if (error?.code === 'user_already_exists' || data?.user?.identities?.length === 0) {
+      setEmailTaken(true);
+      return;
+    }
 
     if (error) {
       setErrorMessage(error.message);
@@ -166,7 +176,10 @@ export default function SignupPage() {
               autoComplete="email"
               required
               value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              onChange={(e) => {
+                setFormData({ ...formData, email: e.target.value });
+                setEmailTaken(false);
+              }}
               className="mt-2 block w-full rounded-lg border border-border bg-background px-4 py-3 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               placeholder="you@example.com"
             />
@@ -242,6 +255,22 @@ export default function SignupPage() {
           {errorMessage && (
             <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               {errorMessage}
+            </p>
+          )}
+          {emailTaken && (
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              An account with this email already exists.{' '}
+              <Link href="/login" className="font-medium underline">
+                Log in
+              </Link>{' '}
+              or{' '}
+              <Link href="/forgot-password" className="font-medium underline">
+                reset your password
+              </Link>
+              .
             </p>
           )}
           {successMessage && (
