@@ -1,6 +1,9 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
+import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import { sanitizeStoredText, sanitizeStoredOptionalText } from '@/lib/security/sanitize';
+import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
@@ -295,12 +298,56 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         );
       }
 
+      const fileBuffer = Buffer.from(await replacementFile.arrayBuffer());
+
+      // A new file needs a new validation: the old result described the old
+      // file. While AI validation is off (config/ai.ts) it goes back to pending.
+      updates.validation_status = 'pending';
+      updates.validation_reason = null;
+      updates.validated_at = null;
+      updates.ai_extracted_data = {};
+
+      if (AI_RECEIPT_VALIDATION_ENABLED) {
+        try {
+          const validation = await validateReceiptFile(fileBuffer, replacementFile.type);
+
+          if (!validation.isValid) {
+            return jsonWithAuthCookies(
+              response,
+              {
+                error: 'Invalid Receipt',
+                message: `The uploaded file was rejected: ${validation.reason}`,
+                code: 'AI_VALIDATION_FAILED',
+              },
+              { status: 422 }
+            );
+          }
+
+          updates.validation_status = validation.status;
+          updates.validation_reason = validation.reason;
+          updates.validated_at = new Date().toISOString();
+          updates.ai_extracted_data = validation.extractedData;
+        } catch (aiError) {
+          console.error('AI validation failed for replacement file:', aiError);
+          return jsonWithAuthCookies(
+            response,
+            {
+              error: 'Validation Error',
+              message:
+                'We could not validate your receipt at this time. Please try again in a moment.',
+              code: 'AI_VALIDATION_UNAVAILABLE',
+            },
+            { status: 503 }
+          );
+        }
+      }
+
       const extension = getFileExtension(replacementFile.name, replacementFile.type);
       newReceiptPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
 
       const { error: uploadError } = await supabase.storage
         .from(RECEIPTS_BUCKET)
-        .upload(newReceiptPath, replacementFile, {
+        .upload(newReceiptPath, fileBuffer, {
           contentType: replacementFile.type,
           upsert: false,
         });
@@ -332,11 +379,16 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     }
 
     // Update only the target receipt owned by the current authenticated user.
-    const { data: updatedReceipt, error } = await supabase
+    // Replacing the file also resets validation, which the database only
+    // accepts from the service role; the id, owner and not-deleted filters
+    // below keep that write to this user's own live receipt.
+    const writeClient = replacementFile ? createServiceRoleClient() : supabase;
+    const { data: updatedReceipt, error } = await writeClient
       .from('receipts')
       .update(updates)
       .eq('id', receiptId)
       .eq('user_id', user.id)
+      .is('deleted_at', null)
       .select('id, merchant_name, amount, category, purchased_at, notes, currency')
       .maybeSingle();
 
