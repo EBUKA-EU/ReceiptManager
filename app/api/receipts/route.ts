@@ -552,7 +552,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: receipt, error: insertError } = await supabase
+    // Insert with the service role: the database resets validation fields on
+    // inserts made with a user's session, so only the server can record the
+    // AI result. user_id comes from the verified session above.
+    const { data: receipt, error: insertError } = await createServiceRoleClient()
       .from('receipts')
       .insert({
         user_id: user.id,

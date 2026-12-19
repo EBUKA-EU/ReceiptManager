@@ -37,14 +37,15 @@ function fakeClient() {
       if (table === 'profiles') {
         return query(() => ({ data: { full_name: 'Test User', role: 'user' }, error: null }));
       }
-      // receipts: the cooldown lookup uses maybeSingle, the insert uses single.
+      // receipts: only the cooldown lookup runs with the user's session. The
+      // insert goes through the service role client (mocked below).
       const builder = query(() => ({
         data: state.lastReceiptCreatedAt ? { created_at: state.lastReceiptCreatedAt } : null,
         error: null,
       }));
-      builder.insert = () => ({
-        select: () => ({ single: () => state.insert() }),
-      });
+      builder.insert = () => {
+        throw new Error('receipts must be inserted with the service role client');
+      };
       return builder;
     },
     storage: {
@@ -70,7 +71,16 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 
 vi.mock('@/lib/supabase/admin', () => ({
-  createServiceRoleClient: () => ({ from: () => ({ insert: async () => ({ error: null }) }) }),
+  // receipts: the create route inserts with the service role; other tables
+  // (audit_logs) only need a successful insert.
+  createServiceRoleClient: () => ({
+    from: (table: string) => ({
+      insert: () =>
+        table === 'receipts'
+          ? { select: () => ({ single: () => state.insert() }) }
+          : Promise.resolve({ error: null }),
+    }),
+  }),
 }));
 
 vi.mock('@/lib/ai/validate-receipt', () => ({ validateReceiptFile: vi.fn() }));
