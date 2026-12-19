@@ -265,7 +265,7 @@ export default function DashboardShell({
         {/* ---- Mobile marketing + dashboard drawer ---- */}
         <aside
           className={cn(
-            'fixed inset-y-0 left-0 z-50 w-full max-w-sm overflow-y-auto border-r border-border bg-gradient-to-b from-emerald-50 via-background to-slate-100 p-4 transition-transform duration-200 dark:from-emerald-950/40 dark:via-background dark:to-slate-950 md:hidden',
+            'fixed inset-y-0 left-0 z-50 w-full max-w-sm overflow-y-auto border-r border-border bg-background bg-linear-to-b from-emerald-50 via-background to-slate-100 p-4 transition-transform duration-200 dark:from-emerald-950/40 dark:via-background dark:to-slate-950 md:hidden',
             isMobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
           )}
           aria-label="Mobile navigation drawer"
@@ -362,7 +362,7 @@ export default function DashboardShell({
 
         {/* ---- Mobile account overlay ---- */}
         {isMobileAccountOpen && (
-          <section className="fixed inset-0 z-50 overflow-y-auto bg-gradient-to-b from-emerald-50 via-background to-slate-100 p-4 dark:from-emerald-950/40 dark:via-background dark:to-slate-950 md:hidden">
+          <section className="fixed inset-0 z-50 overflow-y-auto bg-background bg-linear-to-b from-emerald-50 via-background to-slate-100 p-4 dark:from-emerald-950/40 dark:via-background dark:to-slate-950 md:hidden">
             <div className="mx-auto max-w-sm">
               <div className="flex items-center justify-between pb-6">
                 <button
