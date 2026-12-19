@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 
 type TeamMember = {
   id: string;
-  user_id: string;
+  user_id: string | null;
   display_name: string;
   title: string;
   bio: string | null;
