@@ -1,4 +1,5 @@
 import Tesseract from 'tesseract.js';
+import { joinPdfTextItems } from '@/lib/ocr/pdf-text';
 
 /**
  * Extracts raw text from an uploaded receipt file (image or PDF) entirely
@@ -80,7 +81,7 @@ async function extractTextFromPdf(
     const page = await pdf.getPage(1);
     const textContent = await page.getTextContent();
     onProgress?.(100);
-    return textContent.items.map((item) => ('str' in item ? item.str : '')).join(' ');
+    return joinPdfTextItems(textContent.items);
   } finally {
     await pdf.destroy();
   }
