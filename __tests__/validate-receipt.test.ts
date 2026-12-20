@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BedrockNotConfiguredError } from '@/lib/ai/bedrock';
+import { BedrockDailyQuotaError, BedrockNotConfiguredError } from '@/lib/ai/bedrock';
 import { MAX_RECEIPT_PDF_PAGES, validateReceiptFile } from '@/lib/ai/validate-receipt';
 
 // The real AI SDK and Bedrock provider run here; only the network is faked.
@@ -124,6 +124,23 @@ describe('validateReceiptFile', () => {
     expect(broken.reason).toContain('could not be opened');
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('reports a used-up daily limit once, as an error and not a rejection', async () => {
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            message: 'Too many tokens per day, please wait before trying again.',
+          }),
+          { status: 429, headers: { 'content-type': 'application/json' } }
+        )
+    );
+
+    await expect(validateReceiptFile(PNG, 'image/png')).rejects.toBeInstanceOf(
+      BedrockDailyQuotaError
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('reports missing keys without making a request', async () => {

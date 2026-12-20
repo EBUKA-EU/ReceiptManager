@@ -39,6 +39,9 @@ const vite = await createViteServer({
   optimizeDeps: { noDiscovery: true },
 });
 
+// Errors are counted apart from rejections: those files were never judged.
+const totals = { accepted: 0, rejected: 0, errors: 0 };
+
 try {
   const { validateReceiptFile } = await vite.ssrLoadModule('/lib/ai/validate-receipt.ts');
 
@@ -52,13 +55,26 @@ try {
       console.log(
         `\n${result.isValid ? 'ACCEPTED' : 'REJECTED'}  ${name}  (${Date.now() - started} ms)`
       );
+      totals[result.isValid ? 'accepted' : 'rejected'] += 1;
       console.log(`  Reason: ${result.reason}`);
       if (result.isValid) console.log(`  Found:  ${JSON.stringify(result.extractedData)}`);
     } catch (error) {
-      console.log(`\nERROR     ${name}\n  ${error.message}`);
+      totals.errors += 1;
+      console.log(`\nERROR     ${name}  (not checked)\n  ${error.message}`);
       if (error.name === 'BedrockNotConfiguredError') break;
+      if (error.name === 'BedrockDailyQuotaError') {
+        console.log('\nStopped: every other file would fail the same way.');
+        console.log('Check Service Quotas > Amazon Bedrock > "tokens per day" in the AWS console.');
+        break;
+      }
     }
   }
 } finally {
   await vite.close();
 }
+
+const skipped = files.length - totals.accepted - totals.rejected - totals.errors;
+console.log(
+  `\n${totals.accepted} accepted, ${totals.rejected} rejected, ${totals.errors} errors, ${skipped} skipped`
+);
+if (totals.errors > 0) process.exitCode = 1;

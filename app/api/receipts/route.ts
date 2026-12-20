@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
-import { BedrockNotConfiguredError } from '@/lib/ai/bedrock';
+import { BedrockDailyQuotaError, BedrockNotConfiguredError } from '@/lib/ai/bedrock';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
 import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
@@ -499,8 +499,8 @@ export async function POST(request: NextRequest) {
 
     // -----------------------------------------------------------------------
     // AI Validation — run BEFORE uploading to storage so invalid files never
-    // reach the bucket. If the AI service is unavailable, the upload is still
-    // allowed with a 'pending' validation status.
+    // reach the bucket. If the AI service fails, the upload is refused with a
+    // 503 and the file is never marked invalid.
     // -----------------------------------------------------------------------
     let validationStatus: 'pending' | 'valid' | 'invalid' = 'pending';
     let validationReason: string | null = null;
@@ -548,6 +548,8 @@ export async function POST(request: NextRequest) {
           await refundAiCheck(user.id);
         } else {
           console.error('AI validation failed:', aiError);
+          // Our AWS limit, not a bad file: do not count it against the user.
+          if (aiError instanceof BedrockDailyQuotaError) await refundAiCheck(user.id);
           return jsonWithAuthCookies(
             response,
             {

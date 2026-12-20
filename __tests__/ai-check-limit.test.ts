@@ -56,6 +56,7 @@ vi.mock('@/lib/supabase/admin', () => ({
 
 import { POST } from '@/app/api/receipts/route';
 import { PATCH } from '@/app/api/receipts/[receiptId]/route';
+import { BedrockDailyQuotaError } from '@/lib/ai/bedrock';
 import { consumeAiCheck, FAILED_AI_CHECK_MAX } from '@/lib/security/rate-limit';
 import { resetLocalRateLimitsForTests } from '@/lib/security/shared-rate-limit';
 
@@ -93,6 +94,27 @@ describe('failed AI check limit', () => {
     validateReceiptFile.mockRejectedValue(new Error('model error'));
     for (let i = 0; i < FAILED_AI_CHECK_MAX; i += 1) expect((await upload()).status).toBe(503);
     expect((await upload()).status).toBe(429);
+  });
+
+  it('does not count our own AWS daily limit against the user', async () => {
+    validateReceiptFile.mockRejectedValue(new BedrockDailyQuotaError(null));
+    for (let i = 0; i < FAILED_AI_CHECK_MAX + 2; i += 1) {
+      const refused = await upload();
+      expect(refused.status).toBe(503);
+      expect((await refused.json()).code).toBe('AI_VALIDATION_UNAVAILABLE');
+    }
+
+    for (let i = 0; i < FAILED_AI_CHECK_MAX - 1; i += 1) await consumeAiCheck('user-1');
+    const replace = () =>
+      PATCH(
+        new NextRequest('https://app.example.com/api/receipts/r1', {
+          method: 'PATCH',
+          body: form(),
+        }),
+        { params: Promise.resolve({ receiptId: 'r1' }) }
+      );
+    expect((await replace()).status).toBe(503);
+    expect((await replace()).status).toBe(503);
   });
 
   it('does not count files that pass', async () => {

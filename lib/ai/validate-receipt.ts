@@ -1,7 +1,7 @@
 import { generateObject } from 'ai';
 import { z } from 'zod';
 import { RECEIPT_CHECK_MODEL } from '@/config/ai';
-import { createBedrockClient } from '@/lib/ai/bedrock';
+import { createBedrockModel } from '@/lib/ai/bedrock';
 import type { ReceiptAiExtractedData, ReceiptValidationStatus } from '@/lib/supabase/types';
 
 /**
@@ -151,7 +151,7 @@ export async function validateReceiptFile(
   fileBuffer: Buffer,
   mimeType: string
 ): Promise<ReceiptValidationResult> {
-  const bedrock = createBedrockClient();
+  const model = createBedrockModel(RECEIPT_CHECK_MODEL);
   const isPdf = mimeType === 'application/pdf';
 
   if (isPdf) {
@@ -171,7 +171,7 @@ export async function validateReceiptFile(
   }
 
   const { object } = await generateObject({
-    model: bedrock(RECEIPT_CHECK_MODEL),
+    model,
     schema: ReceiptValidationSchema,
     system: VALIDATION_SYSTEM_PROMPT,
     temperature: 0,

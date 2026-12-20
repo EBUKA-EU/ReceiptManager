@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
+import { BedrockDailyQuotaError } from '@/lib/ai/bedrock';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import {
   aiCheckLimitBody,
@@ -384,6 +385,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           updates.ai_extracted_data = validation.extractedData;
         } catch (aiError) {
           console.error('AI validation failed for replacement file:', aiError);
+          // Our AWS limit, not a bad file: do not count it against the user.
+          if (aiError instanceof BedrockDailyQuotaError) await refundAiCheck(user.id);
           return jsonWithAuthCookies(
             response,
             {
