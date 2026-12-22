@@ -8,7 +8,7 @@ CI/CD catches problems early, ensures code quality, and reduces the risk of depl
 
 ## What's Already Configured
 
-This project includes two GitHub Actions workflows:
+This project includes one GitHub Actions workflow:
 
 ### 1. CI Workflow (`.github/workflows/ci.yml`)
 
@@ -22,26 +22,9 @@ Runs on every push and pull request to `main`. It performs:
 | Build      | `pnpm build`        | Project compiles successfully        |
 | Tests      | `pnpm test run`     | All tests pass                       |
 
-### 2. Check for Linked Issue (`.github/workflows/check-for-link-to-issue.yml`)
+### Team workflows (removed)
 
-Runs on every pull request (`opened`, `synchronize`, `reopened`, `edited`). It enforces that:
-
-- The PR body contains a **reference to a GitHub issue** (e.g., `#42`).
-- The PR body includes a **valid close keyword** before the issue reference.
-
-**Approved close keywords:** `close`, `closes`, `closed`, `fix`, `fixes`, `fixed`, `resolve`, `resolves`, `resolved`.
-
-**Valid examples in a PR description:**
-
-```
-Closes #42
-Fixes #15
-Resolves #108
-```
-
-If the PR body does not contain both a linked issue and a close keyword, this check will **fail** and the PR cannot be merged.
-
-**Why this matters:** Linking every PR to an issue ensures traceability between work items on the project board and the code changes that implement them. Using close keywords means the issue is automatically closed when the PR is merged, keeping the project board accurate without manual cleanup.
+During the group project, two more workflows checked that every pull request linked an issue and requested reviews from teammates. They were removed when the project moved to a single-maintainer repository.
 
 ## Student Requirements
 
