@@ -3,7 +3,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
 import { isAiServiceUnavailable } from '@/lib/ai/bedrock';
 import { describeCheckFailure, logReceiptCheck } from '@/lib/ai/receipt-check-log';
-import { validateReceiptFile } from '@/lib/ai/validate-receipt';
+import { shortReason, validateReceiptFile } from '@/lib/ai/validate-receipt';
 import {
   aiCheckLimitBody,
   consumeAiCheck,
@@ -380,7 +380,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
               response,
               {
                 error: 'Invalid Receipt',
-                message: `The uploaded file was rejected: ${validation.reason}`,
+                message: `This file was not accepted. ${shortReason(validation.reason)}`,
                 code: 'AI_VALIDATION_FAILED',
               },
               { status: 422 }

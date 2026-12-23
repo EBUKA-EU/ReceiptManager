@@ -40,7 +40,7 @@ const ReceiptValidationSchema = z.object({
   reason: z
     .string()
     .describe(
-      'A brief explanation. If invalid, describe why (e.g. "This appears to be a personal photo, not a receipt"). If valid, confirm what indicators were found.'
+      'One short sentence of at most 20 words, shown to the user. If invalid, say what the file is and why it is not a receipt (e.g. "This is a meeting agenda, not a receipt."). If valid, name the shop and confirm payment (e.g. "Paid receipt from Corner Bakery.").'
     ),
   merchant_name: z
     .string()
@@ -137,7 +137,21 @@ INVALID documents (always reject):
 STEP 3 — EXTRACT DATA
 If valid, extract: merchant/payee name, total amount paid (as a number), currency code, and transaction date (YYYY-MM-DD).
 
-Be strict. When genuinely unsure, prefer INVALID over VALID.`;
+Be strict. When genuinely unsure, prefer INVALID over VALID.
+
+Keep the reason to one short, plain sentence: the user reads it.`;
+
+/** Longest reason shown to the user; the full reason is kept in the check log. */
+const USER_REASON_MAX_LENGTH = 160;
+
+/** The model's reason cut to its first sentence, for messages shown to users. */
+export function shortReason(reason: string): string {
+  const text = reason.trim().replace(/\s+/g, ' ');
+  const firstSentence = text.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? text;
+  return firstSentence.length > USER_REASON_MAX_LENGTH
+    ? `${firstSentence.slice(0, USER_REASON_MAX_LENGTH - 3).trimEnd()}...`
+    : firstSentence;
+}
 
 function rejected(reason: string): ReceiptValidationResult {
   return { isValid: false, status: 'invalid', reason, extractedData: {} };

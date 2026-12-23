@@ -8,7 +8,8 @@ const ACCEPTED = { isValid: true, status: 'valid', reason: 'ok', extractedData: 
 
 vi.mock('@/config/ai', () => ({ AI_RECEIPT_VALIDATION_ENABLED: true }));
 
-vi.mock('@/lib/ai/validate-receipt', () => ({
+vi.mock('@/lib/ai/validate-receipt', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ai/validate-receipt')>()),
   validateReceiptFile: (...args: unknown[]) => validateReceiptFile(...args),
 }));
 
@@ -87,8 +88,17 @@ beforeEach(() => {
 
 describe('AI check log', () => {
   it('records rejected files with the reason', async () => {
+    validateReceiptFile.mockResolvedValue({
+      ...REJECTED,
+      reason: 'This is a meeting agenda, not a receipt. It has times and topics only.',
+    });
+    const refused = await upload();
+    expect(refused.status).toBe(422);
+    expect((await refused.json()).message).toBe(
+      'This file was not accepted. This is a meeting agenda, not a receipt.'
+    );
     validateReceiptFile.mockResolvedValue(REJECTED);
-    expect((await upload()).status).toBe(422);
+    await upload();
     expect(logReceiptCheck).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'upload', outcome: 'invalid', reason: 'not a receipt' })
     );

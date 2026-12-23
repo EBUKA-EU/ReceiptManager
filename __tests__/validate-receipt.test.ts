@@ -6,7 +6,7 @@ import {
   BedrockNotConfiguredError,
   isAiServiceUnavailable,
 } from '@/lib/ai/bedrock';
-import { MAX_RECEIPT_PDF_PAGES, validateReceiptFile } from '@/lib/ai/validate-receipt';
+import { MAX_RECEIPT_PDF_PAGES, shortReason, validateReceiptFile } from '@/lib/ai/validate-receipt';
 
 // The real AI SDK and Bedrock provider run here; only the network is faked.
 const fetchMock = vi.fn();
@@ -185,5 +185,22 @@ describe('isAiServiceUnavailable', () => {
   it('does not excuse problems with the request or the model answer', () => {
     expect(isAiServiceUnavailable(apiError(400))).toBe(false);
     expect(isAiServiceUnavailable(new Error('No object generated'))).toBe(false);
+  });
+});
+
+describe('shortReason', () => {
+  it('keeps only the first sentence', () => {
+    expect(
+      shortReason(
+        'This is a repair quote, not a receipt. It states "No payment received". There is no payment.'
+      )
+    ).toBe('This is a repair quote, not a receipt.');
+  });
+
+  it('keeps decimals and caps very long text', () => {
+    expect(shortReason('Paid 12.50 at Corner Bakery.')).toBe('Paid 12.50 at Corner Bakery.');
+    const long = shortReason('word '.repeat(100));
+    expect(long.length).toBeLessThanOrEqual(160);
+    expect(long.endsWith('...')).toBe(true);
   });
 });
