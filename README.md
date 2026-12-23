@@ -1,47 +1,103 @@
 # ReceiptManager
 
-> **Track, organize, and manage your receipts in one place.**
+> **Track, organize, and export your receipts in one place, with an AI check that every upload is a real receipt.**
 
-A Next.js app for storing and organizing receipts. Simplify expenses and stay on top of spending with a clean dashboard and easy categorization.
+<!-- Add the live link here, e.g. **Live demo:** https://your-app.vercel.app -->
+<!-- Add 2–3 screenshots here, e.g. ![Dashboard](docs/images/dashboard.png) -->
 
-**👉 Start here: [SETUP.md](SETUP.md)** — Complete the first-run setup before doing anything else.
+ReceiptManager is a full-stack web app for storing and organizing receipts. Users upload a photo or PDF, the app reads it, checks with AI that it is a genuine proof of payment, and keeps it in private storage, ready to search, filter and export.
 
-If you are using Supabase as your backend provider, follow:
-**[docs/supabase-setup.md](docs/supabase-setup.md)**.
+## Features
+
+**For users**
+
+- Upload JPG, PNG or PDF receipts; text is read in the browser (OCR) to fill in the form
+- AI check with Amazon Nova 2 Lite: real receipts are accepted, anything else is rejected with the reason
+- Receipts are saved as "not checked" if the AI service is unavailable, so uploads never stop
+- Search, filter by category and browse with infinite scroll
+- Pro: export a PDF report or Excel sheet by date range and category
+- Profile, avatar, data export and full account deletion
+- Light and dark mode, responsive down to small phones
+
+**For admins and the owner**
+
+- Role-based access (user, admin, owner) enforced in the database with row level security
+- Receipt moderation with soft delete and restore, plus an audit log of every admin action
+- Contact messages inbox
+- Owner tools: grant or revoke admin, and grant Pro to testers without Stripe
+
+**Behind the scenes**
+
+- Free plan monthly limit, upload cooldowns and in-flight locks, shared through the database
+- Rate limits on file replacements, failed AI checks, chat and the contact form
+- Every AI check (accepted, rejected or failed) logged for 90 days for review
+- Session inactivity timeouts, strict security headers and sanitized input
+- Stripe subscription checkout, webhooks and cancellation (checkout is switched off until the business is registered)
+
+## Tech Stack
+
+| Area      | Technology                                                            |
+| --------- | --------------------------------------------------------------------- |
+| Framework | Next.js 16 (App Router, Server Components, Route Handlers), React 19  |
+| Language  | TypeScript                                                            |
+| Styling   | Tailwind CSS 4, Radix UI, Lucide icons                                |
+| Database  | Supabase (Postgres, Auth, Storage, row level security)                |
+| AI        | Amazon Bedrock (Nova 2 Lite) through the Vercel AI SDK                |
+| OCR       | Tesseract.js and PDF.js in the browser                                |
+| Payments  | Stripe (Checkout, webhooks)                                           |
+| Exports   | ExcelJS and a hand-built PDF report                                   |
+| Testing   | Vitest and Testing Library                                            |
+| Quality   | ESLint, Prettier, Husky, Commitlint, GitHub Actions CI                |
+| Hosting   | Vercel                                                                |
+
+## Project Background
+
+ReceiptManager started as a team project in a Full Stack Application Development program, built with Agile sprints, issues and peer-reviewed pull requests. It is now maintained by [EBUKA-EU](https://github.com/EBUKA-EU), who has since added a full security and bug audit, shared database rate limits, the Amazon Bedrock receipt check, category exports, owner plan management and CI that runs the tests and build on every push.
 
 ## Prerequisites
 
 | Tool    | Version  | Check Command    |
 | ------- | -------- | ---------------- |
 | Node.js | ≥ 20.0.0 | `node --version` |
-| pnpm    | ≥ 9.0.0  | `pnpm --version` |
+| pnpm    | ≥ 10.0.0 | `pnpm --version` |
 | Git     | Latest   | `git --version`  |
 
 ## Getting Started
 
 ```bash
 # 1. Clone the repository
-git clone [your-repo-url]
-cd [your-repo-name]
+git clone https://github.com/EBUKA-EU/ReceiptManager.git
+cd ReceiptManager
 
 # 2. Install dependencies
 pnpm install
 
-# 3. Copy environment variables
+# 3. Copy environment variables, then fill them in
 cp .env.example .env.local
 
 # 4. Start the development server
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to see your app.
+Open [http://localhost:3000](http://localhost:3000) to see your app. Set up the database with [docs/supabase-setup.md](docs/supabase-setup.md) and run the SQL files in [supabase/migrations](supabase/migrations) in date order.
+
+**Environment variables** (see [.env.example](.env.example) for all of them):
+
+| Variable                                                     | Needed for                     |
+| ------------------------------------------------------------ | ------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`  | Everything                     |
+| `SUPABASE_SERVICE_ROLE_KEY`                                  | Server-side admin work         |
+| `BEDROCK_ACCESS_KEY_ID`, `BEDROCK_SECRET_ACCESS_KEY`         | AI receipt check (optional)    |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_PRO` | Pro checkout (optional) |
+
+Without the Bedrock keys, uploads still work and receipts are saved as not checked. Run `node scripts/check-receipts.mjs path/to/folder` to try the AI check on your own files.
 
 ## Project Structure
 
 ```
 ├── app/                    # Next.js App Router pages and layouts
-│   ├── (admin)/            # Admin route group (protected — you implement)
-│   ├── (auth)/             # Auth pages: login, signup (you implement logic)
+│   ├── (admin)/            # Admin and owner pages (protected)
+│   ├── (auth)/             # Login, signup and password reset
 │   ├── (dashboard)/        # Dashboard route group
 │   ├── (marketing)/        # Public pages: landing, pricing, about, contact
 │   ├── api/                # API routes (Route Handlers)
@@ -51,10 +107,10 @@ Open [http://localhost:3000](http://localhost:3000) to see your app.
 │   ├── loading.tsx         # Global loading state
 │   └── not-found.tsx       # 404 page
 ├── components/             # Reusable React components
-│   ├── layout/             # Navbar, Footer
-│   └── ui/                 # UI components (add shadcn/ui or your own)
 ├── hooks/                  # Custom React hooks
-├── lib/                    # Utility functions and shared logic
+├── lib/                    # Server logic: AI, billing, security, Supabase, exports
+├── supabase/migrations/    # Database schema, policies and functions (SQL)
+├── scripts/                # Helper scripts, e.g. the AI receipt tester
 ├── types/                  # TypeScript type definitions
 ├── public/                 # Static assets (images, fonts, etc.)
 ├── docs/                   # Project documentation (21 guides)
@@ -71,29 +127,14 @@ Open [http://localhost:3000](http://localhost:3000) to see your app.
 | `pnpm dev`           | `next dev --turbopack`  | Start dev server with Turbopack |
 | `pnpm build`         | `next build`            | Create production build         |
 | `pnpm start`         | `next start`            | Start production server         |
-| `pnpm lint`          | `next lint`             | Run ESLint                      |
-| `pnpm lint:fix`      | `next lint --fix`       | Run ESLint and auto-fix issues  |
+| `pnpm lint`          | `eslint .`              | Run ESLint                      |
+| `pnpm lint:fix`      | `eslint . --fix`        | Run ESLint and auto-fix issues  |
 | `pnpm format`        | `prettier --write .`    | Format all files with Prettier  |
 | `pnpm format:check`  | `prettier --check .`    | Check formatting (used in CI)   |
 | `pnpm type-check`    | `tsc --noEmit`          | Check TypeScript types          |
 | `pnpm test`          | `vitest`                | Run tests in watch mode         |
 | `pnpm test:ui`       | `vitest --ui`           | Run tests with browser UI       |
 | `pnpm test:coverage` | `vitest run --coverage` | Run tests with coverage report  |
-
-## Tech Stack
-
-| Technology      | Purpose           | Why It's Here                             |
-| --------------- | ----------------- | ----------------------------------------- |
-| Next.js 16      | React framework   | App Router, Server Components, API routes |
-| React 19        | UI library        | Component-based UI development            |
-| TypeScript      | Type safety       | Catch errors before runtime               |
-| Tailwind CSS 4  | Styling           | Utility-first CSS, fast to iterate        |
-| ESLint          | Code linting      | Consistent code quality                   |
-| Prettier        | Code formatting   | Consistent code style                     |
-| Husky           | Git hooks         | Automated checks on commit                |
-| Commitlint      | Commit messages   | Enforced conventional commit format       |
-| Vitest          | Testing           | Fast, modern test runner                  |
-| Testing Library | Component testing | Test components like users use them       |
 
 ## Documentation Index
 
@@ -119,7 +160,7 @@ Open [http://localhost:3000](http://localhost:3000) to see your app.
 | [docs/ci-cd-requirements.md](docs/ci-cd-requirements.md)   | CI/CD pipeline explanation                        |
 | [docs/devcontainer.md](docs/devcontainer.md)               | Dev Container setup guide                         |
 | [docs/ai-usage-policy.md](docs/ai-usage-policy.md)         | AI tool policy and team agreement                 |
-| [docs/ai-features.md](docs/ai-features.md)                 | Implementing AI features (OpenRouter + Vercel AI) |
+| [docs/ai-features.md](docs/ai-features.md)                 | Implementing AI features with the Vercel AI SDK   |
 | [docs/payments.md](docs/payments.md)                       | Payment integration guide (Stripe)                |
 | [docs/supabase-setup.md](docs/supabase-setup.md)           | Supabase project, auth, and database setup guide  |
 | [docs/supabase-session-config.md](docs/supabase-session-config.md) | Supabase session and JWT lifetime configuration (#36) |
@@ -130,8 +171,8 @@ Open [http://localhost:3000](http://localhost:3000) to see your app.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for team workflow, branching conventions, and commit message format.
+This is now a single-maintainer project. [CONTRIBUTING.md](CONTRIBUTING.md) describes the workflow the team used during the program.
 
 ## License
 
-This project is for educational purposes as part of a college-level web development course.
+This project began as coursework in a college-level web development program and is shared for educational and portfolio purposes.
