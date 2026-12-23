@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
 import { isAiServiceUnavailable } from '@/lib/ai/bedrock';
+import { describeCheckFailure, logReceiptCheck } from '@/lib/ai/receipt-check-log';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import {
   aiCheckLimitBody,
@@ -364,6 +365,15 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
         try {
           const validation = await validateReceiptFile(fileBuffer, replacementFile.type);
+          await logReceiptCheck({
+            userId: user.id,
+            receiptId,
+            kind: 'replacement',
+            outcome: validation.status === 'valid' ? 'valid' : 'invalid',
+            reason: validation.reason,
+            extractedData: validation.extractedData,
+            fileType: replacementFile.type,
+          });
 
           if (!validation.isValid) {
             return jsonWithAuthCookies(
@@ -384,6 +394,14 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           updates.validated_at = new Date().toISOString();
           updates.ai_extracted_data = validation.extractedData;
         } catch (aiError) {
+          await logReceiptCheck({
+            userId: user.id,
+            receiptId,
+            kind: 'replacement',
+            outcome: isAiServiceUnavailable(aiError) ? 'unavailable' : 'error',
+            reason: describeCheckFailure(aiError),
+            fileType: replacementFile.type,
+          });
           if (isAiServiceUnavailable(aiError)) {
             // AWS unavailable: keep the replacement and leave it 'pending'
             // (set above). Not the user's fault, so not counted against them.

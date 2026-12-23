@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { isAiServiceUnavailable } from '@/lib/ai/bedrock';
+import { describeCheckFailure, logReceiptCheck } from '@/lib/ai/receipt-check-log';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
 import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
@@ -507,6 +508,8 @@ export async function POST(request: NextRequest) {
     let validatedAt: string | null = null;
     let aiExtractedData: ReceiptAiExtractedData = {};
     let aiCheckSkipped = false;
+    // Logged once the receipt is saved, so the log can point to it.
+    let checkToLog: { outcome: 'valid' | 'unavailable'; reason: string } | null = null;
 
     // While AI validation is switched off (see config/ai.ts), uploads are
     // accepted and stay 'pending'.
@@ -528,6 +531,14 @@ export async function POST(request: NextRequest) {
         aiExtractedData = validation.extractedData;
 
         if (!validation.isValid) {
+          await logReceiptCheck({
+            userId: user.id,
+            kind: 'upload',
+            outcome: 'invalid',
+            reason: validation.reason,
+            extractedData: validation.extractedData,
+            fileType: candidateFile.type,
+          });
           return jsonWithAuthCookies(
             response,
             {
@@ -539,6 +550,7 @@ export async function POST(request: NextRequest) {
           );
         }
 
+        checkToLog = { outcome: 'valid', reason: validation.reason };
         await refundAiCheck(user.id);
       } catch (aiError) {
         // AWS unavailable (keys, limits, credits, outage): keep uploads working
@@ -547,9 +559,17 @@ export async function POST(request: NextRequest) {
         if (isAiServiceUnavailable(aiError)) {
           console.error('AI validation unavailable, saving as pending:', aiError);
           aiCheckSkipped = true;
+          checkToLog = { outcome: 'unavailable', reason: describeCheckFailure(aiError) };
           await refundAiCheck(user.id);
         } else {
           console.error('AI validation failed:', aiError);
+          await logReceiptCheck({
+            userId: user.id,
+            kind: 'upload',
+            outcome: 'error',
+            reason: describeCheckFailure(aiError),
+            fileType: candidateFile.type,
+          });
           return jsonWithAuthCookies(
             response,
             {
@@ -651,6 +671,17 @@ export async function POST(request: NextRequest) {
 
     // The saved receipt's created_at now starts the cooldown window.
     clearBlockedAttempts(user.id);
+
+    if (checkToLog) {
+      await logReceiptCheck({
+        userId: user.id,
+        receiptId: receipt.id,
+        kind: 'upload',
+        ...checkToLog,
+        extractedData: aiExtractedData,
+        fileType: candidateFile.type,
+      });
+    }
 
     return jsonWithAuthCookies(
       response,

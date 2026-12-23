@@ -36,6 +36,32 @@ export type BillingState = PlanType | 'cancelled';
 export interface Database {
   public: {
     Tables: {
+      receipt_checks: {
+        Row: {
+          id: string;
+          user_id: string;
+          receipt_id: string | null;
+          kind: 'upload' | 'replacement';
+          outcome: 'valid' | 'invalid' | 'unavailable' | 'error';
+          reason: string | null;
+          extracted_data: ReceiptAiExtractedData;
+          file_type: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          receipt_id?: string | null;
+          kind: 'upload' | 'replacement';
+          outcome: 'valid' | 'invalid' | 'unavailable' | 'error';
+          reason?: string | null;
+          extracted_data?: ReceiptAiExtractedData;
+          file_type?: string | null;
+          created_at?: string;
+        };
+        Update: never;
+        Relationships: [];
+      };
       audit_logs: {
         Row: {
           id: string;

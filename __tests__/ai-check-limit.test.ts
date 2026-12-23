@@ -12,6 +12,12 @@ vi.mock('@/lib/ai/validate-receipt', () => ({
   validateReceiptFile: (...args: unknown[]) => validateReceiptFile(...args),
 }));
 
+const logReceiptCheck = vi.fn();
+vi.mock('@/lib/ai/receipt-check-log', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ai/receipt-check-log')>()),
+  logReceiptCheck: (...args: unknown[]) => logReceiptCheck(...args),
+}));
+
 vi.mock('@/lib/supabase/env', () => ({
   supabaseUrl: 'https://example.supabase.co',
   supabaseAnonKey: 'anon-key',
@@ -75,7 +81,52 @@ const upload = () =>
 beforeEach(() => {
   resetLocalRateLimitsForTests();
   validateReceiptFile.mockReset();
+  logReceiptCheck.mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+describe('AI check log', () => {
+  it('records rejected files with the reason', async () => {
+    validateReceiptFile.mockResolvedValue(REJECTED);
+    expect((await upload()).status).toBe(422);
+    expect(logReceiptCheck).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'upload', outcome: 'invalid', reason: 'not a receipt' })
+    );
+  });
+
+  it('records accepted files against the saved receipt', async () => {
+    validateReceiptFile.mockResolvedValue(ACCEPTED);
+    expect((await upload()).status).toBe(201);
+    expect(logReceiptCheck).toHaveBeenCalledWith(
+      expect.objectContaining({ receiptId: 'r1', outcome: 'valid', reason: 'ok' })
+    );
+  });
+
+  it('records checks that could not run', async () => {
+    validateReceiptFile.mockRejectedValue(new BedrockDailyQuotaError(null));
+    expect((await upload()).status).toBe(201);
+    expect(logReceiptCheck).toHaveBeenCalledWith(
+      expect.objectContaining({ receiptId: 'r1', outcome: 'unavailable' })
+    );
+
+    validateReceiptFile.mockRejectedValue(new Error('model error'));
+    expect((await upload()).status).toBe(503);
+    expect(logReceiptCheck).toHaveBeenLastCalledWith(
+      expect.objectContaining({ outcome: 'error', reason: 'Error: model error' })
+    );
+  });
+
+  it('records file replacements', async () => {
+    validateReceiptFile.mockResolvedValue(REJECTED);
+    const replaced = await PATCH(
+      new NextRequest('https://app.example.com/api/receipts/r1', { method: 'PATCH', body: form() }),
+      { params: Promise.resolve({ receiptId: 'r1' }) }
+    );
+    expect(replaced.status).toBe(422);
+    expect(logReceiptCheck).toHaveBeenCalledWith(
+      expect.objectContaining({ receiptId: 'r1', kind: 'replacement', outcome: 'invalid' })
+    );
+  });
 });
 
 describe('failed AI check limit', () => {
