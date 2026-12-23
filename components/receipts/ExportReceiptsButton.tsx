@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
+import { RECEIPT_CATEGORIES } from '@/lib/receipts/categories';
 
 type Props = {
   isPro: boolean;
@@ -25,6 +26,8 @@ export default function ExportReceiptsButton({ isPro }: Props) {
   const [startDate, setStartDate] = useState(defaultStart);
   const [endDate, setEndDate] = useState(today);
   const [format, setFormat] = useState<'xlsx' | 'pdf'>('pdf');
+  // None ticked means every category.
+  const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,7 +69,9 @@ export default function ExportReceiptsButton({ isPro }: Props) {
     setLoading(true);
 
     try {
-      const url = `/api/receipts/export?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}&format=${format}`;
+      const params = new URLSearchParams({ startDate, endDate, format });
+      for (const category of categories) params.append('category', category);
+      const url = `/api/receipts/export?${params.toString()}`;
       const res = await fetch(url);
 
       if (!res.ok) {
@@ -172,6 +177,45 @@ export default function ExportReceiptsButton({ isPro }: Props) {
                 className="w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
               />
             </div>
+
+            <fieldset>
+              <div className="mb-1 flex items-center justify-between">
+                <legend className="text-xs text-muted-foreground">
+                  Categories{categories.length === 0 ? ' (all)' : ` (${categories.length})`}
+                </legend>
+                {categories.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCategories([])}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <div className="grid max-h-40 grid-cols-2 gap-x-2 gap-y-1 overflow-y-auto rounded-md border border-border p-2">
+                {RECEIPT_CATEGORIES.map((category) => (
+                  <label
+                    key={category}
+                    className="flex items-center gap-1.5 text-xs text-foreground"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={categories.includes(category)}
+                      onChange={(e) =>
+                        setCategories((current) =>
+                          e.target.checked
+                            ? [...current, category]
+                            : current.filter((value) => value !== category)
+                        )
+                      }
+                      className="h-3.5 w-3.5 accent-primary"
+                    />
+                    {category}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
             {error && <p className="text-xs text-destructive">{error}</p>}
 

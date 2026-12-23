@@ -3,6 +3,7 @@ import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { resolveUserEntitlements } from '@/lib/billing/entitlements';
 import { buildReceiptReportPdf } from '@/lib/exports/receipt-report-pdf';
+import { describeCategoryFilter, parseCategoryFilter } from '@/lib/receipts/categories';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import type { Database } from '@/lib/supabase/types';
@@ -56,12 +57,14 @@ function parseYMD(value: string): Date | null {
  * GET /api/receipts/export
  *
  * Downloads an XLSX or PDF file of the authenticated user's receipts within the
- * requested date range. Only accessible to pro and enterprise plan users.
+ * requested date range, optionally limited to some categories. Only accessible
+ * to pro and enterprise plan users.
  *
  * Query params:
  *   startDate - ISO 8601 date string (inclusive lower bound on purchased_at)
  *   endDate   - ISO 8601 date string (inclusive upper bound on purchased_at)
  *   format    - xlsx | pdf (defaults to xlsx)
+ *   category  - optional, repeatable; only receipts in these categories
  */
 export async function GET(request: NextRequest) {
   // Bootstrap auth client so session cookies can be refreshed.
@@ -120,23 +123,37 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  const categories = parseCategoryFilter(searchParams.getAll('category'));
+
+  if (!categories) {
+    return jsonWithAuthCookies(
+      authResponse,
+      { error: 'category must be one of the receipt categories.' },
+      { status: 400 }
+    );
+  }
+
   // Set endDate to end-of-day UTC so the upper bound is inclusive for the full day.
   endDate.setUTCHours(23, 59, 59, 999);
 
-  // --- Fetch user-owned receipts within date range (all of them, past the
-  //     API's 1000-row limit) ---
-  const { data: receipts, error: dbError } = await fetchAllRows((from, to) =>
-    supabase
+  // --- Fetch user-owned receipts within date range and chosen categories
+  //     (all of them, past the API's 1000-row limit) ---
+  const { data: receipts, error: dbError } = await fetchAllRows((from, to) => {
+    let query = supabase
       .from('receipts')
       .select('id, merchant_name, category, amount, currency, purchased_at')
       .eq('user_id', user.id)
       .is('deleted_at', null)
       .gte('purchased_at', startDate.toISOString())
-      .lte('purchased_at', endDate.toISOString())
+      .lte('purchased_at', endDate.toISOString());
+
+    if (categories.length > 0) query = query.in('category', categories);
+
+    return query
       .order('purchased_at', { ascending: true })
       .order('id', { ascending: true })
-      .range(from, to)
-  );
+      .range(from, to);
+  });
 
   if (dbError) {
     console.error('Receipt export DB error:', dbError);
@@ -154,6 +171,7 @@ export async function GET(request: NextRequest) {
     const pdfBuffer = buildReceiptReportPdf({
       startDate: startDateParam,
       endDate: endDateParam,
+      categories,
       receipts: receipts ?? [],
     });
 
@@ -204,6 +222,12 @@ export async function GET(request: NextRequest) {
   subtitleRow.getCell(1).alignment = { horizontal: 'center' };
   sheet.mergeCells('A2:E2');
   subtitleRow.commit();
+
+  const categoryRow = sheet.addRow([`Categories: ${describeCategoryFilter(categories)}`]);
+  categoryRow.font = { italic: true, size: 11 };
+  categoryRow.getCell(1).alignment = { horizontal: 'center' };
+  sheet.mergeCells('A3:E3');
+  categoryRow.commit();
 
   // Blank spacer between the heading and the column headers.
   sheet.addRow([]);

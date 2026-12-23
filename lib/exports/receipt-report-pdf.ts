@@ -1,3 +1,5 @@
+import { describeCategoryFilter } from '@/lib/receipts/categories';
+
 type ReceiptReportRow = {
   merchant_name: string;
   category: string | null;
@@ -147,6 +149,8 @@ function buildPageStream(args: {
   pageCount: number;
   rows: PreparedRow[];
   summaryLines: Array<{ label: string; value: string }>;
+  subtitle: string;
+  emptyMessage: string;
 }) {
   const commands: string[] = [];
   const contentWidth = PAGE_WIDTH - PAGE_MARGIN * 2;
@@ -164,15 +168,10 @@ function buildPageStream(args: {
     })
   );
   commands.push(
-    text(
-      PAGE_MARGIN,
-      PAGE_HEIGHT - 100,
-      'Tax-ready export for reimbursements, accounting, and internal review.',
-      {
-        size: 10,
-        color: '0.92 0.98 0.95',
-      }
-    )
+    text(PAGE_MARGIN, PAGE_HEIGHT - 100, args.subtitle, {
+      size: 10,
+      color: '0.92 0.98 0.95',
+    })
   );
 
   let cursorY = PAGE_HEIGHT - 170;
@@ -287,7 +286,7 @@ function buildPageStream(args: {
   if (args.rows.length === 0) {
     commands.push(rect(PAGE_MARGIN, rowY - 42, contentWidth, 42, BRAND.softAlt));
     commands.push(
-      text(PAGE_MARGIN + 16, rowY - 22, 'No receipts found in the selected date range.', {
+      text(PAGE_MARGIN + 16, rowY - 22, args.emptyMessage, {
         size: 11,
         color: BRAND.muted,
       })
@@ -310,11 +309,29 @@ function buildPageStream(args: {
   return commands.join('\n');
 }
 
+/** Longest category line that fits across the page header. */
+const SUBTITLE_MAX_LENGTH = 95;
+
 export function buildReceiptReportPdf(args: {
   startDate: string;
   endDate: string;
+  /** Categories the report is limited to; empty or missing means all. */
+  categories?: string[];
   receipts: ReceiptReportRow[];
 }) {
+  const categories = args.categories ?? [];
+  let subtitle = 'Tax-ready export for reimbursements, accounting, and internal review.';
+  if (categories.length > 0) {
+    subtitle = `Categories: ${describeCategoryFilter(categories)}`;
+    if (subtitle.length > SUBTITLE_MAX_LENGTH) {
+      subtitle = `${subtitle.slice(0, SUBTITLE_MAX_LENGTH - 3)}...`;
+    }
+  }
+  const emptyMessage =
+    categories.length > 0
+      ? 'No receipts found in the selected dates and categories.'
+      : 'No receipts found in the selected date range.';
+
   const totalsByCurrency = new Map<string, number>();
   args.receipts.forEach((receipt) => {
     totalsByCurrency.set(
@@ -337,6 +354,8 @@ export function buildReceiptReportPdf(args: {
       pageCount: pages.length,
       rows: pageRows,
       summaryLines,
+      subtitle,
+      emptyMessage,
     })
   );
 

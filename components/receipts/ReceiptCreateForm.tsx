@@ -7,6 +7,7 @@ import { useCallback, useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { useReceiptOcr } from '@/hooks/use-receipt-ocr';
+import { RECEIPT_CATEGORIES } from '@/lib/receipts/categories';
 
 const ReceiptPdfPreview = dynamic(() => import('@/components/receipts/ReceiptPdfPreview'), {
   ssr: false,
@@ -28,19 +29,6 @@ function getSafeInternalPath(path: unknown): string | null {
   if (!path.startsWith('/') || path.startsWith('//')) return null;
   return path;
 }
-
-const RECEIPT_CATEGORIES = [
-  'Food & Dining',
-  'Groceries',
-  'Transport',
-  'Shopping',
-  'Entertainment',
-  'Utilities',
-  'Healthcare',
-  'Travel',
-  'Education',
-  'Other',
-];
 
 type CreateReceiptResponse = {
   data?: {

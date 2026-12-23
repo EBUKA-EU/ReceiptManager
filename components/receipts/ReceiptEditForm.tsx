@@ -3,24 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { RECEIPT_CATEGORIES } from '@/lib/receipts/categories';
 
 const ACCEPTED_MIME_TYPES = ['image/jpeg', 'image/png', 'application/pdf'] as const;
 const ACCEPTED_FILES = 'image/jpeg, image/png, application/pdf';
 const MAX_FILE_SIZE_MB = 5;
-
-// Shared category options shown in the edit dropdown.
-const RECEIPT_CATEGORIES = [
-  'Food & Dining',
-  'Groceries',
-  'Transport',
-  'Shopping',
-  'Entertainment',
-  'Utilities',
-  'Healthcare',
-  'Travel',
-  'Education',
-  'Other',
-];
 
 type EditableReceipt = {
   id: string;
