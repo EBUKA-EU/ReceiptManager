@@ -9,6 +9,7 @@ import { getOwnerDashboardData } from '@/lib/dashboard/owner-queries';
 import AnalyticsCard from '@/components/dashboard/AnalyticsCard';
 import SectionCard from '@/components/dashboard/SectionCard';
 import EmptyState from '@/components/dashboard/EmptyState';
+import { formatMoney } from '@/lib/currency';
 
 export const metadata: Metadata = {
   title: 'Owner Dashboard',
@@ -20,10 +21,7 @@ export const metadata: Metadata = {
 };
 
 function formatCurrency(value: number) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format(value);
+  return formatMoney(value);
 }
 
 function formatRelativeTime(value: string) {

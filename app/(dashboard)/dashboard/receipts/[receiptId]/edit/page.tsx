@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import ReceiptEditForm from '@/components/receipts/ReceiptEditForm';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { formatMoney } from '@/lib/currency';
 
 type EditReceiptPageProps = {
   params: Promise<{
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: EditReceiptPageProps): Promis
   }
 
   const title = `Edit — ${receipt.merchant_name}`;
-  const description = `Edit receipt from ${receipt.merchant_name} (${new Intl.NumberFormat('en-US', { style: 'currency', currency: receipt.currency || 'USD' }).format(receipt.amount)}).`;
+  const description = `Edit receipt from ${receipt.merchant_name} (${formatMoney(receipt.amount, receipt.currency)}).`;
 
   return {
     title,

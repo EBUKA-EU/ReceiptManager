@@ -1,4 +1,5 @@
 import { describeCategoryFilter } from '@/lib/receipts/categories';
+import { formatMoney } from '@/lib/currency';
 
 type ReceiptReportRow = {
   merchant_name: string;
@@ -38,10 +39,7 @@ function formatDate(value: string) {
 }
 
 function formatAmount(amount: number, currency: string) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency || 'USD',
-  }).format(amount);
+  return formatMoney(amount, currency);
 }
 
 function wrapText(text: string, maxLength: number) {

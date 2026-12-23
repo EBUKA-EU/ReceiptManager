@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import ReceiptPdfPreviewClient from '@/components/receipts/ReceiptPdfPreviewClient';
+import { formatMoney } from '@/lib/currency';
 
 const RECEIPTS_BUCKET = 'receipts-private';
 
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: ReceiptDetailsPageProps): Pro
   }
 
   const title = `Receipt — ${receipt.merchant_name}`;
-  const description = `${receipt.merchant_name} receipt for ${new Intl.NumberFormat('en-US', { style: 'currency', currency: receipt.currency || 'USD' }).format(receipt.amount)} on ${receipt.purchased_at}.`;
+  const description = `${receipt.merchant_name} receipt for ${formatMoney(receipt.amount, receipt.currency)} on ${receipt.purchased_at}.`;
 
   return {
     title,
@@ -47,10 +48,7 @@ export async function generateMetadata({ params }: ReceiptDetailsPageProps): Pro
 }
 
 function formatAmount(amount: number, currency: string) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency || 'USD',
-  }).format(amount);
+  return formatMoney(amount, currency);
 }
 
 function formatDate(value: string) {

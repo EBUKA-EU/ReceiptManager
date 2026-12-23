@@ -12,6 +12,7 @@ import DashboardAssistantChatbot from '@/components/dashboard/DashboardAssistant
 import { AI_CHATBOTS_ENABLED } from '@/config/ai';
 import EmptyState from '@/components/dashboard/EmptyState';
 import SectionCard from '@/components/dashboard/SectionCard';
+import { formatMoney } from '@/lib/currency';
 
 export const metadata: Metadata = {
   title: 'Dashboard',
@@ -23,10 +24,7 @@ export const metadata: Metadata = {
 };
 
 function formatAmount(value: number, currency: string) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency || 'USD',
-  }).format(value);
+  return formatMoney(value, currency);
 }
 
 function formatRelativeTime(value: string) {

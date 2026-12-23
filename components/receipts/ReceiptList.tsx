@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { CalendarDays, Eye, PencilLine, ReceiptText, Tag, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatMoney } from '@/lib/currency';
 
 export type ReceiptListItem = {
   id: string;
@@ -24,10 +25,7 @@ type ReceiptListProps = {
 
 function formatAmount(amount: number, currency: string) {
   // Display amounts consistently using currency formatting.
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency || 'USD',
-  }).format(amount);
+  return formatMoney(amount, currency);
 }
 
 function formatPurchasedAt(value: string) {
@@ -186,7 +184,7 @@ export default function ReceiptList({
                         {receipt.category ?? 'Uncategorized'}
                       </td>
                       <td className="px-3 py-4 font-medium">
-                        {formatAmount(receipt.amount, receipt.currency || 'USD')}
+                        {formatAmount(receipt.amount, receipt.currency)}
                       </td>
                       <td className="px-3 py-4 text-right">
                         <div className="inline-flex items-center gap-2">
@@ -245,7 +243,7 @@ export default function ReceiptList({
                         {receipt.merchant_name}
                       </p>
                       <p className="mt-1 text-2xl font-bold tracking-tight text-foreground">
-                        {formatAmount(receipt.amount, receipt.currency || 'USD')}
+                        {formatAmount(receipt.amount, receipt.currency)}
                       </p>
                     </div>
 

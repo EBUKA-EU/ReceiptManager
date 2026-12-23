@@ -22,6 +22,7 @@ import {
 import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database, ReceiptAiExtractedData } from '@/lib/supabase/types';
+import { APP_CURRENCY } from '@/lib/currency';
 
 const RECEIPTS_BUCKET = 'receipts-private';
 const LIMIT_REACHED_NEXT_STEP = PRO_CHECKOUT_ENABLED
@@ -612,6 +613,7 @@ export async function POST(request: NextRequest) {
         user_id: user.id,
         merchant_name: merchantName,
         amount,
+        currency: APP_CURRENCY,
         category,
         notes,
         purchased_at: purchasedAtIso,

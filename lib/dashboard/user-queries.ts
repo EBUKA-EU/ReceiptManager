@@ -7,6 +7,7 @@ import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import type { Database } from '@/lib/supabase/types';
 import type { ReceiptListItem } from '@/components/receipts/ReceiptList';
 import { resolveUserEntitlements, isReceiptLimitReached } from '@/lib/billing/entitlements';
+import { APP_CURRENCY } from '@/lib/currency';
 
 export type UserDashboardMetrics = {
   totalReceipts: number;
@@ -147,15 +148,15 @@ export async function getUserDashboardData(
 
   // Determine primary currency by frequency
   const currencyCounts = receiptRows.reduce<Record<string, number>>((acc, receipt) => {
-    const c = receipt.currency || 'USD';
+    const c = receipt.currency || APP_CURRENCY;
     acc[c] = (acc[c] ?? 0) + 1;
     return acc;
   }, {});
   const primaryCurrency =
-    Object.entries(currencyCounts).sort(([, a], [, b]) => b - a)[0]?.[0] ?? 'USD';
+    Object.entries(currencyCounts).sort(([, a], [, b]) => b - a)[0]?.[0] ?? APP_CURRENCY;
 
   const primaryReceipts = receiptRows.filter(
-    (receipt) => (receipt.currency || 'USD') === primaryCurrency
+    (receipt) => (receipt.currency || APP_CURRENCY) === primaryCurrency
   );
   const receiptsInOtherCurrencies = receiptRows.length - primaryReceipts.length;
 

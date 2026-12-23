@@ -5,6 +5,7 @@ import { CalendarDays, RefreshCw, ReceiptText, Tag, Trash2, UserRound } from 'lu
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { formatMoney } from '@/lib/currency';
 
 export type ModerationReceipt = {
   id: string;
@@ -33,10 +34,7 @@ function getStatusClasses(deletedAt: string | null) {
 }
 
 function formatAmount(amount: number, currency: string) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency || 'USD',
-  }).format(amount);
+  return formatMoney(amount, currency);
 }
 
 function formatDate(value: string) {

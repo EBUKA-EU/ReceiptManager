@@ -13,6 +13,7 @@ const state = {
   lastReceiptCreatedAt: null as string | null,
   upload: vi.fn<() => Promise<Result>>(),
   insert: vi.fn<() => Promise<Result>>(),
+  inserted: null as Record<string, unknown> | null,
 };
 
 /** A chainable query whose terminal calls resolve to `result`. */
@@ -75,9 +76,9 @@ vi.mock('@/lib/supabase/admin', () => ({
   // (audit_logs) only need a successful insert.
   createServiceRoleClient: () => ({
     from: (table: string) => ({
-      insert: () =>
+      insert: (values: Record<string, unknown>) =>
         table === 'receipts'
-          ? { select: () => ({ single: () => state.insert() }) }
+          ? ((state.inserted = values), { select: () => ({ single: () => state.insert() }) })
           : Promise.resolve({ error: null }),
     }),
   }),
@@ -212,6 +213,7 @@ describe('POST /api/receipts cooldown', () => {
     state.lastReceiptCreatedAt = new Date(Date.now() - 121_000).toISOString();
 
     expect((await POST(createRequest())).status).toBe(201);
+    expect(state.inserted).toMatchObject({ currency: 'CAD' });
   });
 
   it('does not start a cooldown when the upload fails', async () => {

@@ -579,7 +579,7 @@ export default function ReceiptCreateForm() {
 
           <div className="md:col-span-1">
             <label className="block text-sm font-medium text-foreground" htmlFor="amount">
-              Amount (USD){' '}
+              Amount (CAD){' '}
               <span aria-hidden="true" className="text-red-500">
                 *
               </span>
@@ -700,7 +700,7 @@ export default function ReceiptCreateForm() {
               </div>
               <div>
                 <dt className="text-sm font-medium text-muted-foreground">Amount</dt>
-                <dd className="mt-1 text-sm text-foreground">${Number(amount).toFixed(2)} USD</dd>
+                <dd className="mt-1 text-sm text-foreground">${Number(amount).toFixed(2)} CAD</dd>
               </div>
               <div>
                 <dt className="text-sm font-medium text-muted-foreground">Category</dt>
