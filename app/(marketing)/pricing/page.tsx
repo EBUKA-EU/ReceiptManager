@@ -28,10 +28,11 @@ const tiers = [
     period: '/month',
     description: 'A simple starting point for storing and organizing personal receipts.',
     features: [
-      'Upload and manage receipts in your dashboard',
-      'Private receipt file storage',
-      'Basic categories and notes',
-      'Core account and profile management',
+      '22 receipt uploads a month',
+      'AI check that every upload is a real receipt',
+      'Receipt text read automatically to fill in the form',
+      'Search, categories and notes',
+      'Private storage and CSV data export',
     ],
     cta: 'Start Free',
     href: '/signup',
@@ -44,10 +45,10 @@ const tiers = [
     description: 'For users who want unlimited uploads and report exports.',
     features: [
       'Everything in Free',
-      'Stripe-hosted checkout flow',
-      'Prepared foundation for premium feature gating',
-      'Subscription-ready billing architecture',
-      'Better support for advanced account workflows',
+      'Unlimited receipt uploads',
+      'Shorter wait between uploads (1 minute instead of 2)',
+      'PDF and Excel reports by date range and category',
+      'Cancel any time; Pro stays active until the end of the billing period',
     ],
     cta: 'Upgrade to Pro',
     href: '/api/stripe/checkout',
@@ -60,10 +61,9 @@ const tiers = [
     description: 'For teams that need managed rollout, custom billing, and admin workflows.',
     features: [
       'Everything in Pro',
-      'Custom onboarding',
-      'Admin workflow planning',
-      'Dedicated support path',
-      'Team-focused setup consultation',
+      'Custom pricing and invoicing',
+      'Onboarding help for your team',
+      'Priority support',
     ],
     cta: 'Contact Sales',
     href: '/contact',
@@ -100,6 +100,9 @@ export default async function PricingPage({ searchParams }: PricingPageProps) {
             {PRO_CHECKOUT_ENABLED
               ? 'Start free, then upgrade to Pro when you are ready.'
               : 'Start free today. The Pro plan is coming soon.'}
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Prices are in Canadian dollars (CAD).
           </p>
         </div>
 
