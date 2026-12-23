@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BedrockDailyQuotaError } from '@/lib/ai/bedrock';
 import { NextRequest } from 'next/server';
 import {
   CHAT_HISTORY_MAX_ENTRIES,
@@ -98,6 +99,15 @@ describe('POST /api/ai/visitor-assistant', () => {
 
     expect(response.status).toBe(500);
     expect(JSON.stringify(body)).not.toContain('sk-secret');
+  });
+
+  it('says the assistant is unavailable when AWS is', async () => {
+    answerVisitorQuestion.mockRejectedValue(new BedrockDailyQuotaError(null));
+
+    const response = await ask('8.8.8.8');
+
+    expect(response.status).toBe(503);
+    expect((await response.json()).message).toBe('off');
   });
 
   it('passes a trimmed history to the assistant', async () => {

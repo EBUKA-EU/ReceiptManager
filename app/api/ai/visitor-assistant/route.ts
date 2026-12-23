@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { answerVisitorQuestion } from '@/lib/ai/marketing-assistant';
 import { AI_CHATBOTS_ENABLED, AI_CHATBOT_DISABLED_MESSAGE } from '@/config/ai';
+import { isAiServiceUnavailable } from '@/lib/ai/bedrock';
 import {
   CHAT_MESSAGE_MAX_LENGTH,
   checkChatRateLimit,
@@ -61,6 +62,12 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     // Log the details for us; do not send provider errors to the browser.
     console.error('Visitor assistant error:', error);
+    if (isAiServiceUnavailable(error)) {
+      return NextResponse.json(
+        { error: 'Service Unavailable', message: AI_CHATBOT_DISABLED_MESSAGE },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
       {
         error: 'Assistant Error',

@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
 import { answerDashboardQuestion } from '@/lib/ai/dashboard-assistant';
 import { AI_CHATBOTS_ENABLED, AI_CHATBOT_DISABLED_MESSAGE } from '@/config/ai';
+import { isAiServiceUnavailable } from '@/lib/ai/bedrock';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 import {
@@ -113,6 +114,13 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     // Log the details for us; do not send provider or database errors to the browser.
     console.error('Dashboard assistant error:', error);
+    if (isAiServiceUnavailable(error)) {
+      return jsonWithAuthCookies(
+        authResponse,
+        { error: 'Service Unavailable', message: AI_CHATBOT_DISABLED_MESSAGE },
+        { status: 503 }
+      );
+    }
     return jsonWithAuthCookies(
       authResponse,
       {
