@@ -1,37 +1,38 @@
 // =============================================================================
 // HEALTH CHECK API ROUTE
 // =============================================================================
-// A simple health check endpoint. Useful for monitoring, load balancers,
-// and verifying your deployment is running correctly.
+// GET /api/health
+// Returns { status, database, timestamp, environment }.
 //
-// Usage: GET /api/health
-// Returns: { status: 'ok', timestamp: string, environment: string }
-//
-// This is a Next.js App Router Route Handler. Learn more:
-// https://nextjs.org/docs/app/building-your-application/routing/route-handlers
-//
-// See /docs/api-routes.md for detailed guidance on creating API routes.
+// Vercel calls this once a day (see vercel.json). The tiny database read
+// counts as activity, which stops the free Supabase project from being paused
+// after a quiet week. Uptime monitors can call it too.
 // =============================================================================
 
 import { NextResponse } from 'next/server';
+import { createServiceRoleClient } from '@/lib/supabase/admin';
 
-/**
- * GET /api/health
- * Returns the health status of the application.
- */
+// Never serve a cached answer: each call must reach the database.
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
+  const body = {
+    timestamp: new Date().toISOString(),
+    environment: process.env.NODE_ENV || 'development',
+  };
+
   try {
-    return NextResponse.json(
-      {
-        status: 'ok',
-        timestamp: new Date().toISOString(),
-        environment: process.env.NODE_ENV || 'development',
-      },
-      { status: 200 }
-    );
+    const { error } = await createServiceRoleClient()
+      .from('plans')
+      .select('id', { head: true, count: 'exact' })
+      .limit(1);
+
+    if (error) throw error;
+
+    return NextResponse.json({ status: 'ok', database: 'ok', ...body }, { status: 200 });
   } catch (error) {
-    // If something goes wrong, return a 500 error
+    // Log the details for us; do not send database errors to the browser.
     console.error('Health check failed:', error);
-    return NextResponse.json({ status: 'error', message: 'Health check failed' }, { status: 500 });
+    return NextResponse.json({ status: 'error', database: 'error', ...body }, { status: 503 });
   }
 }
