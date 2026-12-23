@@ -51,6 +51,8 @@ type CreateReceiptResponse = {
   };
   message?: string;
   upgrade_url?: string;
+  /** True when the receipt was saved without the AI check because AWS was unavailable. */
+  ai_check_skipped?: boolean;
   /** Milliseconds before the next receipt creation is allowed (included in 201 response). */
   cooldown_ms?: number;
   /** Milliseconds to wait before the next receipt creation is allowed (HTTP 429). */
@@ -349,8 +351,11 @@ export default function ReceiptCreateForm() {
 
       // resetForm clears successMessage, so set it after to ensure it persists.
       resetForm();
+      const uncheckedNote = payload.ai_check_skipped
+        ? ' We could not check it automatically right now, so it is saved as not yet checked.'
+        : '';
       setSuccessMessage(
-        `Receipt created successfully! You can add another receipt in ${cooldownMinutes} minute${
+        `Receipt created successfully!${uncheckedNote} You can add another receipt in ${cooldownMinutes} minute${
           cooldownMinutes !== 1 ? 's' : ''
         }.`
       );

@@ -96,12 +96,12 @@ describe('failed AI check limit', () => {
     expect((await upload()).status).toBe(429);
   });
 
-  it('does not count our own AWS daily limit against the user', async () => {
+  it('saves receipts unchecked while AWS is unavailable, without counting it', async () => {
     validateReceiptFile.mockRejectedValue(new BedrockDailyQuotaError(null));
     for (let i = 0; i < FAILED_AI_CHECK_MAX + 2; i += 1) {
-      const refused = await upload();
-      expect(refused.status).toBe(503);
-      expect((await refused.json()).code).toBe('AI_VALIDATION_UNAVAILABLE');
+      const saved = await upload();
+      expect(saved.status).toBe(201);
+      expect((await saved.json()).ai_check_skipped).toBe(true);
     }
 
     for (let i = 0; i < FAILED_AI_CHECK_MAX - 1; i += 1) await consumeAiCheck('user-1');
@@ -113,8 +113,8 @@ describe('failed AI check limit', () => {
         }),
         { params: Promise.resolve({ receiptId: 'r1' }) }
       );
-    expect((await replace()).status).toBe(503);
-    expect((await replace()).status).toBe(503);
+    expect((await replace()).status).toBe(200);
+    expect((await replace()).status).toBe(200);
   });
 
   it('does not count files that pass', async () => {

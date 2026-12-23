@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
-import { BedrockDailyQuotaError, BedrockNotConfiguredError } from '@/lib/ai/bedrock';
+import { isAiServiceUnavailable } from '@/lib/ai/bedrock';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
 import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
@@ -499,13 +499,14 @@ export async function POST(request: NextRequest) {
 
     // -----------------------------------------------------------------------
     // AI Validation — run BEFORE uploading to storage so invalid files never
-    // reach the bucket. If the AI service fails, the upload is refused with a
-    // 503 and the file is never marked invalid.
+    // reach the bucket. If the AI service is unavailable, the receipt is saved
+    // as 'pending' (not checked) rather than blocking uploads.
     // -----------------------------------------------------------------------
     let validationStatus: 'pending' | 'valid' | 'invalid' = 'pending';
     let validationReason: string | null = null;
     let validatedAt: string | null = null;
     let aiExtractedData: ReceiptAiExtractedData = {};
+    let aiCheckSkipped = false;
 
     // While AI validation is switched off (see config/ai.ts), uploads are
     // accepted and stay 'pending'.
@@ -540,16 +541,15 @@ export async function POST(request: NextRequest) {
 
         await refundAiCheck(user.id);
       } catch (aiError) {
-        // Only allow the upload to proceed silently when the AWS keys are not
-        // configured at all (e.g. local dev without Bedrock). Any other
-        // failure (bad key, model error, network) should surface to the user.
-        if (aiError instanceof BedrockNotConfiguredError) {
-          console.warn('AI validation skipped: the Bedrock keys are not configured.');
+        // AWS unavailable (keys, limits, credits, outage): keep uploads working
+        // and save the receipt as not checked. This is not the user's fault,
+        // so it does not count against their failed checks.
+        if (isAiServiceUnavailable(aiError)) {
+          console.error('AI validation unavailable, saving as pending:', aiError);
+          aiCheckSkipped = true;
           await refundAiCheck(user.id);
         } else {
           console.error('AI validation failed:', aiError);
-          // Our AWS limit, not a bad file: do not count it against the user.
-          if (aiError instanceof BedrockDailyQuotaError) await refundAiCheck(user.id);
           return jsonWithAuthCookies(
             response,
             {
@@ -658,6 +658,7 @@ export async function POST(request: NextRequest) {
         data: receipt,
         message: 'Receipt created successfully.',
         cooldown_ms: getCooldownMs(earlyEntitlements.plan),
+        ...(aiCheckSkipped ? { ai_check_skipped: true } : {}),
       },
       { status: 201 }
     );

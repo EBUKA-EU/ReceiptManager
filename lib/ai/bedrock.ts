@@ -1,7 +1,7 @@
 // Server-only: Amazon Bedrock client for the AI features.
 
 import { createAmazonBedrock } from '@ai-sdk/amazon-bedrock';
-import { APICallError, wrapLanguageModel } from 'ai';
+import { APICallError, RetryError, wrapLanguageModel } from 'ai';
 import { BEDROCK_REGION } from '@/config/ai';
 
 /** Thrown when the AWS keys are missing, before any request is made. */
@@ -27,6 +27,27 @@ function isDailyQuotaError(error: unknown) {
   return (
     APICallError.isInstance(error) && error.statusCode === 429 && /per day/i.test(error.message)
   );
+}
+
+/** HTTP statuses that describe AWS or our account, not the file being checked. */
+const SERVICE_STATUSES = new Set([401, 403, 408, 429]);
+
+/**
+ * True when the AI check could not run for reasons outside the user's file:
+ * missing or rejected keys, used-up limits or credits, timeouts, network
+ * failures or an AWS outage. Errors about the request itself (such as a file
+ * the model cannot read) return false.
+ */
+export function isAiServiceUnavailable(error: unknown): boolean {
+  if (error instanceof BedrockNotConfiguredError || error instanceof BedrockDailyQuotaError) {
+    return true;
+  }
+  if (RetryError.isInstance(error)) return isAiServiceUnavailable(error.lastError);
+  if (APICallError.isInstance(error)) {
+    const status = error.statusCode;
+    return status === undefined || status >= 500 || SERVICE_STATUSES.has(status);
+  }
+  return error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError');
 }
 
 export function createBedrockModel(modelId: string) {

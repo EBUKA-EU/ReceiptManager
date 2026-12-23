@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BedrockDailyQuotaError, BedrockNotConfiguredError } from '@/lib/ai/bedrock';
+import { APICallError, RetryError } from 'ai';
+import {
+  BedrockDailyQuotaError,
+  BedrockNotConfiguredError,
+  isAiServiceUnavailable,
+} from '@/lib/ai/bedrock';
 import { MAX_RECEIPT_PDF_PAGES, validateReceiptFile } from '@/lib/ai/validate-receipt';
 
 // The real AI SDK and Bedrock provider run here; only the network is faked.
@@ -150,5 +155,35 @@ describe('validateReceiptFile', () => {
       BedrockNotConfiguredError
     );
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('isAiServiceUnavailable', () => {
+  const apiError = (statusCode?: number) =>
+    new APICallError({
+      message: 'aws',
+      url: 'https://bedrock',
+      requestBodyValues: {},
+      statusCode,
+    });
+
+  it('treats AWS, key, limit and network problems as unavailable', () => {
+    for (const error of [
+      new BedrockNotConfiguredError(),
+      new BedrockDailyQuotaError(null),
+      apiError(undefined),
+      apiError(403),
+      apiError(429),
+      apiError(503),
+      new RetryError({ message: 'gave up', reason: 'maxRetriesExceeded', errors: [apiError(500)] }),
+      new DOMException('timed out', 'TimeoutError'),
+    ]) {
+      expect(isAiServiceUnavailable(error)).toBe(true);
+    }
+  });
+
+  it('does not excuse problems with the request or the model answer', () => {
+    expect(isAiServiceUnavailable(apiError(400))).toBe(false);
+    expect(isAiServiceUnavailable(new Error('No object generated'))).toBe(false);
   });
 });

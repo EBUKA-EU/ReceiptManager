@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
-import { BedrockDailyQuotaError } from '@/lib/ai/bedrock';
+import { isAiServiceUnavailable } from '@/lib/ai/bedrock';
 import { validateReceiptFile } from '@/lib/ai/validate-receipt';
 import {
   aiCheckLimitBody,
@@ -384,19 +384,24 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           updates.validated_at = new Date().toISOString();
           updates.ai_extracted_data = validation.extractedData;
         } catch (aiError) {
-          console.error('AI validation failed for replacement file:', aiError);
-          // Our AWS limit, not a bad file: do not count it against the user.
-          if (aiError instanceof BedrockDailyQuotaError) await refundAiCheck(user.id);
-          return jsonWithAuthCookies(
-            response,
-            {
-              error: 'Validation Error',
-              message:
-                'We could not validate your receipt at this time. Please try again in a moment.',
-              code: 'AI_VALIDATION_UNAVAILABLE',
-            },
-            { status: 503 }
-          );
+          if (isAiServiceUnavailable(aiError)) {
+            // AWS unavailable: keep the replacement and leave it 'pending'
+            // (set above). Not the user's fault, so not counted against them.
+            console.error('AI validation unavailable for replacement file:', aiError);
+            await refundAiCheck(user.id);
+          } else {
+            console.error('AI validation failed for replacement file:', aiError);
+            return jsonWithAuthCookies(
+              response,
+              {
+                error: 'Validation Error',
+                message:
+                  'We could not validate your receipt at this time. Please try again in a moment.',
+                code: 'AI_VALIDATION_UNAVAILABLE',
+              },
+              { status: 503 }
+            );
+          }
         }
       }
 
