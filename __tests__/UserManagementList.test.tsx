@@ -166,3 +166,48 @@ describe('UserManagementList - role management mode', () => {
     });
   });
 });
+
+describe('UserManagementList - plan actions', () => {
+  const planUsers: ManagedUser[] = [
+    { ...mockUsers[0], plan: 'free' },
+    { ...mockUsers[1], plan: 'pro' },
+    { ...mockUsers[2], id: 'u4', full_name: 'Dana Paying', plan: 'pro', paysWithStripe: true },
+  ];
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    mockRefresh.mockClear();
+  });
+
+  it('offers Grant Pro and Remove Pro, but not for Stripe subscribers', () => {
+    render(<UserManagementList initialUsers={planUsers} enableRoleActions enablePlanActions />);
+    expect(screen.getAllByRole('button', { name: 'Grant Pro' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Remove Pro' })).toHaveLength(1);
+    expect(screen.getByText('Pro (Stripe)')).toBeInTheDocument();
+  });
+
+  it('hides plan actions unless enabled', () => {
+    render(<UserManagementList initialUsers={planUsers} enableRoleActions />);
+    expect(screen.queryByRole('button', { name: 'Grant Pro' })).not.toBeInTheDocument();
+  });
+
+  it('grants Pro after confirmation', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ plan: 'pro' }), { status: 200 }));
+
+    render(<UserManagementList initialUsers={planUsers} enableRoleActions enablePlanActions />);
+    fireEvent.click(screen.getByRole('button', { name: 'Grant Pro' }));
+    expect(screen.getByText(/will get every Pro feature for free/)).toBeInTheDocument();
+
+    const confirm = screen.getAllByRole('button', { name: 'Grant Pro' }).at(-1)!;
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/admin/users/u1/plan',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ action: 'grant' }) })
+    );
+    expect(screen.getAllByRole('button', { name: 'Remove Pro' })).toHaveLength(2);
+  });
+});

@@ -9,6 +9,7 @@ import { resolveUserRole } from '@/lib/supabase/roles';
 import CriticalAccountActions from '@/components/profile/CriticalAccountActions';
 import AvatarUpload from '@/components/profile/AvatarUpload';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { GRANTED_PRO_NOTE, hasStripeSubscription } from '@/lib/billing/stripe-subscription';
 
 export const metadata: Metadata = {
   title: 'My Profile',
@@ -58,6 +59,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
   const subscriptionStatus = profile?.subscription_status ?? 'active';
   const cancellationScheduled = profile?.subscription_cancel_at_period_end ?? false;
   const isPaidPlan = planType === 'pro' || planType === 'enterprise';
+  const paysWithStripe = isPaidPlan && (await hasStripeSubscription(supabase, user.id));
   const userFullName =
     profile?.full_name?.trim() ||
     (typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '');
@@ -270,7 +272,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
                   {isPaidPlan ? 'Manage Plan' : 'Upgrade to Pro'}
                 </Link>
               )}
-              {isPaidPlan && !cancellationScheduled && (
+              {paysWithStripe && !cancellationScheduled && (
                 <CancelSubscriptionButton
                   currentPeriodEndLabel={
                     profile?.subscription_current_period_end

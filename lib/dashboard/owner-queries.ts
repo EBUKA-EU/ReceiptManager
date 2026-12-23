@@ -74,7 +74,7 @@ export async function getOwnerDashboardData(db: SupabaseClient): Promise<OwnerDa
     db.from('contact_messages').select('*', { count: 'exact', head: true }),
     db
       .from('subscriptions')
-      .select('plan_type, plan_amount, status')
+      .select('plan_type, plan_amount, status, stripe_subscription_id')
       .in('status', ['active', 'trialing']),
     db.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'admin'),
     db.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'owner'),
@@ -108,11 +108,17 @@ export async function getOwnerDashboardData(db: SupabaseClient): Promise<OwnerDa
   const proUsersCount = subscriptions.filter(
     (subscription: { plan_type: string }) => subscription.plan_type === 'pro'
   ).length;
-  const totalRevenue = subscriptions.reduce(
-    (sum: number, subscription: { plan_amount: number }) =>
-      sum + Number(subscription.plan_amount ?? 0),
-    0
-  );
+  // Pro given by the owner has no Stripe subscription and earns nothing.
+  const totalRevenue = subscriptions
+    .filter(
+      (subscription: { stripe_subscription_id: string | null }) =>
+        subscription.stripe_subscription_id
+    )
+    .reduce(
+      (sum: number, subscription: { plan_amount: number }) =>
+        sum + Number(subscription.plan_amount ?? 0),
+      0
+    );
 
   const userIds = users.map((u: { id: string }) => u.id);
   const { data: userReceiptRows } = userIds.length

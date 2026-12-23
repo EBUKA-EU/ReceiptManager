@@ -6,6 +6,7 @@ import { redirect } from 'next/navigation';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 import { resolveUserEntitlements } from '@/lib/billing/entitlements';
+import { GRANTED_PRO_NOTE, hasStripeSubscription } from '@/lib/billing/stripe-subscription';
 import CancelSubscriptionButton from '@/components/billing/CancelSubscriptionButton';
 import PageHeader from '@/components/dashboard/PageHeader';
 import SectionCard from '@/components/dashboard/SectionCard';
@@ -44,6 +45,7 @@ export default async function SubscriptionPage() {
   const subscriptionStatus = profile?.subscription_status ?? 'active';
   const cancellationScheduled = profile?.subscription_cancel_at_period_end ?? false;
   const isPaidPlan = planType === 'pro' || planType === 'enterprise';
+  const paysWithStripe = isPaidPlan && (await hasStripeSubscription(supabase, user.id));
   const periodEnd = profile?.subscription_current_period_end
     ? new Date(profile.subscription_current_period_end).toLocaleDateString('en-US', {
         year: 'numeric',
@@ -100,7 +102,13 @@ export default async function SubscriptionPage() {
               )}
             </div>
 
-            {isPaidPlan && (
+            {isPaidPlan && !paysWithStripe && (
+              <p className="rounded-lg border border-border bg-muted/40 p-4 text-sm text-muted-foreground">
+                {GRANTED_PRO_NOTE}
+              </p>
+            )}
+
+            {paysWithStripe && (
               <div className="rounded-lg border border-border bg-muted/40 p-4">
                 <p className="text-sm font-medium text-foreground">Manage billing</p>
                 <p className="mt-1 text-sm text-muted-foreground">

@@ -14,11 +14,17 @@ export type ManagedUser = {
   role: string;
   created_at: string;
   updated_at: string;
+  /** Current plan, shown with the plan actions. */
+  plan?: 'free' | 'pro';
+  /** True when the plan is paid through Stripe, so it can't be changed here. */
+  paysWithStripe?: boolean;
 };
 
 type Props = {
   initialUsers: ManagedUser[];
   enableRoleActions?: boolean;
+  /** Owner only: grant or remove Pro without Stripe. */
+  enablePlanActions?: boolean;
 };
 
 function getInitials(name: string | null) {
@@ -50,7 +56,11 @@ function formatDate(value: string) {
   });
 }
 
-export default function UserManagementList({ initialUsers, enableRoleActions = false }: Props) {
+export default function UserManagementList({
+  initialUsers,
+  enableRoleActions = false,
+  enablePlanActions = false,
+}: Props) {
   const router = useRouter();
   const [users, setUsers] = useState(initialUsers);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -62,6 +72,9 @@ export default function UserManagementList({ initialUsers, enableRoleActions = f
 
   // Role modal state (owner only)
   const [roleTarget, setRoleTarget] = useState<ManagedUser | null>(null);
+
+  // Plan modal state (owner only)
+  const [planTarget, setPlanTarget] = useState<ManagedUser | null>(null);
 
   const totalAdmins = users.filter((user) => user.role === 'admin').length;
   const totalOwners = users.filter((user) => user.role === 'owner').length;
@@ -125,6 +138,34 @@ export default function UserManagementList({ initialUsers, enableRoleActions = f
       router.refresh();
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to update role.');
+    } finally {
+      setActionLoading(null);
+    }
+  }
+
+  async function handlePlanChange(userId: string, action: 'grant' | 'revoke') {
+    setActionLoading(userId);
+    setActionError(null);
+
+    try {
+      const res = await fetch(`/api/admin/users/${userId}/plan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+
+      if (!res.ok) {
+        const payload = (await res.json()) as { message?: string };
+        throw new Error(payload.message ?? 'Failed to change the plan.');
+      }
+
+      setUsers((prev) =>
+        prev.map((u) => (u.id === userId ? { ...u, plan: action === 'grant' ? 'pro' : 'free' } : u))
+      );
+      setPlanTarget(null);
+      router.refresh();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to change the plan.');
     } finally {
       setActionLoading(null);
     }
@@ -224,13 +265,29 @@ export default function UserManagementList({ initialUsers, enableRoleActions = f
                   </div>
 
                   {enableRoleActions && (
-                    <div className="mt-4 md:mt-0 md:justify-self-start">
+                    <div className="mt-4 flex flex-wrap gap-2 md:mt-0 md:justify-self-start">
                       <Badge
                         variant="outline"
                         className={cn('capitalize', getRoleClasses(profile.role))}
                       >
                         {profile.role}
                       </Badge>
+                      {enablePlanActions && (
+                        <Badge
+                          variant="outline"
+                          className={
+                            profile.plan === 'pro'
+                              ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                              : 'border-border bg-muted text-muted-foreground'
+                          }
+                        >
+                          {profile.plan === 'pro'
+                            ? profile.paysWithStripe
+                              ? 'Pro (Stripe)'
+                              : 'Pro'
+                            : 'Free'}
+                        </Badge>
+                      )}
                     </div>
                   )}
 
@@ -252,6 +309,16 @@ export default function UserManagementList({ initialUsers, enableRoleActions = f
                         className="w-full sm:w-auto"
                       >
                         {profile.role === 'admin' ? 'Revoke Admin' : 'Grant Admin'}
+                      </Button>
+                    )}
+                    {enablePlanActions && !profile.paysWithStripe && (
+                      <Button
+                        variant="outline"
+                        onClick={() => setPlanTarget(profile)}
+                        disabled={actionLoading === profile.id}
+                        className="w-full sm:w-auto"
+                      >
+                        {profile.plan === 'pro' ? 'Remove Pro' : 'Grant Pro'}
                       </Button>
                     )}
                   </div>
@@ -299,6 +366,40 @@ export default function UserManagementList({ initialUsers, enableRoleActions = f
                 disabled={!editName.trim() || actionLoading === editTarget.id}
               >
                 {actionLoading === editTarget.id ? 'Saving…' : 'Save'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Plan change confirmation modal (owner only) */}
+      {enablePlanActions && planTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="mx-4 w-full max-w-md rounded-xl border border-border bg-background p-6 shadow-lg">
+            <h3 className="text-lg font-semibold text-foreground">
+              {planTarget.plan === 'pro' ? 'Remove Pro' : 'Grant Pro'}
+            </h3>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {planTarget.plan === 'pro'
+                ? `${planTarget.full_name?.trim() || 'This user'} will move back to the Free plan and its limits.`
+                : `${planTarget.full_name?.trim() || 'This user'} will get every Pro feature for free, without Stripe, until you remove it.`}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button variant="ghost" onClick={() => setPlanTarget(null)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() =>
+                  handlePlanChange(planTarget.id, planTarget.plan === 'pro' ? 'revoke' : 'grant')
+                }
+                disabled={actionLoading === planTarget.id}
+                variant={planTarget.plan === 'pro' ? 'destructive' : 'default'}
+              >
+                {actionLoading === planTarget.id
+                  ? 'Processing…'
+                  : planTarget.plan === 'pro'
+                    ? 'Remove Pro'
+                    : 'Grant Pro'}
               </Button>
             </div>
           </div>

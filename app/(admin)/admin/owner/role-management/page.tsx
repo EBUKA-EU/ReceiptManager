@@ -34,6 +34,20 @@ export default async function RoleManagementPage() {
     .from('profiles')
     .select('id, full_name, role, created_at, updated_at')
     .order('created_at', { ascending: false });
+  const { data: subscriptions } = await db
+    .from('subscriptions')
+    .select('user_id, plan_type, status, stripe_subscription_id');
+  const planByUserId: Record<string, { plan: 'free' | 'pro'; paysWithStripe: boolean }> = {};
+  for (const subscription of subscriptions ?? []) {
+    const hasPro =
+      subscription.plan_type !== 'free' &&
+      (subscription.status === 'active' || subscription.status === 'trialing');
+    planByUserId[subscription.user_id] = {
+      plan: hasPro ? 'pro' : 'free',
+      paysWithStripe: Boolean(subscription.stripe_subscription_id),
+    };
+  }
+
   const { data: authUsersData } = await db.auth.admin.listUsers({
     page: 1,
     perPage: 1000,
@@ -58,6 +72,8 @@ export default async function RoleManagementPage() {
       role: u.role,
       created_at: u.created_at,
       updated_at: u.updated_at,
+      plan: planByUserId[u.id]?.plan ?? 'free',
+      paysWithStripe: planByUserId[u.id]?.paysWithStripe ?? false,
     })
   );
 
@@ -107,10 +123,10 @@ export default async function RoleManagementPage() {
 
         <SectionCard
           title="All Users"
-          description="Owners can promote any user to admin and demote any admin back to user."
+          description="Owners can promote any user to admin and demote any admin back to user, and give Pro to testers without Stripe."
           accent
         >
-          <UserManagementList initialUsers={managedUsers} enableRoleActions />
+          <UserManagementList initialUsers={managedUsers} enableRoleActions enablePlanActions />
         </SectionCard>
       </div>
     </div>

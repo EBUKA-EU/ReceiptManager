@@ -8,6 +8,7 @@ import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 import CancelSubscriptionButton from '@/components/billing/CancelSubscriptionButton';
 import { resolveUserRole } from '@/lib/supabase/roles';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { GRANTED_PRO_NOTE, hasStripeSubscription } from '@/lib/billing/stripe-subscription';
 import PageHeader from '@/components/dashboard/PageHeader';
 import SectionCard from '@/components/dashboard/SectionCard';
 import AvatarUpload from '@/components/profile/AvatarUpload';
@@ -67,6 +68,7 @@ export default async function DashboardProfilePage({ searchParams }: ProfilePage
   const subscriptionStatus = profile?.subscription_status ?? 'active';
   const cancellationScheduled = profile?.subscription_cancel_at_period_end ?? false;
   const isPaidPlan = planType === 'pro' || planType === 'enterprise';
+  const paysWithStripe = isPaidPlan && (await hasStripeSubscription(supabase, user.id));
 
   return (
     <div className="px-4 py-8 sm:px-6 lg:px-8">
@@ -200,7 +202,7 @@ export default async function DashboardProfilePage({ searchParams }: ProfilePage
                   {isPaidPlan ? 'Manage Plan' : 'Upgrade to Pro'}
                 </Link>
               )}
-              {isPaidPlan && !cancellationScheduled && (
+              {paysWithStripe && !cancellationScheduled && (
                 <CancelSubscriptionButton
                   currentPeriodEndLabel={
                     profile?.subscription_current_period_end
