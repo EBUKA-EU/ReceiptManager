@@ -22,6 +22,11 @@ vi.mock('@/lib/supabase/env', () => ({
 }));
 
 vi.mock('@/lib/ai/validate-receipt', () => ({ validateReceiptFile: vi.fn() }));
+// These tests cover limits and locks, not the AI check, so keep it off here.
+vi.mock('@/config/ai', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/config/ai')>()),
+  AI_RECEIPT_VALIDATION_ENABLED: false,
+}));
 
 vi.mock('@supabase/ssr', () => ({
   createServerClient: () => ({
