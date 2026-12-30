@@ -79,7 +79,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to see your app. Set up the database with [docs/supabase-setup.md](docs/supabase-setup.md) and run the SQL files in [supabase/migrations](supabase/migrations) in date order.
+Open [http://localhost:3000](http://localhost:3000) to see your app. Set up the database with [docs/supabase-setup.md](docs/supabase-setup.md) which runs every SQL file in [supabase/migrations](supabase/migrations) in filename order.
 
 **Environment variables** (see [.env.example](.env.example) for all of them):
 

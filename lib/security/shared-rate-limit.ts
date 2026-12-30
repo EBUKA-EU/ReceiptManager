@@ -2,7 +2,7 @@
 // server instance shares one count and restarts do not clear it.
 //
 // The counting happens in public.consume_rate_limit (migration
-// 20261219_shared_rate_limits.sql). If that call fails, for example because the
+// 20261219010000_shared_rate_limits.sql). If that call fails, for example because the
 // migration has not been run yet, the request is counted in this instance's
 // memory instead, so a limit always applies.
 

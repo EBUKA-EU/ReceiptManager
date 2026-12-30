@@ -118,7 +118,7 @@ Minimum checklist:
 
 - [ ] Create a Supabase project
 - [ ] Add Supabase keys to `.env.local`
-- [ ] Run `supabase/migrations/20260302_init_receipt_manager.sql` in SQL Editor
+- [ ] Run every file in `supabase/migrations`, in filename order (see section 4 of the guide)
 - [ ] Configure auth redirect URL: `http://localhost:3000/auth/callback`
 
 ## Step 9: Replace Placeholder Branding

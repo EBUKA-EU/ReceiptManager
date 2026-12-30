@@ -21,8 +21,8 @@ Primary policy reference:
 
 Current schema references:
 
-- profiles table exists: supabase/migrations/20260302_init_receipt_manager.sql
-- profiles.role mirror exists for RBAC: supabase/migrations/20260304_add_profile_role_mirror.sql
+- profiles table exists: supabase/migrations/20260302010000_init_receipt_manager.sql
+- profiles.role mirror exists for RBAC: supabase/migrations/20260304010000_add_profile_role_mirror.sql
 
 Required new migration tasks:
 

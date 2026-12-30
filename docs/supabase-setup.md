@@ -4,7 +4,7 @@ This project is pre-wired to Supabase for:
 
 - Authentication (email + password)
 - Session handling in `proxy.ts`
-- Initial database schema (`profiles`, `receipts`) with RLS
+- Database schema, roles, billing and storage, protected by row level security (RLS)
 
 ## 1. Create a Supabase Project
 
@@ -33,19 +33,6 @@ For JWT expiry, session refresh behavior, and app inactivity timeouts, follow:
 
 - **[docs/supabase-session-config.md](supabase-session-config.md)** — Review current settings, set JWT expiry to 3600, document decisions, and verify auth.
 
-## 2c. Enable Custom Access Token Hook for RBAC (`user_role`)
-
-This project’s RLS / RBAC logic (e.g., `authorize()` checks for admin/owner) relies on a custom JWT claim `user_role` that is populated via Supabase’s **Custom access token hook**. If this hook is not enabled, admin/owner policies may fail silently because the expected claim is missing.
-
-In Supabase Dashboard:
-
-1. Go to **Authentication -> Hooks -> Custom access token**
-2. Enable the **Custom access token hook**
-3. Set the **Endpoint URL** to the service used by this project to generate custom access tokens (for example, a Supabase Edge Function or another API that adds the `user_role` claim)
-4. Save the configuration
-
-After enabling the hook, sign out and sign back in to ensure new JWTs include the `user_role` claim so RLS policies can correctly grant admin/owner access.
-
 ## 3. Add Environment Variables
 
 From **Project Settings -> API**, copy values into `.env.local`:
@@ -60,25 +47,35 @@ Notes:
 
 - `NEXT_PUBLIC_` variables are safe for the browser.
 - `SUPABASE_SERVICE_ROLE_KEY` is server-only. Never expose it in client code.
-- Auth verification and password emails are handled by Supabase Auth email settings, and RBAC / admin routes rely on the custom access token hook + `user_role` claim configured in section **2c**.
+- Auth verification and password emails are handled by Supabase Auth email settings, and RBAC / admin routes rely on the custom access token hook + `user_role` claim configured in section **5**.
 
-## 4. Apply Initial Database Schema
+## 4. Create the Database
 
-1. Open **SQL Editor** in Supabase
-2. Run the SQL from:
-   - `supabase/migrations/20260302_init_receipt_manager.sql`
-   - `supabase/migrations/20260304_receipt_storage.sql`
+The SQL files in [supabase/migrations](../supabase/migrations) build the whole database. Each one relies on the files before it, so run **all of them, in filename order**. Use one of these ways, not both:
 
-This creates:
+**SQL Editor:** open **SQL Editor** in Supabase, then paste and run each file, one at a time, from the first to the last.
 
-- `public.profiles`
-- `public.receipts`
-- RLS policies to isolate each user's data
-- Trigger to auto-create `profiles` row when a user signs up
-- Private storage bucket: `receipts-private`
-- Storage RLS policies so each user can access only their own files
+**Supabase CLI:** from the project folder, with the [CLI installed](https://supabase.com/docs/guides/local-development/cli/getting-started):
 
-## 5. Start the App
+```bash
+supabase link --project-ref your-project-ref
+supabase db push
+```
+
+When adding a migration, name it `YYYYMMDDHHMMSS_what_it_does.sql` with a number that is unique and higher than every existing one. Do not rename or edit files that have already been run.
+
+## 5. Enable the Access Token Hook (Admin and Owner Roles)
+
+The database rules for admins and owners read a `user_role` claim from the user's token. The migrations create the function that adds it, `public.custom_access_token_hook`, but Supabase only calls it once you switch it on:
+
+1. Go to **Authentication -> Hooks**
+2. Add a **Customize Access Token (JWT) Claims** hook
+3. Choose **Postgres** as the type, schema `public`, function `custom_access_token_hook`
+4. Save, then sign out and back in so your token includes the claim
+
+Without this hook, admin and owner pages open but the database hides other users' data from them.
+
+## 6. Start the App
 
 ```bash
 pnpm install
@@ -92,6 +89,21 @@ Then verify:
 3. Log in via `/login`
 4. Visit `/dashboard` and `/profile` (protected routes)
 
+### Make Yourself the Owner
+
+New accounts are normal users. To open the admin and owner pages, run this in **SQL Editor** with your own email, then sign out and back in:
+
+```sql
+with me as (
+  select id from auth.users where email = 'you@example.com'
+), granted as (
+  insert into public.user_roles (user_id, role)
+  select id, 'owner' from me
+  on conflict (user_id, role) do nothing
+)
+update public.profiles set role = 'owner' where id in (select id from me);
+```
+
 ## Files Added/Updated for Supabase
 
 - `lib/supabase/client.ts` - browser client
@@ -101,5 +113,4 @@ Then verify:
 - `proxy.ts` - wired to Supabase session handling
 - `app/(auth)/login/page.tsx` - real sign-in flow
 - `app/(auth)/signup/page.tsx` - real sign-up flow
-- `supabase/migrations/20260302_init_receipt_manager.sql` - initial schema
-- `supabase/migrations/20260304_receipt_storage.sql` - private storage bucket + RLS policies
+- `supabase/migrations/` - database tables, access rules, functions and storage buckets
