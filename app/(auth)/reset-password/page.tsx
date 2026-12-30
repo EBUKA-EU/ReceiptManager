@@ -131,7 +131,8 @@ export default function ResetPasswordPage() {
         <div className="w-full max-w-md text-center">
           <h1 className="text-3xl font-bold text-foreground">Link expired</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            This password reset link is no longer valid. Please request a new one.
+            This password reset link has expired, was already used, or was opened in a different
+            browser from the one you requested it in. Please request a new one.
           </p>
           <div className="mt-6 flex flex-col items-center gap-3">
             <Link

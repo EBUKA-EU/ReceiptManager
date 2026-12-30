@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { isSupabaseSessionCookie } from '@/lib/supabase/auth-cookies';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import type { Database } from '@/lib/supabase/types';
@@ -21,7 +22,6 @@ const DEFAULT_INACTIVITY_TIMEOUT_SENSITIVE_MINUTES = 15;
 const DEFAULT_INACTIVITY_TIMEOUT_GENERAL_MINUTES = 60;
 const INACTIVITY_COOKIE_NAME = 'rm_last_activity_at';
 const INACTIVITY_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
-const STALE_AUTH_COOKIE_MATCH = /^sb-.*auth-token/;
 
 function isRouteInPrefixes(pathname: string, prefixes: string[]) {
   return prefixes.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -71,9 +71,7 @@ function setActivityCookie(response: NextResponse, now: number) {
  */
 export function refreshApiActivity(request: NextRequest) {
   const response = NextResponse.next();
-  const hasAuthCookie = request.cookies
-    .getAll()
-    .some(({ name }) => STALE_AUTH_COOKIE_MATCH.test(name));
+  const hasAuthCookie = request.cookies.getAll().some(({ name }) => isSupabaseSessionCookie(name));
   const lastActivityMs = Number(request.cookies.get(INACTIVITY_COOKIE_NAME)?.value);
   const now = Date.now();
 
@@ -99,7 +97,7 @@ function copySetCookieHeaders(from: NextResponse, to: NextResponse) {
 
 function clearSupabaseAuthCookies(request: NextRequest, response: NextResponse) {
   request.cookies.getAll().forEach(({ name }) => {
-    if (STALE_AUTH_COOKIE_MATCH.test(name)) {
+    if (isSupabaseSessionCookie(name)) {
       response.cookies.set(name, '', { path: '/', maxAge: 0 });
     }
   });

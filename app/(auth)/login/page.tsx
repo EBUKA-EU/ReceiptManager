@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { isSupabaseSessionCookie } from '@/lib/supabase/auth-cookies';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { getSafeRedirectPath } from '@/lib/security/safe-redirect';
 
@@ -12,7 +13,7 @@ function clearStaleSupabaseAuthCookies() {
   document.cookie.split(';').forEach((entry) => {
     const [rawName] = entry.split('=');
     const name = rawName?.trim();
-    if (name && /^sb-.*auth-token/.test(name)) {
+    if (name && isSupabaseSessionCookie(name)) {
       document.cookie = `${name}=; path=/; max-age=0; samesite=lax`;
     }
   });
@@ -84,6 +85,20 @@ export default function LoginPage() {
           {searchParams.get('reason') === 'inactive-timeout' && (
             <p className="mt-2 text-sm text-amber-700">
               Your session timed out due to inactivity. Please log in again.
+            </p>
+          )}
+          {searchParams.get('reason') === 'email-confirmed' && (
+            <p
+              role="status"
+              className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700"
+            >
+              Your email is confirmed. You can log in now.
+            </p>
+          )}
+          {searchParams.get('reason') === 'link-invalid' && (
+            <p role="status" className="mt-2 text-sm text-amber-700">
+              That email link has expired or was already used. Try logging in. If your email is not
+              confirmed yet, sign up again to get a new link.
             </p>
           )}
         </div>
