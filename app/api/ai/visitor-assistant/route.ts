@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { answerVisitorQuestion } from '@/lib/ai/marketing-assistant';
 import { AI_CHATBOTS_ENABLED, AI_CHATBOT_DISABLED_MESSAGE } from '@/config/ai';
+import { readJsonObject } from '@/lib/api/read-json';
 import { isAiServiceUnavailable } from '@/lib/ai/bedrock';
 import {
   CHAT_MESSAGE_MAX_LENGTH,
@@ -31,10 +32,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as {
-      message?: unknown;
-      history?: unknown;
-    };
+    const body = (await readJsonObject(request)) ?? {};
 
     const message = typeof body.message === 'string' ? body.message.trim() : '';
     const history = sanitizeChatHistory(body.history);

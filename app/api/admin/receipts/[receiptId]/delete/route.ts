@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { readJsonObject } from '@/lib/api/read-json';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const { receiptId } = await context.params;
 
-  const body = (await request.json()) as { reason?: string };
+  const body = (await readJsonObject(request)) ?? {};
   const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
 
   if (!reason) {

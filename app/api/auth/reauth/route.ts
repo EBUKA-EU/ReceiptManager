@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { readJsonObject } from '@/lib/api/read-json';
 import {
   REAUTH_COOKIE_NAME,
   createReauthToken,
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as { password?: string };
+    const body = (await readJsonObject(request)) ?? {};
     const password = typeof body.password === 'string' ? body.password : '';
 
     if (!password) {

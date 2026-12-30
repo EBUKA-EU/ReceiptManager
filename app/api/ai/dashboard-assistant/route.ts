@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
 import { answerDashboardQuestion } from '@/lib/ai/dashboard-assistant';
 import { AI_CHATBOTS_ENABLED, AI_CHATBOT_DISABLED_MESSAGE } from '@/config/ai';
+import { readJsonObject } from '@/lib/api/read-json';
 import { isAiServiceUnavailable } from '@/lib/ai/bedrock';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
@@ -79,10 +80,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as {
-      message?: unknown;
-      history?: unknown;
-    };
+    const body = (await readJsonObject(request)) ?? {};
 
     const message = typeof body.message === 'string' ? body.message.trim() : '';
     const history = sanitizeChatHistory(body.history);

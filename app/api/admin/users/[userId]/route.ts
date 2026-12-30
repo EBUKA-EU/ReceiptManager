@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { readJsonObject } from '@/lib/api/read-json';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import { sanitizeProfileName } from '@/lib/security/sanitize';
@@ -98,7 +99,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     );
   }
 
-  const body = (await request.json()) as { full_name?: string };
+  const body = (await readJsonObject(request)) ?? {};
   const updates: { full_name?: string } = {};
 
   if (typeof body.full_name === 'string') {

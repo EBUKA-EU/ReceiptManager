@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { readJsonObject } from '@/lib/api/read-json';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import { resolveUserRole } from '@/lib/supabase/roles';
 import { sanitizeStoredText, sanitizeStoredOptionalText } from '@/lib/security/sanitize';
@@ -89,18 +90,14 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     );
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
+  const parsed = await readJsonObject(request);
+  if (!parsed) {
     return jsonWithAuthCookies(
       response,
       { error: 'Bad Request', message: 'Invalid JSON body.' },
       { status: 400 }
     );
   }
-
-  const parsed = body as Record<string, unknown>;
 
   // Build the update payload — only include provided fields
   const updates: Record<string, unknown> = {};

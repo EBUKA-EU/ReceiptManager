@@ -14,6 +14,7 @@ import {
 } from '@/lib/security/rate-limit';
 import { sanitizeStoredText, sanitizeStoredOptionalText } from '@/lib/security/sanitize';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
+import { readJsonObject } from '@/lib/api/read-json';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
@@ -180,7 +181,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       if (typeof notesRaw === 'string') notesInput = notesRaw;
       if (candidateFile instanceof File && candidateFile.size > 0) replacementFile = candidateFile;
     } else {
-      const body = (await request.json()) as {
+      const body = ((await readJsonObject(request)) ?? {}) as {
         merchant_name?: string;
         amount?: number;
         category?: string | null;

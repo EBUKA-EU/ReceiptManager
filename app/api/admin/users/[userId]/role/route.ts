@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { readJsonObject } from '@/lib/api/read-json';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import { highestRole, resolveUserRole } from '@/lib/supabase/roles';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
@@ -66,7 +67,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
 
   const { userId } = await context.params;
 
-  const body = (await request.json()) as { action?: string; role?: string };
+  const body = (await readJsonObject(request)) ?? {};
   const action = body.action; // 'grant' or 'revoke'
   const targetRole = body.role as AppRole | undefined;
 

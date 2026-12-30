@@ -3,6 +3,7 @@
 
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { readJsonObject } from '@/lib/api/read-json';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import { resolveUserRole, isAdminOrOwner } from '@/lib/supabase/roles';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
@@ -150,10 +151,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   const { id } = await context.params;
 
-  let body: { status?: string };
-  try {
-    body = (await request.json()) as { status?: string };
-  } catch {
+  const body = await readJsonObject(request);
+  if (!body) {
     return jsonWithAuthCookies(
       response,
       { error: 'Bad Request', message: 'Invalid JSON body.' },
@@ -161,7 +160,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     );
   }
 
-  if (!body.status || !['new', 'resolved'].includes(body.status)) {
+  const { status } = body;
+  if (status !== 'new' && status !== 'resolved') {
     return jsonWithAuthCookies(
       response,
       { error: 'Bad Request', message: 'status must be "new" or "resolved".' },
@@ -173,7 +173,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   const { data: updated, error } = await serviceClient
     .from('contact_messages')
-    .update({ status: body.status as 'new' | 'resolved' })
+    .update({ status })
     .eq('id', id)
     .select()
     .maybeSingle();

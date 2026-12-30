@@ -7,7 +7,7 @@ type Result = { data: unknown; error: { message: string } | null; count?: number
 
 export const fake = {
   /** The signed-in user, or null for a visitor. */
-  user: null as { id: string } | null,
+  user: null as { id: string; email?: string } | null,
   tables: {} as Record<string, Row[]>,
   writes: [] as Array<{ client: string; table: string; op: string; values: Row }>,
   uploads: [] as string[],
