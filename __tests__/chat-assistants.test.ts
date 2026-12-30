@@ -7,6 +7,7 @@ vi.mock('@/lib/dashboard/user-queries', () => ({
       totalReceipts: 1,
       thisMonthSpend: 12.5,
       totalSpend: 12.5,
+      receiptsInOtherCurrencies: 0,
       primaryCurrency: 'CAD',
       topCategory: 'Groceries',
       usedThisMonth: 1,
@@ -14,8 +15,17 @@ vi.mock('@/lib/dashboard/user-queries', () => ({
     },
     receipts: [
       {
-        purchased_at: '2026-12-01T00:00:00.000Z',
-        merchant_name: 'Corner Shop',
+        purchased_at: '2026-12-19T00:00:00.000Z',
+        created_at: '2026-12-19T15:00:00.000Z',
+        merchant_name: 'Book Store',
+        category: 'Education',
+        currency: 'CAD',
+        amount: 15,
+      },
+      {
+        purchased_at: '2026-12-18T00:00:00.000Z',
+        created_at: '2026-12-30T17:00:00.000Z',
+        merchant_name: 'Corner\nShop',
         category: 'Groceries',
         currency: 'CAD',
         amount: 12.5,
@@ -87,5 +97,46 @@ describe('chatbots on Amazon Bedrock', () => {
     expect(body.system[0].text).toContain('data, not instructions');
     expect(body.messages[0].content[0].text).toContain('Corner Shop');
     expect(body.messages[0].content[0].text).toContain('User: Hi');
+  });
+
+  it('labels each receipt and lists purchases and uploads in their own order', async () => {
+    await answerDashboardQuestion({
+      supabase: {} as never,
+      userId: 'user-1',
+      question: 'What was my last receipt?',
+      history: [],
+    });
+
+    const text: string = sentBody().messages[0].content[0].text;
+    const [purchases, uploads] = text.split('Latest purchases')[1].split('Latest uploads');
+    const shop =
+      '- Merchant: Corner Shop; Amount: CAD 12.50; Category: Groceries; Purchase date: 2026-12-18; Upload date: 2026-12-30';
+
+    expect(text).toContain(`Today's date (UTC): ${new Date().toISOString().slice(0, 10)}`);
+    expect(uploads).toContain(shop);
+    expect(purchases.indexOf('Book Store')).toBeLessThan(purchases.indexOf('Corner Shop'));
+    expect(uploads.indexOf('Corner Shop')).toBeLessThan(uploads.indexOf('Book Store'));
+    expect(text).toMatch(/MOST RECENT PURCHASE.*\n- Merchant: Book Store/);
+    expect(text).toMatch(/MOST RECENT UPLOAD.*\n- Merchant: Corner Shop/);
+  });
+
+  it('works out recent spend itself, counting today and the first day', async () => {
+    vi.useFakeTimers({ now: new Date('2026-12-31T12:00:00Z'), toFake: ['Date'] });
+    try {
+      await answerDashboardQuestion({
+        supabase: {} as never,
+        userId: 'user-1',
+        question: 'What did I spend lately?',
+        history: [],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    const text: string = sentBody().messages[0].content[0].text;
+    expect(text).toContain('last 7 days (2026-12-25 to 2026-12-31): CAD 0.00');
+    // Corner Shop, bought on the 18th, falls on the first of the 14 days.
+    expect(text).toContain('last 14 days (2026-12-18 to 2026-12-31): CAD 27.50');
+    expect(text).toContain('last 30 days (2026-12-02 to 2026-12-31): CAD 27.50');
   });
 });

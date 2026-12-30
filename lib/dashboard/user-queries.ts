@@ -22,6 +22,9 @@ export type UserDashboardMetrics = {
   isReceiptCreateBlocked: boolean;
 };
 
+/** A receipt with its upload time, which can be long after the purchase date. */
+export type UserDashboardReceipt = ReceiptListItem & { created_at: string };
+
 export type UserActivityItem = {
   id: string;
   type: 'signup' | 'receipt';
@@ -94,7 +97,7 @@ export async function getUserDashboardData(
   supabase: SupabaseClient<Database>,
   userId: string
 ): Promise<{
-  receipts: ReceiptListItem[];
+  receipts: UserDashboardReceipt[];
   activityFeed: UserActivityItem[];
   metrics: UserDashboardMetrics;
 }> {
@@ -118,13 +121,14 @@ export async function getUserDashboardData(
     throw new Error('Failed to load receipts');
   }
 
-  const receipts: ReceiptListItem[] = (rawReceipts ?? []).map((r) => ({
+  const receipts: UserDashboardReceipt[] = (rawReceipts ?? []).map((r) => ({
     id: r.id,
     merchant_name: r.merchant_name,
     amount: r.amount,
     category: r.category,
     purchased_at: r.purchased_at,
     currency: r.currency,
+    created_at: r.created_at,
   }));
 
   const entitlements = await resolveUserEntitlements(userId);
