@@ -188,7 +188,6 @@ GitHub Actions runs lint, formatting, type checks, tests and a production build 
 | ---------------------------------------------------------- | ------------------------------------------------- |
 | [SETUP.md](SETUP.md)                                       | First-run setup guide (start here!)               |
 | [CONTRIBUTING.md](CONTRIBUTING.md)                         | Team contribution workflow                        |
-| [STRETCH_GOALS.md](STRETCH_GOALS.md)                       | Stretch goals — add-on mark component (~20%)      |
 | [docs/typescript.md](docs/typescript.md)                   | TypeScript overview and configuration             |
 | [docs/styling.md](docs/styling.md)                         | Tailwind CSS v4 and styling approach              |
 | [docs/code-quality.md](docs/code-quality.md)               | ESLint, Prettier, Husky, conventional commits     |
@@ -213,7 +212,6 @@ GitHub Actions runs lint, formatting, type checks, tests and a production build 
 | [docs/admin-guide.md](docs/admin-guide.md)                 | Admin dashboard and RBAC guide                    |
 | [docs/admin-rbac-implementation.md](docs/admin-rbac-implementation.md) | Production RBAC, permissions, and audit plan |
 | [docs/component-libraries.md](docs/component-libraries.md) | UI component library comparison                   |
-| [docs/enhancements.md](docs/enhancements.md)               | Stretch goals quick reference                     |
 
 ## Contributing
 

@@ -44,8 +44,6 @@ These are optional improvements that demonstrate DevOps knowledge:
 - **Security scanning** — automated vulnerability detection
 - **Automated changelog** — generate changelogs from conventional commits
 
-See `STRETCH_GOALS.md` for the full list.
-
 ## Reading GitHub Actions Logs
 
 When a CI check fails:

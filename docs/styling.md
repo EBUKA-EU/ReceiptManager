@@ -125,31 +125,15 @@ No component library is pre-installed — you can choose the one that fits your 
 
 ## Dark Mode
 
-Dark mode is listed as a **stretch goal** in `STRETCH_GOALS.md`. Here's an overview of how to implement it:
+The app supports light, dark and system themes through [`next-themes`](https://github.com/pacocoursey/next-themes), set up in `components/theme/ThemeProviders.tsx` and switched with `components/theme/ThemeToggle.tsx`. The choice is saved in the browser under the `receipt-manager-theme` localStorage key.
 
-1. **Define dark mode colors** in `globals.css`:
+`next-themes` adds a `dark` class to `<html>`, and the dark colors are defined for that class in `app/globals.css`.
 
-```css
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --primary: #3b82f6;
-  }
-}
-```
-
-2. **Use the `dark:` prefix** in your Tailwind classes for manual overrides:
+Use the theme colors, such as `bg-background` and `text-foreground`, so a component works in both themes without extra classes. Use the `dark:` prefix only when a color needs its own dark version:
 
 ```jsx
-<div className="bg-white dark:bg-gray-900">
-  <p className="text-gray-900 dark:text-gray-100">Hello</p>
-</div>
+<p className="text-green-700 dark:text-green-400">Saved</p>
 ```
-
-3. **For a toggle button** (not just system preference), you'll need to manage a theme state. Consider libraries like `next-themes` for this.
-
-**In this app:** Theme switching uses [`next-themes`](https://github.com/pacocoursey/next-themes) (`components/theme/ThemeProviders.tsx`, `components/theme/ThemeToggle.tsx`) with shadcn-style Radix components in `components/ui/`. Preferences are stored under the `receipt-manager-theme` localStorage key.
 
 ## Useful Resources
 
