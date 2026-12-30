@@ -80,16 +80,6 @@ export default function HomePage() {
       {/* ===== HERO ===== */}
       <section className="px-4 pb-16 pt-20 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
-          {/* Announcement pill */}
-          <div className="mx-auto mb-8 flex max-w-3xl justify-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-4 py-2 text-xs text-muted-foreground shadow-sm backdrop-blur">
-              <span className="inline-flex items-center rounded-full bg-primary/15 px-2 py-0.5 font-medium text-primary">
-                New
-              </span>
-              <span>Upload → organize → export receipts in minutes.</span>
-            </div>
-          </div>
-
           <div className="grid items-center gap-12 lg:grid-cols-2">
             {/* Left: copy */}
             <div className="text-center lg:text-left">
@@ -101,7 +91,7 @@ export default function HomePage() {
                 .
               </h1>
 
-              <p className="mt-6 max-w-xl text-lg text-muted-foreground sm:text-xl lg:mx-0 lg:max-w-2xl">
+              <p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground sm:text-xl lg:mx-0 lg:max-w-2xl">
                 Receipt Manager helps you{' '}
                 <span className="text-foreground/90">organize receipts</span>,{' '}
                 <span className="text-foreground/90">track spending</span>, and{' '}
@@ -129,7 +119,7 @@ export default function HomePage() {
               </div>
 
               {/* Mini benefits */}
-              <ul className="mt-10 grid max-w-xl gap-3 text-left sm:grid-cols-2 lg:mx-0">
+              <ul className="mx-auto mt-10 grid max-w-xl gap-3 text-left sm:grid-cols-2 lg:mx-0">
                 <CheckItem>Search by vendor, date, category, or amount</CheckItem>
                 <CheckItem>Export clean reports for tax time & claims</CheckItem>
                 <CheckItem>Stay organized across personal & business receipts</CheckItem>
@@ -179,16 +169,12 @@ export default function HomePage() {
                     <div className="flex items-center justify-between">
                       <p className="text-sm font-medium text-foreground">Export</p>
                       <span className="rounded-full bg-primary/15 px-2 py-1 text-xs font-medium text-primary">
-                        CSV / PDF
+                        Excel / PDF
                       </span>
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground">
                       Generate a report for tax filing or reimbursement in one click.
                     </p>
-                    <div className="mt-4 h-2 w-full rounded-full bg-muted">
-                      <div className="h-2 w-[72%] rounded-full bg-primary/60" />
-                    </div>
-                    <p className="mt-2 text-xs text-muted-foreground">Report completeness: 72%</p>
                   </div>
                 </div>
 

@@ -3,26 +3,16 @@
 // =============================================================================
 import Link from 'next/link';
 
-function SocialIconButton({
-  href,
-  label,
-  children,
-}: {
-  href: string;
-  label: string;
-  children: React.ReactNode;
-}) {
+// Not links: the app has no social media accounts yet. Hidden from screen
+// readers because the icons do nothing.
+function DisabledSocialIcon({ children }: { children: React.ReactNode }) {
   return (
-    <a
-      href={href}
-      aria-label={label}
-      title={label}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-background/70 text-muted-foreground shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-muted hover:text-foreground"
+    <span
+      aria-hidden="true"
+      className="inline-flex h-10 w-10 cursor-not-allowed items-center justify-center rounded-xl border border-border bg-background/70 text-muted-foreground opacity-50"
     >
       {children}
-    </a>
+    </span>
   );
 }
 
@@ -41,14 +31,14 @@ export default function Footer() {
 
             {/* Social icons */}
             <div className="mt-6 flex justify-center gap-3 md:justify-start">
-              <SocialIconButton href="https://twitter.com" label="Twitter / X">
+              <DisabledSocialIcon>
                 {/* X */}
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
                   <path d="M18.9 2H22l-6.8 7.8L23 22h-6.5l-5.1-6.5L5.8 22H2l7.3-8.4L1 2h6.7l4.6 5.9L18.9 2zm-1.1 18h1.8L6.7 3.9H4.8L17.8 20z" />
                 </svg>
-              </SocialIconButton>
+              </DisabledSocialIcon>
 
-              <SocialIconButton href="https://github.com" label="GitHub">
+              <DisabledSocialIcon>
                 {/* GitHub */}
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
                   <path
@@ -57,14 +47,14 @@ export default function Footer() {
                     clipRule="evenodd"
                   />
                 </svg>
-              </SocialIconButton>
+              </DisabledSocialIcon>
 
-              <SocialIconButton href="https://linkedin.com" label="LinkedIn">
+              <DisabledSocialIcon>
                 {/* LinkedIn */}
                 <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
                   <path d="M20.447 20.452H17.21v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.0V9h3.112v1.561h.045c.433-.82 1.494-1.685 3.073-1.685 3.287 0 3.893 2.164 3.893 4.977v6.599zM5.337 7.433a1.817 1.817 0 110-3.633 1.817 1.817 0 010 3.633zM6.956 20.452H3.716V9h3.24v11.452z" />
                 </svg>
-              </SocialIconButton>
+              </DisabledSocialIcon>
             </div>
           </div>
 
