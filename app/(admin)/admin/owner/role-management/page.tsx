@@ -58,24 +58,16 @@ export default async function RoleManagementPage() {
     emailByUserId[authUser.id] = authUser.email ?? '';
   }
 
-  const managedUsers: ManagedUser[] = (allUsers ?? []).map(
-    (u: {
-      id: string;
-      full_name: string | null;
-      role: string | null;
-      created_at: string;
-      updated_at: string;
-    }) => ({
-      id: u.id,
-      full_name: u.full_name,
-      email: emailByUserId[u.id] ?? '',
-      role: u.role,
-      created_at: u.created_at,
-      updated_at: u.updated_at,
-      plan: planByUserId[u.id]?.plan ?? 'free',
-      paysWithStripe: planByUserId[u.id]?.paysWithStripe ?? false,
-    })
-  );
+  const managedUsers: ManagedUser[] = (allUsers ?? []).map((u) => ({
+    id: u.id,
+    full_name: u.full_name,
+    email: emailByUserId[u.id] ?? '',
+    role: u.role,
+    created_at: u.created_at,
+    updated_at: u.updated_at,
+    plan: planByUserId[u.id]?.plan ?? 'free',
+    paysWithStripe: planByUserId[u.id]?.paysWithStripe ?? false,
+  }));
 
   const adminCount = managedUsers.filter((managedUser) => managedUser.role === 'admin').length;
   const ownerCount = managedUsers.filter((managedUser) => managedUser.role === 'owner').length;

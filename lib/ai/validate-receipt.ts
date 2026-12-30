@@ -20,7 +20,7 @@ async function countPdfPages(buffer: Buffer): Promise<number | null> {
     // self-test that reads a file missing from deployments.
     const { default: pdfParse } = await import('pdf-parse/lib/pdf-parse.js');
     // A plain byte copy: given a Node Buffer, the library misreads valid PDFs.
-    const bytes = new Uint8Array(buffer) as Buffer;
+    const bytes = new Uint8Array(buffer);
     const { numpages } = await pdfParse(bytes, { max: 1 });
     return numpages > 0 ? numpages : null;
   } catch {

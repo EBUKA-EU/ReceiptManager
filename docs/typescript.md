@@ -13,42 +13,21 @@ Every `.ts` and `.tsx` file in this project is TypeScript. The TypeScript compil
 - **Self-documenting code** — types serve as inline documentation for function signatures
 - **Industry standard** — most modern web projects use TypeScript
 
-## Relaxed Mode vs Strict Mode
+## Strict Mode
 
-This project starts in **relaxed mode** (`"strict": false` in `tsconfig.json`). This means TypeScript will be more lenient and won't enforce the strictest type-checking rules. This is intentional — it reduces friction while you're learning.
+This project uses **strict mode** (`"strict": true` in `tsconfig.json`). Pull requests with type errors fail the GitHub checks, so run `pnpm type-check` before you push.
 
-### What's Disabled in Relaxed Mode
+Strict mode turns on these checks:
 
-When `strict` is `false`, these stricter checks are turned off:
-
-| Option                         | What It Does                                  |
-| ------------------------------ | --------------------------------------------- |
-| `strictNullChecks`             | Allows `null` and `undefined` everywhere      |
-| `strictFunctionTypes`          | Relaxes function parameter type checking      |
-| `strictBindCallApply`          | Relaxes `bind`, `call`, `apply` type checking |
-| `strictPropertyInitialization` | Allows uninitialized class properties         |
-| `noImplicitAny`                | Allows implicit `any` types                   |
-| `noImplicitThis`               | Allows implicit `any` for `this`              |
-| `alwaysStrict`                 | Doesn't enforce `"use strict"` in every file  |
-
-## Enabling Strict Mode
-
-When your team is comfortable with TypeScript, you can enable strict mode for better type safety.
-
-### Step-by-Step
-
-1. Open `tsconfig.json` in the project root
-2. Change `"strict": false` to `"strict": true`
-3. Run `pnpm type-check` to see what errors appear
-4. Fix the errors one at a time (see common errors below)
-
-```json
-{
-  "compilerOptions": {
-    "strict": true // ← change this from false to true
-  }
-}
-```
+| Option                         | What It Does                                              |
+| ------------------------------ | --------------------------------------------------------- |
+| `strictNullChecks`             | Makes you handle `null` and `undefined` before using them |
+| `strictFunctionTypes`          | Checks function parameter types more carefully            |
+| `strictBindCallApply`          | Checks the arguments of `bind`, `call` and `apply`        |
+| `strictPropertyInitialization` | Requires class properties to be given a value             |
+| `noImplicitAny`                | Requires a type where TypeScript cannot work one out      |
+| `noImplicitThis`               | Requires `this` to have a known type                      |
+| `alwaysStrict`                 | Treats every file as `"use strict"`                       |
 
 ### Common Errors You'll See
 
