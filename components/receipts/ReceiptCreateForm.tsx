@@ -86,6 +86,17 @@ export default function ReceiptCreateForm() {
   // it. Track edits instead, so a scanned date replaces only the default.
   const purchasedAtEditedRef = useRef(false);
 
+  // The form as it was before a file was chosen, to go back to when that file
+  // is removed or replaced. Null while no file is chosen.
+  const detailsBeforeFileRef = useRef<{
+    merchantName: string;
+    amount: string;
+    category: string;
+    purchasedAt: string;
+    notes: string;
+    purchasedAtEdited: boolean;
+  } | null>(null);
+
   const filePreviewRef = useRef<string | null>(null);
   filePreviewRef.current = filePreview;
 
@@ -192,6 +203,7 @@ export default function ReceiptCreateForm() {
     setCategory('');
     setPurchasedAt(getLocalDateString());
     purchasedAtEditedRef.current = false;
+    detailsBeforeFileRef.current = null;
     setNotes('');
     setFile(null);
     if (filePreview) URL.revokeObjectURL(filePreview);
@@ -207,59 +219,71 @@ export default function ReceiptCreateForm() {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = e.target.files?.[0];
-    setFieldErrors((prev) => ({ ...prev, file: undefined }));
-
-    if (!selected) {
-      setFile(null);
-      if (filePreview) URL.revokeObjectURL(filePreview);
-      setFilePreview(null);
-      return;
-    }
-
-    if (!acceptedMimeTypes.includes(selected.type as (typeof acceptedMimeTypes)[number])) {
-      setFieldErrors((prev) => ({
-        ...prev,
-        file: 'Only JPG, PNG, or PDF files are allowed.',
-      }));
-      setFile(null);
-      if (filePreview) URL.revokeObjectURL(filePreview);
-      setFilePreview(null);
-      return;
-    }
-
-    if (selected.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
-      setFieldErrors((prev) => ({
-        ...prev,
-        file: `File must be smaller than ${MAX_FILE_SIZE_MB}MB.`,
-      }));
-      setFile(null);
-      if (filePreview) URL.revokeObjectURL(filePreview);
-      setFilePreview(null);
-      return;
-    }
-
-    setFile(selected);
-    if (filePreview) URL.revokeObjectURL(filePreview);
-    // Create a preview URL for both image and PDF files so preview step can render the file.
-    setFilePreview(URL.createObjectURL(selected));
-    // Kick off OCR immediately — works for both images and PDFs.
-    setOcrMessage(null);
-    setDateWarning(null);
-    resetOcr();
-    runOcr(selected);
-  };
-
+  /** Drops the current file and everything that was filled in or shown for it. */
   const clearFile = () => {
+    const before = detailsBeforeFileRef.current;
+    if (before) {
+      setMerchantName(before.merchantName);
+      setAmount(before.amount);
+      setCategory(before.category);
+      setPurchasedAt(before.purchasedAt);
+      setNotes(before.notes);
+      purchasedAtEditedRef.current = before.purchasedAtEdited;
+      detailsBeforeFileRef.current = null;
+    }
+
     setFile(null);
     if (filePreview) URL.revokeObjectURL(filePreview);
     setFilePreview(null);
-    setFieldErrors((prev) => ({ ...prev, file: undefined }));
+    setFieldErrors({});
+    setSubmitError(null);
+    setUpgradeUrl(null);
     setOcrMessage(null);
     setDateWarning(null);
     resetOcr();
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files?.[0];
+    // The file window was closed without choosing anything: keep what is there.
+    if (!selected) return;
+
+    // Details typed before any file was chosen are kept; the rest belong to the
+    // previous receipt, and would stop the scan from filling in the new one.
+    const details = detailsBeforeFileRef.current ?? {
+      merchantName,
+      amount,
+      category,
+      purchasedAt,
+      notes,
+      purchasedAtEdited: purchasedAtEditedRef.current,
+    };
+    clearFile();
+
+    if (!acceptedMimeTypes.includes(selected.type as (typeof acceptedMimeTypes)[number])) {
+      setFieldErrors({ file: 'Only JPG, PNG, or PDF files are allowed.' });
+      return;
+    }
+
+    if (selected.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+      setFieldErrors({ file: `File must be smaller than ${MAX_FILE_SIZE_MB}MB.` });
+      return;
+    }
+
+    detailsBeforeFileRef.current = details;
+    setFile(selected);
+    // Create a preview URL for both image and PDF files so preview step can render the file.
+    setFilePreview(URL.createObjectURL(selected));
+    // Kick off OCR immediately — works for both images and PDFs.
+    runOcr(selected);
+  };
+
+  // A message about the last attempt does not belong on the form.
+  const handleBackToEdit = () => {
+    setSubmitError(null);
+    setUpgradeUrl(null);
+    setStep('form');
   };
 
   const validate = (): boolean => {
@@ -442,7 +466,9 @@ export default function ReceiptCreateForm() {
                   ref={fileInputRef}
                   id="receipt_file"
                   type="file"
-                  required
+                  // The chosen file is kept in state; this input is empty again after the
+                  // preview step, and must not block the form then.
+                  required={!file}
                   accept={ACCEPTED_STR}
                   onChange={handleFileChange}
                   className="absolute inset-0 cursor-pointer opacity-0"
@@ -487,7 +513,8 @@ export default function ReceiptCreateForm() {
                         e.stopPropagation();
                         clearFile();
                       }}
-                      className="text-sm font-medium text-red-600 hover:text-red-700 disabled:opacity-60"
+                      // Sits above the invisible file input, which covers this whole area.
+                      className="relative z-10 text-sm font-medium text-red-600 hover:text-red-700 disabled:opacity-60"
                       disabled={isSubmitting}
                     >
                       Remove
@@ -788,7 +815,7 @@ export default function ReceiptCreateForm() {
           <div className="mt-6 flex items-stretch gap-3">
             <button
               type="button"
-              onClick={() => setStep('form')}
+              onClick={handleBackToEdit}
               className="flex-1 rounded-lg border border-border px-4 py-3 text-center text-sm font-medium text-foreground transition-colors hover:bg-muted sm:flex-none sm:px-6"
             >
               Back to edit

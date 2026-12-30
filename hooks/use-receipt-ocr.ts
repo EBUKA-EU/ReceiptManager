@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import type { ParsedReceiptData } from '@/lib/ocr/parse-receipt-text';
 
 interface UseReceiptOcrReturn {
@@ -24,7 +24,13 @@ export function useReceiptOcr(): UseReceiptOcrReturn {
   const [ocrError, setOcrError] = useState<string | null>(null);
   const [extractedData, setExtractedData] = useState<ParsedReceiptData | null>(null);
 
+  // Counts scans, so one for a removed or replaced file cannot report its result.
+  const scanIdRef = useRef(0);
+
   const processFile = useCallback(async (file: File): Promise<ParsedReceiptData | null> => {
+    const scanId = ++scanIdRef.current;
+    const isCurrent = () => scanId === scanIdRef.current;
+
     setIsProcessing(true);
     setProgress(0);
     setOcrError(null);
@@ -36,19 +42,23 @@ export function useReceiptOcr(): UseReceiptOcrReturn {
         import('@/lib/ocr/parse-receipt-text'),
       ]);
 
-      const rawText = await extractTextFromFile(file, setProgress);
+      const rawText = await extractTextFromFile(file, (value) => {
+        if (isCurrent()) setProgress(value);
+      });
+      if (!isCurrent()) return null;
       const parsed = parseReceiptText(rawText);
       setExtractedData(parsed);
       return parsed;
     } catch {
-      setOcrError('Unable to perform autofill. Please fill the form manually.');
+      if (isCurrent()) setOcrError('Unable to perform autofill. Please fill the form manually.');
       return null;
     } finally {
-      setIsProcessing(false);
+      if (isCurrent()) setIsProcessing(false);
     }
   }, []);
 
   const resetOcr = useCallback(() => {
+    scanIdRef.current++;
     setIsProcessing(false);
     setProgress(0);
     setOcrError(null);
