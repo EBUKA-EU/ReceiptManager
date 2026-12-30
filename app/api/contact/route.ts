@@ -6,11 +6,10 @@ import { copyAuthCookies } from '@/lib/api/route-auth';
 import { CONTACT_MESSAGE_MAX_LENGTH } from '@/lib/contact';
 import { sanitizeStoredText } from '@/lib/security/sanitize';
 import {
-  checkContactRateLimit,
   CONTACT_COOLDOWN_MS,
-  recordContactSubmission,
-  releaseContactInFlight,
-  resolveContactRateLimitKey,
+  consumeContactRateLimit,
+  contactRateLimitKey,
+  refundContactRateLimit,
 } from '@/lib/security/contact-rate-limit';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
@@ -119,23 +118,20 @@ export async function POST(request: NextRequest) {
       request.headers.get('x-real-ip')?.trim() ||
       requestIp?.trim() ||
       'anonymous-guest';
-    const rateLimitKey = resolveContactRateLimitKey(userId, resolvedSourceIp);
-    if (rateLimitKey) {
-      const rateCheck = checkContactRateLimit(rateLimitKey);
-      if (!rateCheck.allowed) {
-        const retryAfterSeconds = Math.ceil((rateCheck.retryAfterMs ?? 0) / 1000);
-        const rateLimitResponse = NextResponse.json(
-          {
-            error: 'Too Many Requests',
-            message: `Please wait before sending another message.`,
-            retryAfterMs: rateCheck.retryAfterMs,
-          },
-          { status: 429 }
-        );
-        rateLimitResponse.headers.set('Retry-After', String(retryAfterSeconds));
-        copyAuthCookies(authResponse, rateLimitResponse);
-        return rateLimitResponse;
-      }
+    const rateLimitKey = contactRateLimitKey(userId, resolvedSourceIp);
+    const retryAfterMs = await consumeContactRateLimit(rateLimitKey);
+    if (retryAfterMs > 0) {
+      const rateLimitResponse = NextResponse.json(
+        {
+          error: 'Too Many Requests',
+          message: `Please wait before sending another message.`,
+          retryAfterMs,
+        },
+        { status: 429 }
+      );
+      rateLimitResponse.headers.set('Retry-After', String(Math.ceil(retryAfterMs / 1000)));
+      copyAuthCookies(authResponse, rateLimitResponse);
+      return rateLimitResponse;
     }
 
     const supabase = createClient<Database>(supabaseUrl, serviceRoleKey);
@@ -150,9 +146,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (error) {
-      if (rateLimitKey) {
-        releaseContactInFlight(rateLimitKey);
-      }
+      await refundContactRateLimit(rateLimitKey);
       console.error('Failed to save contact message:', error);
       const errorResponse = NextResponse.json(
         {
@@ -163,11 +157,6 @@ export async function POST(request: NextRequest) {
       );
       copyAuthCookies(authResponse, errorResponse);
       return errorResponse;
-    }
-
-    // Record the successful submission so the cooldown starts.
-    if (rateLimitKey) {
-      recordContactSubmission(rateLimitKey);
     }
 
     // Merge any refreshed session cookies into the success response.
