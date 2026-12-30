@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { getAuthErrorMessage } from '@/lib/auth-error-message';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 export default function ForgotPasswordPage() {
@@ -19,14 +20,16 @@ export default function ForgotPasswordPage() {
     setIsSubmitting(true);
     setErrorMessage(null);
 
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
-    });
+    const { error } = await supabase.auth
+      .resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      })
+      .catch((error: unknown) => ({ error }));
 
     setIsSubmitting(false);
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(getAuthErrorMessage(error));
       return;
     }
 

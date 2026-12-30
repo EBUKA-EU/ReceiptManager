@@ -6,6 +6,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { isSupabaseSessionCookie } from '@/lib/supabase/auth-cookies';
+import { getAuthErrorMessage } from '@/lib/auth-error-message';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 import { getSafeRedirectPath } from '@/lib/security/safe-redirect';
 
@@ -41,15 +42,18 @@ export default function LoginPage() {
     clearStaleSupabaseAuthCookies();
 
     // Sign in with email/password and only proceed when auth succeeds.
-    const { error } = await supabase.auth.signInWithPassword({
-      email: formData.email,
-      password: formData.password,
-    });
+    // A thrown error is treated like a returned one, so the button never stays stuck.
+    const { error } = await supabase.auth
+      .signInWithPassword({
+        email: formData.email,
+        password: formData.password,
+      })
+      .catch((error: unknown) => ({ error }));
 
     setIsSubmitting(false);
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(getAuthErrorMessage(error));
       return;
     }
 
@@ -161,7 +165,10 @@ export default function LoginPage() {
           </div>
 
           {errorMessage && (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <p
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
               {errorMessage}
             </p>
           )}

@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { getAuthErrorMessage } from '@/lib/auth-error-message';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 function EyeIcon({ open }: { open: boolean }) {
@@ -96,12 +97,14 @@ export default function ResetPasswordPage() {
 
     setIsSubmitting(true);
 
-    const { error } = await supabase.auth.updateUser({ password: formData.password });
+    const { error } = await supabase.auth
+      .updateUser({ password: formData.password })
+      .catch((error: unknown) => ({ error }));
 
     setIsSubmitting(false);
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(getAuthErrorMessage(error));
       return;
     }
 

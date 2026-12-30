@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { AuthApiError } from '@supabase/supabase-js';
 
 const signUp = vi.fn();
 
@@ -35,7 +36,7 @@ describe('SignupPage', () => {
       'the user_already_exists error',
       {
         data: { user: null },
-        error: { code: 'user_already_exists', message: 'User already registered' },
+        error: new AuthApiError('User already registered', 422, 'user_already_exists'),
       },
     ],
   ])('offers login and password reset when Supabase returns %s', async (_name, result) => {
@@ -69,7 +70,7 @@ describe('SignupPage', () => {
   it('still shows other signup errors', async () => {
     signUp.mockResolvedValue({
       data: { user: null },
-      error: { code: 'over_email_send_rate_limit', message: 'Too many emails' },
+      error: new AuthApiError('Too many emails', 429, 'over_email_send_rate_limit'),
     });
     submitForm();
 

@@ -4,6 +4,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { isAuthError } from '@supabase/supabase-js';
+import { getAuthErrorMessage } from '@/lib/auth-error-message';
 import { createBrowserSupabaseClient } from '@/lib/supabase/client';
 
 function EyeIcon({ open }: { open: boolean }) {
@@ -106,29 +108,34 @@ export default function SignupPage() {
 
     setIsSubmitting(true);
 
-    const { data, error } = await supabase.auth.signUp({
-      email: formData.email,
-      password: formData.password,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
-        data: {
-          full_name: formData.name,
+    const { data, error } = await supabase.auth
+      .signUp({
+        email: formData.email,
+        password: formData.password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          data: {
+            full_name: formData.name,
+          },
         },
-      },
-    });
+      })
+      .catch((error: unknown) => ({ data: null, error }));
 
     setIsSubmitting(false);
 
     // For an email that already has a confirmed account, Supabase reports success
     // but sends no email and returns a user with no identities. With email
     // confirmation turned off it returns the user_already_exists error instead.
-    if (error?.code === 'user_already_exists' || data?.user?.identities?.length === 0) {
+    if (
+      (isAuthError(error) && error.code === 'user_already_exists') ||
+      data?.user?.identities?.length === 0
+    ) {
       setEmailTaken(true);
       return;
     }
 
     if (error) {
-      setErrorMessage(error.message);
+      setErrorMessage(getAuthErrorMessage(error));
       return;
     }
 
