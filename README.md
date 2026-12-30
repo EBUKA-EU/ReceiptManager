@@ -2,8 +2,11 @@
 
 > **Track, organize, and export your receipts in one place, with an AI check that every upload is a real receipt.**
 
-<!-- Add the live link here, e.g. **Live demo:** https://your-app.vercel.app -->
-<!-- Add 2–3 screenshots here, e.g. ![Dashboard](docs/images/dashboard.png) -->
+**Live site:** [project-receiptmanager.vercel.app](https://project-receiptmanager.vercel.app)
+
+![Receipt Manager home page](docs/images/home.png)
+
+<!-- Add a dashboard screenshot here, using a test account: ![Dashboard](docs/images/dashboard.png) -->
 
 ReceiptManager is a full-stack web app for storing and organizing receipts. Users upload a photo or PDF, the app reads it, checks with AI that it is a genuine proof of payment, and keeps it in private storage, ready to search, filter and export.
 
@@ -11,10 +14,11 @@ ReceiptManager is a full-stack web app for storing and organizing receipts. User
 
 **For users**
 
-- Upload JPG, PNG or PDF receipts; text is read in the browser (OCR) to fill in the form
+- Upload JPG, PNG or PDF receipts; text is read in the browser (OCR) to fill in the merchant, amount, date and category
 - AI check with Amazon Nova 2 Lite: real receipts are accepted, anything else is rejected with the reason
 - Receipts are saved as "not checked" if the AI service is unavailable, so uploads never stop
 - Search, filter by category and browse with infinite scroll
+- Dashboard assistant that answers questions about your own receipts and spending
 - Pro: export a PDF report or Excel sheet by date range and category
 - Profile, avatar, data export and full account deletion
 - Light and dark mode, responsive down to small phones
@@ -28,10 +32,12 @@ ReceiptManager is a full-stack web app for storing and organizing receipts. User
 
 **Behind the scenes**
 
-- Free plan monthly limit, upload cooldowns and in-flight locks, shared through the database
-- Rate limits on file replacements, failed AI checks, chat and the contact form
+- Free plan monthly limit enforced in the database, so parallel uploads cannot pass it
+- Rate limits on uploads, file replacements, failed AI checks, chat and the contact form, shared between servers
+- File size and type limits enforced by the app and by Storage
 - Every AI check (accepted, rejected or failed) logged for 90 days for review
-- Session inactivity timeouts, strict security headers and sanitized input
+- Session inactivity timeouts, security headers with a content security policy, and sanitized input
+- Contact messages deleted automatically after 12 months
 - Stripe subscription checkout, webhooks and cancellation (checkout is switched off until the business is registered)
 
 ## Tech Stack
@@ -50,9 +56,31 @@ ReceiptManager is a full-stack web app for storing and organizing receipts. User
 | Quality   | ESLint, Prettier, Husky, Commitlint, GitHub Actions CI                |
 | Hosting   | Vercel                                                                |
 
+## How It Works
+
+```mermaid
+flowchart LR
+  B["Browser<br/>OCR fills in the form"] -->|upload| N["Next.js on Vercel<br/>sign-in, limits, file checks"]
+  N -->|is it a receipt?| A["Amazon Bedrock<br/>Nova 2 Lite"]
+  N -->|save| S["Supabase<br/>Postgres, Auth, Storage"]
+  T["Stripe"] -->|webhooks| N
+```
+
+Row level security in Postgres limits each user to their own data, even if a route has a bug.
+
 ## Project Background
 
-ReceiptManager started as a team project in a Full Stack Application Development program, built with Agile sprints, issues and peer-reviewed pull requests. It is now maintained by [EBUKA-EU](https://github.com/EBUKA-EU), who has since added a full security and bug audit, shared database rate limits, the Amazon Bedrock receipt check, category exports, owner plan management and CI that runs the tests and build on every push.
+ReceiptManager started as a team project in a Full Stack Application Development program, built from a course starter template with Agile sprints, issues and peer-reviewed pull requests. It is now maintained by [EBUKA-EU](https://github.com/EBUKA-EU).
+
+### Contributors
+
+| Contributor | Main work |
+| ----------- | --------- |
+| [@EBUKA-EU](https://github.com/EBUKA-EU) | Roles and admin tools, AI receipt check, form autofill, plans and limits, password reset, profile photos, responsive design |
+| [@Micrasoft007](https://github.com/Micrasoft007) | Supabase setup, receipt file upload, Stripe checkout and subscriptions, both chatbots, PDF reports, search and filters, session timeouts |
+| [@Sonwabise-Matyeni](https://github.com/Sonwabise-Matyeni) | Receipt creation screens, branding and public pages, dashboard metrics, Excel export, dark mode, contact form limits and inbox, page metadata |
+
+**Since the course ended**, EBUKA-EU has added a full security and bug audit, shared rate limits, the move to Amazon Bedrock, exports by category, owner plan management, and CI that runs the tests and build on every push.
 
 ## Prerequisites
 
@@ -113,7 +141,7 @@ Without the Bedrock keys, uploads still work and receipts are saved as not check
 ├── scripts/                # Helper scripts, e.g. the AI receipt tester
 ├── types/                  # TypeScript type definitions
 ├── public/                 # Static assets (images, fonts, etc.)
-├── docs/                   # Project documentation (21 guides)
+├── docs/                   # Project documentation (project and course guides)
 ├── __tests__/              # Test files
 ├── .github/                # GitHub workflows, PR template, issue templates
 ├── .devcontainer/          # Dev Container configuration
@@ -135,6 +163,24 @@ Without the Bedrock keys, uploads still work and receipts are saved as not check
 | `pnpm test`          | `vitest`                | Run tests in watch mode         |
 | `pnpm test:ui`       | `vitest --ui`           | Run tests with browser UI       |
 | `pnpm test:coverage` | `vitest run --coverage` | Run tests with coverage report  |
+
+## Testing
+
+More than 550 automated tests cover the API routes, access rules, limits, exports, AI replies and main forms. Network services are faked, so the tests need no keys and cost nothing.
+
+```bash
+pnpm test run
+```
+
+GitHub Actions runs lint, formatting, type checks, tests and a production build on every push and pull request.
+
+## Known Limitations
+
+- The AI check can be wrong in both directions, and its accuracy has not been measured.
+- Scanned dates such as 05/12/2026 can be read two ways, so the form asks the user to check them.
+- Autofill reads the first page of a PDF, and only if the PDF contains text. Scanned PDFs are still checked by the AI.
+- The rule of one upload at a time is counted separately on each server. The monthly limit is not affected.
+- Pro checkout is switched off, so Pro is granted by the owner.
 
 ## Documentation Index
 
