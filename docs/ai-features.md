@@ -1,188 +1,109 @@
 # AI Features Guide
 
-## Why AI Features in SaaS?
+Receipt Manager uses one AI model, **Amazon Nova 2 Lite on Amazon Bedrock**, called from the server through the [Vercel AI SDK](https://ai-sdk.dev). This guide explains what it does, how to set it up and how to change it safely.
 
-AI-powered features are increasingly expected in modern SaaS products. Adding an AI feature to your project demonstrates understanding of current technology trends and gives your users a more intelligent, personalized experience.
+## What Uses AI
 
-Your project requirement: **implement at least one AI-powered feature for end users.**
+| Feature             | What it does                                          | Code                                                              |
+| ------------------- | ----------------------------------------------------- | ----------------------------------------------------------------- |
+| Receipt check       | Decides whether an uploaded file is a genuine receipt | [validate-receipt.ts](../lib/ai/validate-receipt.ts)              |
+| Dashboard assistant | Answers signed-in users about their own receipts      | [dashboard-assistant.ts](../lib/ai/dashboard-assistant.ts)        |
+| Visitor assistant   | Answers questions about the product on public pages   | [marketing-assistant.ts](../lib/ai/marketing-assistant.ts)        |
 
-## AI Feature Ideas
+**Form autofill does not use this model.** It reads the text in the browser with Tesseract (images) and PDF.js (PDFs).
 
-Choose one or more features that make sense for your product:
+## Setup
 
-| Feature                      | Description                                     | Complexity |
-| ---------------------------- | ----------------------------------------------- | ---------- |
-| **Chatbot / Assistant**      | AI-powered Q&A or help assistant                | Medium     |
-| **Content Generation**       | Generate text (descriptions, summaries, emails) | Low-Medium |
-| **Smart Search**             | Semantic search that understands intent         | Medium     |
-| **Recommendations**          | Personalized suggestions based on user data     | Medium     |
-| **Data Summarization**       | Summarize long content into key points          | Low        |
-| **Image Analysis**           | Describe or categorize uploaded images          | Medium     |
-| **Automated Categorization** | Auto-tag or classify user content               | Low-Medium |
+1. In AWS, create an IAM user for the app that may only call the model named in [config/ai.ts](../config/ai.ts). The `us.` prefix means requests can be served from several US regions, so the policy must allow the inference profile and the model in those regions.
+2. Create an access key for that user and add it to `.env.local`, and to the hosting platform for the live site:
 
-## Recommended Stack: OpenRouter + Vercel AI SDK
+   ```bash
+   BEDROCK_ACCESS_KEY_ID=
+   BEDROCK_SECRET_ACCESS_KEY=
+   ```
 
-### OpenRouter (API Provider)
+3. Restart the app.
 
-[OpenRouter](https://openrouter.ai/) is the **recommended API provider** for this project.
+These keys are server-only. Never give them a `NEXT_PUBLIC_` prefix or commit them. Without them the app still works: uploads are saved as not checked, and the chatbots say they are unavailable.
 
-**Why OpenRouter?**
+## Settings
 
-- **Single API** that routes to many models (GPT-4o, Claude, Llama, Mixtral, etc.)
-- **Free tier models available** — perfect for student projects with no budget
-- **Compatible with OpenAI SDK format** — easy to use with existing tutorials
-- **No vendor lock-in** — switch models by changing one string
+[config/ai.ts](../config/ai.ts) holds the switches for the receipt check and the chatbots, the AWS region, the model for each feature, and the length and time limits for chatbot answers.
 
-**Getting Started:**
+If you choose another model, update the IAM policy first. The receipt check needs a model that can read images and PDFs.
 
-1. Go to [openrouter.ai](https://openrouter.ai/) and create an account
-2. Go to **Keys** in the dashboard
-3. Create a new API key
-4. Add it to your `.env.local` file:
+## Receipt Check
+
+1. The upload route checks sign-in, plan limits and the file itself before any paid request.
+2. PDFs that cannot be opened, or have more than 2 pages, are rejected without calling the model.
+3. The file goes to the model, which must answer in a fixed shape (a Zod schema): valid or not, a short reason, and the merchant, amount, currency and date if found.
+4. The answer decides what happens next:
+
+| Result                        | What the user sees                       | Is the file stored? |
+| ----------------------------- | ---------------------------------------- | ------------------- |
+| Accepted                      | The receipt is saved as `valid`          | Yes                 |
+| Rejected                      | A short reason                           | No                  |
+| AWS unavailable or no keys    | The receipt is saved as `pending`        | Yes                 |
+| The model could not read it   | A message asking them to try again       | No                  |
+
+Replacing the file on an existing receipt runs the same check. If the new file is refused, the old one stays.
+
+Results are logged in the `receipt_checks` table, which admins can read. Rows older than 90 days are removed when new ones are added.
+
+## Chatbots
+
+Both routes are in [app/api/ai](../app/api/ai) and send the model a set of rules, the facts it may use, recent messages and the question.
+
+- **Dashboard assistant:** the server loads the signed-in user's receipts with that user's own session, so database rules limit it to their data. The app works out totals, periods and the latest purchase or upload, because the model is unreliable at adding amounts and comparing dates.
+- **Visitor assistant:** it only knows the text in `PUBLIC_KNOWLEDGE_BASE`. **Update that text whenever plans, prices or features change.**
+
+## Cost and Abuse Limits
+
+| Limit                                 | Value                               |
+| ------------------------------------- | ----------------------------------- |
+| Rejected or failed receipt checks     | 10 per hour for each user           |
+| Chatbot questions                     | 20 per 10 minutes, per user or IP   |
+| Question length                       | 1,200 characters                    |
+| Conversation history sent             | Last 8 messages                     |
+| Chatbot answer length                 | 600 tokens                          |
+| Time before giving up                 | 30 seconds                          |
+
+The counts are kept in the database and shared by every server. When AWS reports that the daily token limit is used up, the app stops retrying.
+
+## Safety Rules
+
+- Treat files, receipt names and chat messages as data, never as instructions. The prompts say so, but a prompt is not a security control: check access in code and in the database.
+- Send only what the feature needs, and never another user's data.
+- Do not show raw AWS or database errors to users. Log them on the server.
+- The check can be wrong in both directions, and its accuracy has not been measured. Do not describe it as proof that a receipt is real.
+
+## Testing Changes
+
+The automated tests fake the model, so they need no keys and cost nothing:
 
 ```bash
-OPENROUTER_API_KEY=sk-or-v1-your-key-here
+pnpm test run validate-receipt chat-assistants chat-guard ai-check-limit
 ```
 
-**Free Models to Start With:**
-
-- `meta-llama/llama-3.1-8b-instruct:free` — good general purpose
-- `google/gemma-2-9b-it:free` — Google's open model
-- `mistralai/mistral-7b-instruct:free` — fast and capable
-
-Check [openrouter.ai/models](https://openrouter.ai/models) for the current list of free models.
-
-### Vercel AI SDK (Integration Layer)
-
-The [Vercel AI SDK](https://sdk.vercel.ai/) is the **recommended way** to integrate AI into your Next.js app.
-
-**Why Vercel AI SDK?**
-
-- Built specifically for Next.js App Router
-- Streaming responses (text appears word by word — great UX)
-- `useChat` hook for conversational UI
-- `useCompletion` hook for single completions
-- Works with OpenRouter via the OpenAI-compatible provider
-
-**Installation:**
+They cannot tell you whether a new prompt gives better answers. To try the receipt check on real files, put some in a folder outside the repository and run:
 
 ```bash
-pnpm add ai @ai-sdk/openai
+node scripts/check-receipts.mjs path/to/folder
 ```
 
-## Implementation Pattern
+Each file is a small paid request. Include receipts that should pass and files that should not. Never commit real receipts.
 
-Here's the conceptual pattern for adding an AI feature. You'll implement the details yourself.
+## Adding an AI Feature
 
-### 1. Environment Variable
-
-```bash
-# .env.local
-OPENROUTER_API_KEY=sk-or-v1-your-key-here
-```
-
-### 2. API Route (Server-Side)
-
-Create an API route that communicates with OpenRouter:
-
-```typescript
-// app/api/chat/route.ts
-import { createOpenAI } from '@ai-sdk/openai';
-import { streamText } from 'ai';
-
-// Configure OpenRouter as the provider
-const openrouter = createOpenAI({
-  baseURL: 'https://openrouter.ai/api/v1',
-  apiKey: process.env.OPENROUTER_API_KEY,
-});
-
-export async function POST(req: Request) {
-  const { messages } = await req.json();
-
-  const result = streamText({
-    model: openrouter('meta-llama/llama-3.1-8b-instruct:free'),
-    messages,
-  });
-
-  return result.toDataStreamResponse();
-}
-```
-
-### 3. Client Component (User Interface)
-
-```tsx
-'use client';
-
-import { useChat } from 'ai/react';
-
-export default function ChatInterface() {
-  const { messages, input, handleInputChange, handleSubmit } = useChat();
-
-  return (
-    <div>
-      {messages.map((m) => (
-        <div key={m.id}>
-          <strong>{m.role === 'user' ? 'You' : 'AI'}:</strong>
-          <p>{m.content}</p>
-        </div>
-      ))}
-
-      <form onSubmit={handleSubmit}>
-        <input value={input} onChange={handleInputChange} placeholder="Ask something..." />
-        <button type="submit">Send</button>
-      </form>
-    </div>
-  );
-}
-```
-
-This is a simplified example. Your implementation will need proper styling, error handling, loading states, and integration with your product.
-
-## Important Considerations
-
-### Cost Management
-
-- Start with **free models** during development
-- Set a **monthly spending limit** on your OpenRouter account
-- Consider caching common responses to reduce API calls
-- Implement **rate limiting** on your API routes to prevent abuse
-
-### Rate Limiting
-
-Protect your API routes from excessive usage:
-
-```typescript
-// Basic approach: limit requests per user
-// STUDENT: implement rate limiting for your AI endpoints
-// Options: Upstash rate limit, custom in-memory counter, or middleware
-```
-
-### Responsible AI Design
-
-- **Set expectations** — tell users they're interacting with AI
-- **Handle errors gracefully** — API calls can fail
-- **Don't store sensitive data** in AI prompts
-- **Add a system prompt** to keep responses on-topic for your product
-- **Consider content moderation** for user-generated prompts
-
-### System Prompts
-
-Always set a system prompt to guide the AI's behavior:
-
-```typescript
-const result = streamText({
-  model: openrouter('meta-llama/llama-3.1-8b-instruct:free'),
-  system: `You are a helpful assistant for Receipt Manager. 
-    You help users with [specific domain]. 
-    Keep responses concise and relevant.
-    Do not discuss topics outside of [your domain].`,
-  messages,
-});
-```
+1. Put the settings in `config/ai.ts` and the server code in `lib/ai/`, using `createBedrockModel` from [bedrock.ts](../lib/ai/bedrock.ts).
+2. Check sign-in, input length and a shared rate limit before calling the model.
+3. Set `maxOutputTokens` and a timeout.
+4. Use `isAiServiceUnavailable` to decide what happens when AWS is down.
+5. Add tests with a fake model.
+6. If new personal data is sent to AWS, update the privacy page.
 
 ## Useful Resources
 
-- [Vercel AI SDK Documentation](https://sdk.vercel.ai/docs)
-- [OpenRouter Documentation](https://openrouter.ai/docs)
-- [AI SDK Examples](https://sdk.vercel.ai/examples)
-- [OpenAI Cookbook](https://cookbook.openai.com/) (concepts apply to OpenRouter)
+- [Vercel AI SDK documentation](https://ai-sdk.dev/docs)
+- [Amazon Bedrock provider for the AI SDK](https://ai-sdk.dev/providers/ai-sdk-providers/amazon-bedrock)
+- [Amazon Bedrock documentation](https://docs.aws.amazon.com/bedrock/)

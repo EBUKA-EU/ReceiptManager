@@ -115,10 +115,10 @@ Open [http://localhost:3000](http://localhost:3000) to see your app. Set up the 
 | ------------------------------------------------------------ | ------------------------------ |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`  | Everything                     |
 | `SUPABASE_SERVICE_ROLE_KEY`                                  | Server-side admin work         |
-| `BEDROCK_ACCESS_KEY_ID`, `BEDROCK_SECRET_ACCESS_KEY`         | AI receipt check (optional)    |
+| `BEDROCK_ACCESS_KEY_ID`, `BEDROCK_SECRET_ACCESS_KEY`         | AI check, chatbots (optional)  |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_PRO` | Pro checkout (optional) |
 
-Without the Bedrock keys, uploads still work and receipts are saved as not checked. Run `node scripts/check-receipts.mjs path/to/folder` to try the AI check on your own files.
+Without the Bedrock keys, uploads still work, receipts are saved as not checked and the chatbots are unavailable. Run `node scripts/check-receipts.mjs path/to/folder` to try the AI check on your own files.
 
 ## Project Structure
 
@@ -206,7 +206,7 @@ GitHub Actions runs lint, formatting, type checks, tests and a production build 
 | [docs/ci-cd-requirements.md](docs/ci-cd-requirements.md)   | CI/CD pipeline explanation                        |
 | [docs/devcontainer.md](docs/devcontainer.md)               | Dev Container setup guide                         |
 | [docs/ai-usage-policy.md](docs/ai-usage-policy.md)         | AI tool policy and team agreement                 |
-| [docs/ai-features.md](docs/ai-features.md)                 | Implementing AI features with the Vercel AI SDK   |
+| [docs/ai-features.md](docs/ai-features.md)                 | AI receipt check and chatbots on Amazon Bedrock   |
 | [docs/payments.md](docs/payments.md)                       | Payment integration guide (Stripe)                |
 | [docs/supabase-setup.md](docs/supabase-setup.md)           | Supabase project, auth, and database setup guide  |
 | [docs/supabase-session-config.md](docs/supabase-session-config.md) | Supabase session and JWT lifetime configuration (#36) |
