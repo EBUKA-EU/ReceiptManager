@@ -78,12 +78,13 @@ import {
   cancelSubscriptionForDeletedAccount,
   removeUserStorageFolders,
 } from '@/lib/account/delete-account-data';
+import { createReauthToken } from '@/lib/security/reauth';
 
 function deleteRequest() {
   const request = new NextRequest('https://app.example.com/api/account/delete', {
     method: 'DELETE',
   });
-  request.cookies.set('rm_recent_reauth_at', String(Date.now()));
+  request.cookies.set('rm_recent_reauth_at', createReauthToken(USER_ID, 'service-key'));
   return request;
 }
 

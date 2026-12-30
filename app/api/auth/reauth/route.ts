@@ -1,10 +1,12 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import {
+  REAUTH_COOKIE_NAME,
+  createReauthToken,
+  getReauthWindowMinutes,
+} from '@/lib/security/reauth';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
-
-const REAUTH_COOKIE_NAME = 'rm_recent_reauth_at';
-const DEFAULT_REAUTH_WINDOW_MINUTES = 5;
 
 function createAuthedClient(request: NextRequest, response: NextResponse) {
   return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
@@ -39,6 +41,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Signs the confirmation cookie, so it cannot be made up by the browser.
+  const signingKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  if (!signingKey) {
+    console.error('SUPABASE_SERVICE_ROLE_KEY is missing, so passwords cannot be confirmed.');
+    return NextResponse.json(
+      {
+        error: 'Configuration Error',
+        message: 'Could not verify your identity right now. Please try again.',
+      },
+      { status: 500 }
+    );
+  }
+
   try {
     const body = (await request.json()) as { password?: string };
     const password = typeof body.password === 'string' ? body.password : '';
@@ -68,12 +84,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const configuredWindow = Number(process.env.REAUTH_WINDOW_MINUTES);
-    const reauthWindowMinutes =
-      Number.isFinite(configuredWindow) && configuredWindow > 0
-        ? configuredWindow
-        : DEFAULT_REAUTH_WINDOW_MINUTES;
-
     const jsonResponse = NextResponse.json(
       {
         message: 'Reauthentication successful.',
@@ -87,12 +97,12 @@ export async function POST(request: NextRequest) {
       }
     });
 
-    jsonResponse.cookies.set(REAUTH_COOKIE_NAME, String(Date.now()), {
+    jsonResponse.cookies.set(REAUTH_COOKIE_NAME, createReauthToken(user.id, signingKey), {
       path: '/',
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
-      maxAge: reauthWindowMinutes * 60,
+      maxAge: getReauthWindowMinutes() * 60,
     });
 
     return jsonResponse;

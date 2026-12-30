@@ -5,12 +5,10 @@ import {
   cancelSubscriptionForDeletedAccount,
   removeUserStorageFolders,
 } from '@/lib/account/delete-account-data';
+import { REAUTH_COOKIE_NAME, isReauthTokenValid } from '@/lib/security/reauth';
 import { getStripeServerClient } from '@/lib/stripe/server';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
-
-const REAUTH_COOKIE_NAME = 'rm_recent_reauth_at';
-const DEFAULT_REAUTH_WINDOW_MINUTES = 5;
 
 function createAuthedClient(request: NextRequest, response: NextResponse) {
   return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
@@ -45,26 +43,6 @@ export async function DELETE(request: NextRequest) {
     );
   }
 
-  const configuredWindow = Number(process.env.REAUTH_WINDOW_MINUTES);
-  const reauthWindowMinutes =
-    Number.isFinite(configuredWindow) && configuredWindow > 0
-      ? configuredWindow
-      : DEFAULT_REAUTH_WINDOW_MINUTES;
-  const reauthWindowMs = reauthWindowMinutes * 60 * 1000;
-
-  const reauthCookieValue = request.cookies.get(REAUTH_COOKIE_NAME)?.value;
-  const reauthAt = reauthCookieValue ? Number(reauthCookieValue) : NaN;
-
-  if (!Number.isFinite(reauthAt) || Date.now() - reauthAt > reauthWindowMs) {
-    return NextResponse.json(
-      {
-        error: 'Reauthentication Required',
-        message: 'Please reauthenticate before performing this critical action.',
-      },
-      { status: 403 }
-    );
-  }
-
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   if (!serviceRoleKey) {
@@ -74,6 +52,18 @@ export async function DELETE(request: NextRequest) {
         message: 'Service role key is missing on the server.',
       },
       { status: 500 }
+    );
+  }
+
+  const reauthToken = request.cookies.get(REAUTH_COOKIE_NAME)?.value;
+
+  if (!isReauthTokenValid(reauthToken, user.id, serviceRoleKey)) {
+    return NextResponse.json(
+      {
+        error: 'Reauthentication Required',
+        message: 'Please reauthenticate before performing this critical action.',
+      },
+      { status: 403 }
     );
   }
 
