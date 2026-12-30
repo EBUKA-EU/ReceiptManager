@@ -237,6 +237,16 @@ export function parseReceiptText(text: string): ParsedReceiptData {
   // ---------------------------------------------------------------------------
 
   const parseDateString = (raw: string): Date | null => {
+    // JavaScript reads "2026-03-05" as midnight UTC, which is still 4 March in
+    // Canada. Build the date from its parts so it stays the day on the receipt.
+    const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(raw);
+    if (iso) {
+      const [year, month, day] = iso.slice(1).map(Number);
+      const local = new Date(year, month - 1, day);
+      // Impossible dates such as 2026-02-30 roll over to another day; skip them.
+      return local.getMonth() === month - 1 && local.getDate() === day ? local : null;
+    }
+
     const d = new Date(raw);
     return !isNaN(d.getTime()) ? d : null;
   };

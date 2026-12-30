@@ -37,13 +37,16 @@ function formatAmount(amount: number, currency: string) {
   return formatMoney(amount, currency);
 }
 
-function formatDate(value: string) {
+// Purchase dates are stored as midnight UTC, so show them in UTC. In local time
+// they would appear a day early in Canada.
+function formatPurchasedDate(value: string) {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return value;
   return parsed.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
+    timeZone: 'UTC',
   });
 }
 
@@ -217,7 +220,7 @@ export default function ReceiptModerationList({ initialReceipts, showLocalFilter
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground">
                     <span className="inline-flex items-center gap-1.5">
                       <CalendarDays className="h-4 w-4" />
-                      Purchased {formatDate(receipt.purchased_at)}
+                      Purchased {formatPurchasedDate(receipt.purchased_at)}
                     </span>
                     {receipt.deleted_at && receipt.delete_reason ? (
                       <span className="inline-flex items-center gap-1.5">
