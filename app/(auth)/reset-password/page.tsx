@@ -160,7 +160,8 @@ export default function ResetPasswordPage() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+        {/* post: if JavaScript has not loaded, the browser must not put the password in the URL. */}
+        <form method="post" onSubmit={handleSubmit} className="mt-8 space-y-6">
           {/* New Password */}
           <div>
             <label htmlFor="password" className="block text-sm font-medium text-foreground">

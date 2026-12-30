@@ -103,7 +103,8 @@ export default function LoginPage() {
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+        {/* post: if JavaScript has not loaded, the browser must not put the password in the URL. */}
+        <form method="post" onSubmit={handleSubmit} className="mt-8 space-y-6">
           {/* Email */}
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-foreground">
