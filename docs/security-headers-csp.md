@@ -15,27 +15,28 @@ This project sets baseline security headers globally in Next.js via `next.config
 
 ## CSP Directives
 
-The current CSP is:
+The policy is built in [lib/security/content-security-policy.ts](../lib/security/content-security-policy.ts):
 
 - `default-src 'self'`
 - `base-uri 'self'`
 - `frame-ancestors 'none'`
 - `object-src 'none'`
 - `form-action 'self'`
-- `script-src 'self' 'unsafe-inline' 'unsafe-eval'`
+- `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'` (plus `'unsafe-eval'` in development only)
 - `style-src 'self' 'unsafe-inline'`
 - `img-src 'self' data: blob: https:`
 - `font-src 'self' data:`
-- `connect-src 'self' https: wss:`
+- `connect-src 'self'`, the Supabase project (`https:` and `wss:`) and `https://cdn.jsdelivr.net`
+- `worker-src 'self' blob:`
 - `upgrade-insecure-requests` (production only)
 
 ## Why Some CSP Directives Are Relaxed
 
-- `script-src` includes `unsafe-inline` and `unsafe-eval` to avoid blocking core Next.js development/runtime behavior.
+- `script-src` includes `unsafe-inline` because Next.js adds small inline scripts to each page, and `wasm-unsafe-eval` because the receipt scan uses WebAssembly.
 - `style-src` includes `unsafe-inline` because many UI libraries and runtime style systems rely on inline styles.
-- `connect-src` allows `https:` and `wss:` for external APIs (including Supabase) and realtime/websocket traffic.
+- `connect-src` allows jsDelivr because Tesseract downloads its English language data from there. To let the browser contact another service, add its address in the file above.
 
-These should be tightened further over time after collecting CSP violation reports and validating all runtime dependencies.
+The next step would be replacing `unsafe-inline` for scripts with a per-request nonce.
 
 ## Validation Checklist
 

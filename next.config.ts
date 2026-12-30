@@ -1,25 +1,10 @@
 import type { NextConfig } from 'next';
+import { buildContentSecurityPolicy } from './lib/security/content-security-policy';
 
-// Used to keep production-only CSP directives out of local development when unnecessary.
-const isProduction = process.env.NODE_ENV === 'production';
-
-// Centralized CSP string built once and reused in response headers.
-const contentSecurityPolicy = [
-  "default-src 'self'",
-  "base-uri 'self'",
-  "frame-ancestors 'none'",
-  "object-src 'none'",
-  "form-action 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
-  "font-src 'self' data:",
-  "connect-src 'self' https: wss:",
-  "worker-src 'self' blob:",
-  isProduction ? 'upgrade-insecure-requests' : '',
-]
-  .filter(Boolean)
-  .join('; ');
+const contentSecurityPolicy = buildContentSecurityPolicy({
+  isProduction: process.env.NODE_ENV === 'production',
+  supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+});
 
 // Baseline security headers applied to all routes.
 const securityHeaders = [
