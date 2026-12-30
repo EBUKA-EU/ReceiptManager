@@ -22,12 +22,12 @@ export async function GET() {
   };
 
   try {
-    const { error } = await createServiceRoleClient()
-      .from('plans')
-      .select('id', { head: true, count: 'exact' })
-      .limit(1);
+    // Read a real row. A headers-only request gets an empty 404 from a wrong
+    // Supabase address, and supabase-js reports that as success.
+    const { data, error } = await createServiceRoleClient().from('plans').select('id').limit(1);
 
     if (error) throw error;
+    if (!Array.isArray(data)) throw new Error('The database did not return a list of plans.');
 
     return NextResponse.json({ status: 'ok', database: 'ok', ...body }, { status: 200 });
   } catch (error) {
