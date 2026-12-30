@@ -73,6 +73,7 @@ export default function ReceiptCreateForm() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [step, setStep] = useState<'form' | 'preview'>('form');
   const [ocrMessage, setOcrMessage] = useState<string | null>(null);
+  const [dateWarning, setDateWarning] = useState<string | null>(null);
   /**
    * When the rate-limit cooldown ends (epoch ms), or null when not limited.
    * Counting down to a fixed time keeps the timer accurate, and the server is
@@ -112,6 +113,16 @@ export default function ReceiptCreateForm() {
     if (ocrResult.date && !purchasedAtEditedRef.current) {
       setPurchasedAt(ocrResult.date);
       filled++;
+    }
+    // A wrong date is easy to miss because the field is never empty, so say so.
+    if (!purchasedAtEditedRef.current) {
+      if (!ocrResult.date) {
+        setDateWarning('We could not read the date on this receipt. Please check it.');
+      } else if (ocrResult.isDateUncertain) {
+        setDateWarning(
+          'The day and month on this receipt could be swapped. Please check the date.'
+        );
+      }
     }
     if (ocrResult.category && !category) {
       setCategory(ocrResult.category);
@@ -191,6 +202,7 @@ export default function ReceiptCreateForm() {
     setSuccessMessage(null);
     setStep('form');
     setOcrMessage(null);
+    setDateWarning(null);
     resetOcr();
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -234,6 +246,7 @@ export default function ReceiptCreateForm() {
     setFilePreview(URL.createObjectURL(selected));
     // Kick off OCR immediately — works for both images and PDFs.
     setOcrMessage(null);
+    setDateWarning(null);
     resetOcr();
     runOcr(selected);
   };
@@ -244,6 +257,7 @@ export default function ReceiptCreateForm() {
     setFilePreview(null);
     setFieldErrors((prev) => ({ ...prev, file: undefined }));
     setOcrMessage(null);
+    setDateWarning(null);
     resetOcr();
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -649,6 +663,7 @@ export default function ReceiptCreateForm() {
               onChange={(e) => {
                 purchasedAtEditedRef.current = true;
                 setPurchasedAt(e.target.value);
+                setDateWarning(null);
                 setFieldErrors((prev) => ({ ...prev, purchased_at: undefined }));
               }}
               className={`${inputBase} ${fieldErrors.purchased_at ? inputError : inputNormal}`}
@@ -656,6 +671,11 @@ export default function ReceiptCreateForm() {
             />
             {fieldErrors.purchased_at && (
               <p className="mt-1 text-sm text-red-600">{fieldErrors.purchased_at}</p>
+            )}
+            {dateWarning && !fieldErrors.purchased_at && (
+              <p role="status" className="mt-1 text-sm text-amber-600">
+                {dateWarning}
+              </p>
             )}
           </div>
 

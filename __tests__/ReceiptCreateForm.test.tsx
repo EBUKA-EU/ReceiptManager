@@ -23,6 +23,7 @@ const scanned: ParsedReceiptData = {
   merchantName: 'CORNER BAKERY LTD',
   amount: '3.50',
   date: '2026-03-12',
+  isDateUncertain: false,
   category: 'Groceries',
 };
 
@@ -57,5 +58,32 @@ describe('ReceiptCreateForm OCR autofill', () => {
     rerender(<ReceiptCreateForm />);
 
     expect(screen.getByLabelText(/Purchase date/)).toHaveValue('2026-01-05');
+  });
+
+  it.each([
+    ['no date was found', { date: null }, /could not read the date/],
+    ['the date can be read two ways', { isDateUncertain: true }, /could be swapped/],
+  ])('asks the user to check the date when %s', (_name, change, message) => {
+    const { rerender } = render(<ReceiptCreateForm />);
+
+    extractedData = { ...scanned, ...change };
+    rerender(<ReceiptCreateForm />);
+    expect(screen.getByText(message)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Purchase date/), { target: { value: '2026-03-12' } });
+    fireEvent.change(screen.getByLabelText(/Purchase date/), { target: { value: '2026-03-11' } });
+    expect(screen.queryByText(message)).toBeNull();
+  });
+
+  it('does not warn about a clear date or one the user picked', () => {
+    const { rerender } = render(<ReceiptCreateForm />);
+    extractedData = scanned;
+    rerender(<ReceiptCreateForm />);
+    expect(screen.queryByRole('status')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText(/Purchase date/), { target: { value: '2026-01-05' } });
+    extractedData = { ...scanned, date: null };
+    rerender(<ReceiptCreateForm />);
+    expect(screen.queryByText(/could not read the date/)).toBeNull();
   });
 });

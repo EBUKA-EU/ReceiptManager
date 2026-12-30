@@ -1,7 +1,11 @@
+import { findReceiptDate } from '@/lib/ocr/receipt-date';
+
 export type ParsedReceiptData = {
   merchantName: string | null;
   amount: string | null;
   date: string | null;
+  /** True when the date could be read two ways, such as 05/12/2026. */
+  isDateUncertain: boolean;
   category: string | null;
 };
 
@@ -231,59 +235,7 @@ export function parseReceiptText(text: string): ParsedReceiptData {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Date — multi-format extraction, preferring dates on or near a "total" /
-  // "payment" / "date of payment" line, then falling back to the latest date.
-  // ---------------------------------------------------------------------------
-
-  const parseDateString = (raw: string): Date | null => {
-    // JavaScript reads "2026-03-05" as midnight UTC, which is still 4 March in
-    // Canada. Build the date from its parts so it stays the day on the receipt.
-    const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(raw);
-    if (iso) {
-      const [year, month, day] = iso.slice(1).map(Number);
-      const local = new Date(year, month - 1, day);
-      // Impossible dates such as 2026-02-30 roll over to another day; skip them.
-      return local.getMonth() === month - 1 && local.getDate() === day ? local : null;
-    }
-
-    const d = new Date(raw);
-    return !isNaN(d.getTime()) ? d : null;
-  };
-
-  const formatDate = (d: Date): string => {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  };
-
-  // Collect ALL date candidates from the text
-  const dateRegexes: RegExp[] = [
-    /\b(\d{4}-\d{1,2}-\d{1,2})\b/g,
-    /\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\b/g,
-    /\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4})\b/gi,
-  ];
-
-  const allDates: { value: Date; context: string }[] = [];
-  for (const rx of dateRegexes) {
-    for (const m of block.matchAll(rx)) {
-      const d = parseDateString(m[1]);
-      const start = Math.max(0, m.index! - 30);
-      const end = Math.min(block.length, m.index! + m[0].length + 30);
-      if (d) allDates.push({ value: d, context: block.slice(start, end) });
-    }
-  }
-
-  let date: string | null = null;
-  if (allDates.length > 0) {
-    // Prefer a date near payment/total keywords
-    const paymentKeyword =
-      /total|payment|paid|transaction|purchased|date\s*of\s*payment|receipt\s*date/i;
-    const preferred = allDates.find((d) => paymentKeyword.test(d.context));
-    const chosen = preferred ?? allDates[allDates.length - 1];
-    date = formatDate(chosen.value);
-  }
+  const { date, isUncertain: isDateUncertain } = findReceiptDate(block);
 
   // ---------------------------------------------------------------------------
   // Category — scan the full text against keyword rules.
@@ -296,5 +248,5 @@ export function parseReceiptText(text: string): ParsedReceiptData {
     }
   }
 
-  return { merchantName, amount, date, category };
+  return { merchantName, amount, date, isDateUncertain, category };
 }
