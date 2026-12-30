@@ -1,40 +1,7 @@
-import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { createAuthedClient, jsonWithAuthCookies } from '@/lib/api/route-auth';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
 import { countUploadsThisPeriod } from '@/lib/billing/usage';
-import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
-import type { Database } from '@/lib/supabase/types';
-
-function createAuthedClient(request: NextRequest, response: NextResponse) {
-  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
-        });
-      },
-    },
-  });
-}
-
-function jsonWithAuthCookies(
-  authResponse: NextResponse,
-  body: unknown,
-  init?: { status?: number }
-) {
-  const jsonResponse = NextResponse.json(body, init);
-
-  authResponse.headers.forEach((value, key) => {
-    if (key.toLowerCase() === 'set-cookie') {
-      jsonResponse.headers.append(key, value);
-    }
-  });
-
-  return jsonResponse;
-}
 
 export async function GET(request: NextRequest) {
   const response = NextResponse.next();

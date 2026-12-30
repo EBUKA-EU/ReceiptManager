@@ -1,9 +1,7 @@
-import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
-import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
+import { createAuthedClient } from '@/lib/api/route-auth';
 import { resolveUserRole } from '@/lib/supabase/roles';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
-import type { Database } from '@/lib/supabase/types';
 
 const AVATARS_BUCKET = 'avatars';
 const ALLOWED_MIME_TYPES = new Set<string>(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
@@ -17,21 +15,6 @@ const EXT_MAP: Record<string, string> = {
 };
 
 const MEMBER_ID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-
-function createAuthedClient(request: NextRequest, response: NextResponse) {
-  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
-        });
-      },
-    },
-  });
-}
 
 // POST /api/admin/team-members/avatar
 // Uploads a team member avatar to Supabase Storage and returns the public URL.

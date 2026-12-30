@@ -1,43 +1,12 @@
 import ExcelJS from 'exceljs';
-import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { copyAuthCookies, createAuthedClient, jsonWithAuthCookies } from '@/lib/api/route-auth';
 import { resolveUserEntitlements } from '@/lib/billing/entitlements';
 import { buildReceiptReportPdf } from '@/lib/exports/receipt-report-pdf';
 import { describeCategoryFilter, parseCategoryFilter } from '@/lib/receipts/categories';
-import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import { fetchAllRows } from '@/lib/supabase/fetch-all';
-import type { Database } from '@/lib/supabase/types';
-
-function createAuthedClient(request: NextRequest, response: NextResponse) {
-  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
-        });
-      },
-    },
-  });
-}
 
 /** Propagates any Supabase auth Set-Cookie headers into a JSON error response. */
-function jsonWithAuthCookies(
-  authResponse: NextResponse,
-  body: unknown,
-  init?: { status?: number }
-) {
-  const jsonResponse = NextResponse.json(body, init);
-  authResponse.headers.forEach((value, key) => {
-    if (key.toLowerCase() === 'set-cookie') {
-      jsonResponse.headers.append(key, value);
-    }
-  });
-  return jsonResponse;
-}
-
 /**
  * Validates that the value is a YYYY-MM-DD date string and parses it as UTC.
  * Returns a Date on success, or null if the format is invalid.
@@ -184,11 +153,7 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    authResponse.headers.forEach((value, key) => {
-      if (key.toLowerCase() === 'set-cookie') {
-        pdfResponse.headers.append(key, value);
-      }
-    });
+    copyAuthCookies(authResponse, pdfResponse);
 
     return pdfResponse;
   }
@@ -289,11 +254,7 @@ export async function GET(request: NextRequest) {
   });
 
   // Propagate any Supabase auth session Set-Cookie headers onto the download response.
-  authResponse.headers.forEach((value, key) => {
-    if (key.toLowerCase() === 'set-cookie') {
-      xlsxResponse.headers.append(key, value);
-    }
-  });
+  copyAuthCookies(authResponse, xlsxResponse);
 
   return xlsxResponse;
 }

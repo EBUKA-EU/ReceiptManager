@@ -1,27 +1,10 @@
-import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
+import { createAuthedClient } from '@/lib/api/route-auth';
 import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
-import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import { hasLiveSubscription } from '@/lib/stripe/subscription-state';
 import { getStripeServerClient } from '@/lib/stripe/server';
-import type { Database } from '@/lib/supabase/types';
 
 const PRO_PRICE_MONTHLY_CENTS = 1900;
-
-function createAuthedClient(request: NextRequest, response: NextResponse) {
-  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
-        });
-      },
-    },
-  });
-}
 
 export async function GET(request: NextRequest) {
   // Enforced here as well as in the UI, because this URL can be opened directly.

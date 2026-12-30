@@ -1,29 +1,14 @@
-import { createServerClient } from '@supabase/ssr';
 import { createClient } from '@supabase/supabase-js';
 import { type NextRequest, NextResponse } from 'next/server';
+import { copyAuthCookies, createAuthedClient } from '@/lib/api/route-auth';
 import {
   cancelSubscriptionForDeletedAccount,
   removeUserStorageFolders,
 } from '@/lib/account/delete-account-data';
 import { REAUTH_COOKIE_NAME, isReauthTokenValid } from '@/lib/security/reauth';
 import { getStripeServerClient } from '@/lib/stripe/server';
-import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
+import { supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
-
-function createAuthedClient(request: NextRequest, response: NextResponse) {
-  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
-        });
-      },
-    },
-  });
-}
 
 export async function DELETE(request: NextRequest) {
   const response = NextResponse.next();
@@ -143,11 +128,7 @@ export async function DELETE(request: NextRequest) {
       { status: 200 }
     );
 
-    response.headers.forEach((value, key) => {
-      if (key.toLowerCase() === 'set-cookie') {
-        jsonResponse.headers.append(key, value);
-      }
-    });
+    copyAuthCookies(response, jsonResponse);
 
     jsonResponse.cookies.set(REAUTH_COOKIE_NAME, '', { path: '/', maxAge: 0 });
     jsonResponse.cookies.set('rm_remember_choice', '', { path: '/', maxAge: 0 });

@@ -1,4 +1,3 @@
-import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
 import { isAiServiceUnavailable } from '@/lib/ai/bedrock';
@@ -15,7 +14,7 @@ import {
 import { sanitizeStoredText, sanitizeStoredOptionalText } from '@/lib/security/sanitize';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
 import { readJsonObject } from '@/lib/api/read-json';
-import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
+import { createAuthedClient, jsonWithAuthCookies } from '@/lib/api/route-auth';
 import type { Database } from '@/lib/supabase/types';
 
 const RECEIPTS_BUCKET = 'receipts-private';
@@ -40,39 +39,6 @@ function getFileExtension(fileName: string, mimeType: string) {
   }
 
   return 'pdf';
-}
-
-function createAuthedClient(request: NextRequest, response: NextResponse) {
-  // Build a Supabase server client that can read/write auth cookies per request.
-  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
-        });
-      },
-    },
-  });
-}
-
-function jsonWithAuthCookies(
-  authResponse: NextResponse,
-  body: unknown,
-  init?: { status?: number }
-) {
-  const jsonResponse = NextResponse.json(body, init);
-
-  // Preserve auth/session Set-Cookie headers written during Supabase calls.
-  authResponse.headers.forEach((value, key) => {
-    if (key.toLowerCase() === 'set-cookie') {
-      jsonResponse.headers.append(key, value);
-    }
-  });
-
-  return jsonResponse;
 }
 
 async function getAuthenticatedUser(request: NextRequest, response: NextResponse) {

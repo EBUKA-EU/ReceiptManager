@@ -1,9 +1,7 @@
-import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { readJsonObject } from '@/lib/api/read-json';
+import { createAuthedClient } from '@/lib/api/route-auth';
 import { PRESET_AVATAR_URLS } from '@/lib/avatars';
-import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
-import type { Database } from '@/lib/supabase/types';
 
 const AVATARS_BUCKET = 'avatars';
 const ALLOWED_MIME_TYPES = new Set<string>(['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
@@ -15,21 +13,6 @@ const EXT_MAP: Record<string, string> = {
   'image/gif': 'gif',
   'image/webp': 'webp',
 };
-
-function createAuthedClient(request: NextRequest, response: NextResponse) {
-  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
-        });
-      },
-    },
-  });
-}
 
 // POST /api/account/avatar — upload a custom profile photo.
 export async function POST(request: NextRequest) {

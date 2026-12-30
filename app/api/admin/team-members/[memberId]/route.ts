@@ -1,42 +1,11 @@
-import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { readJsonObject } from '@/lib/api/read-json';
-import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
+import { createAuthedClient, jsonWithAuthCookies } from '@/lib/api/route-auth';
 import { resolveUserRole } from '@/lib/supabase/roles';
 import { sanitizeStoredText, sanitizeStoredOptionalText } from '@/lib/security/sanitize';
 import { createServiceRoleClient } from '@/lib/supabase/admin';
-import type { Database } from '@/lib/supabase/types';
 
 type RouteContext = { params: Promise<{ memberId: string }> };
-
-function createAuthedClient(request: NextRequest, response: NextResponse) {
-  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
-        });
-      },
-    },
-  });
-}
-
-function jsonWithAuthCookies(
-  authResponse: NextResponse,
-  body: unknown,
-  init?: { status?: number }
-) {
-  const jsonResponse = NextResponse.json(body, init);
-  authResponse.headers.forEach((value, key) => {
-    if (key.toLowerCase() === 'set-cookie') {
-      jsonResponse.headers.append(key, value);
-    }
-  });
-  return jsonResponse;
-}
 
 // PATCH /api/admin/team-members/[memberId] — update a team member (owner only)
 export async function PATCH(request: NextRequest, context: RouteContext) {

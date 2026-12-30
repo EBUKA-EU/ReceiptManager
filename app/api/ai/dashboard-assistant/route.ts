@@ -1,45 +1,14 @@
-import { createServerClient } from '@supabase/ssr';
 import { NextRequest, NextResponse } from 'next/server';
 import { answerDashboardQuestion } from '@/lib/ai/dashboard-assistant';
 import { AI_CHATBOTS_ENABLED, AI_CHATBOT_DISABLED_MESSAGE } from '@/config/ai';
 import { readJsonObject } from '@/lib/api/read-json';
+import { createAuthedClient, jsonWithAuthCookies } from '@/lib/api/route-auth';
 import { isAiServiceUnavailable } from '@/lib/ai/bedrock';
-import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
-import type { Database } from '@/lib/supabase/types';
 import {
   CHAT_MESSAGE_MAX_LENGTH,
   checkChatRateLimit,
   sanitizeChatHistory,
 } from '@/lib/ai/chat-guard';
-
-function createAuthedClient(request: NextRequest, response: NextResponse) {
-  return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
-        });
-      },
-    },
-  });
-}
-
-function jsonWithAuthCookies(
-  authResponse: NextResponse,
-  body: unknown,
-  init?: { status?: number }
-) {
-  const jsonResponse = NextResponse.json(body, init);
-  authResponse.headers.forEach((value, key) => {
-    if (key.toLowerCase() === 'set-cookie') {
-      jsonResponse.headers.append(key, value);
-    }
-  });
-  return jsonResponse;
-}
 
 export async function POST(request: NextRequest) {
   if (!AI_CHATBOTS_ENABLED) {

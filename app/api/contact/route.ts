@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
 import { readJsonObject } from '@/lib/api/read-json';
+import { copyAuthCookies } from '@/lib/api/route-auth';
 import { CONTACT_MESSAGE_MAX_LENGTH } from '@/lib/contact';
 import { sanitizeStoredText } from '@/lib/security/sanitize';
 import {
@@ -132,11 +133,7 @@ export async function POST(request: NextRequest) {
           { status: 429 }
         );
         rateLimitResponse.headers.set('Retry-After', String(retryAfterSeconds));
-        authResponse.headers.forEach((value, key) => {
-          if (key.toLowerCase() === 'set-cookie') {
-            rateLimitResponse.headers.append(key, value);
-          }
-        });
+        copyAuthCookies(authResponse, rateLimitResponse);
         return rateLimitResponse;
       }
     }
@@ -163,11 +160,7 @@ export async function POST(request: NextRequest) {
         },
         { status: 500 }
       );
-      authResponse.headers.forEach((value, key) => {
-        if (key.toLowerCase() === 'set-cookie') {
-          errorResponse.headers.append(key, value);
-        }
-      });
+      copyAuthCookies(authResponse, errorResponse);
       return errorResponse;
     }
 
@@ -184,11 +177,7 @@ export async function POST(request: NextRequest) {
       },
       { status: 200 }
     );
-    authResponse.headers.forEach((value, key) => {
-      if (key.toLowerCase() === 'set-cookie') {
-        successResponse.headers.append(key, value);
-      }
-    });
+    copyAuthCookies(authResponse, successResponse);
     return successResponse;
   } catch (error) {
     console.error('Contact form submission failed:', error);
