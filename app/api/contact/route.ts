@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { createServerClient } from '@supabase/ssr';
-import { sanitizeEmail, sanitizeProfileName, sanitizeStoredText } from '@/lib/security/sanitize';
+import { readJsonObject } from '@/lib/api/read-json';
+import { CONTACT_MESSAGE_MAX_LENGTH } from '@/lib/contact';
+import { sanitizeStoredText } from '@/lib/security/sanitize';
 import {
   checkContactRateLimit,
   CONTACT_COOLDOWN_MS,
@@ -29,8 +31,15 @@ function validateContactPayload(payload: ContactPayload) {
     return 'Please enter a valid email address.';
   }
 
-  if (!payload.message || payload.message.length < 10 || payload.message.length > 2000) {
-    return 'Message must be between 10 and 2000 characters.';
+  if (payload.message.length < 10) {
+    return 'Message must be at least 10 characters.';
+  }
+
+  if (payload.message.length > CONTACT_MESSAGE_MAX_LENGTH) {
+    const [max, length] = [CONTACT_MESSAGE_MAX_LENGTH, payload.message.length].map((count) =>
+      count.toLocaleString('en-CA')
+    );
+    return `Message can be up to ${max} characters. Yours has ${length}.`;
   }
 
   return null;
@@ -50,14 +59,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = (await request.json()) as Partial<ContactPayload>;
+    const body = (await readJsonObject(request)) ?? {};
 
-    // Sanitize and normalize all persisted text fields in one consistent pass.
+    // Clean up the text without a length limit, so anything too long is refused
+    // below instead of being cut short without the sender knowing.
     const payload: ContactPayload = {
-      name: sanitizeProfileName(body.name),
-      email: sanitizeEmail(body.email),
+      name: sanitizeStoredText(body.name),
+      email: sanitizeStoredText(body.email, { lowerCase: true }),
       // Preserve intentional line breaks in support messages while neutralizing markup.
-      message: sanitizeStoredText(body.message, { maxLength: 2000, preserveNewlines: true }),
+      message: sanitizeStoredText(body.message, { preserveNewlines: true }),
     };
 
     const validationError = validateContactPayload(payload);

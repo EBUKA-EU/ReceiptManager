@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { CONTACT_MESSAGE_MAX_LENGTH } from '@/lib/contact';
 
 /** Key used to persist the cooldown deadline in localStorage. */
 const COOLDOWN_STORAGE_KEY = 'contact_cooldown_until';
@@ -64,6 +65,7 @@ export default function ContactPage() {
   }, [startCooldownTimer]);
 
   const isCoolingDown = cooldownRemaining > 0;
+  const isTooLong = formData.message.length > CONTACT_MESSAGE_MAX_LENGTH;
 
   /** Format remaining ms as "M:SS". */
   const formatRemaining = (ms: number) => {
@@ -200,11 +202,22 @@ export default function ContactPage() {
               name="message"
               required
               rows={5}
+              aria-describedby="message-length"
+              aria-invalid={isTooLong}
               value={formData.message}
               onChange={(e) => setFormData({ ...formData, message: e.target.value })}
               className="mt-2 block w-full rounded-lg border border-border bg-background px-4 py-3 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               placeholder="How can we help you?"
             />
+            {/* A counter instead of maxLength, which would cut off pasted text. */}
+            <p
+              id="message-length"
+              className={`mt-2 text-xs ${isTooLong ? 'text-red-700 dark:text-red-300' : 'text-muted-foreground'}`}
+            >
+              {formData.message.length.toLocaleString('en-CA')} /{' '}
+              {CONTACT_MESSAGE_MAX_LENGTH.toLocaleString('en-CA')} characters
+              {isTooLong && '. Please shorten your message to send it.'}
+            </p>
           </div>
 
           {errorMessage && (
@@ -222,7 +235,7 @@ export default function ContactPage() {
           {/* Submit Button */}
           <button
             type="submit"
-            disabled={isSubmitting || isCoolingDown}
+            disabled={isSubmitting || isCoolingDown || isTooLong}
             className="w-full rounded-lg bg-primary px-8 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {isSubmitting

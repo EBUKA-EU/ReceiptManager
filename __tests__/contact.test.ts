@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CONTACT_MESSAGE_MAX_LENGTH } from '@/lib/contact';
 
 vi.mock('@/lib/supabase/env', () => ({
   supabaseUrl: 'https://example.supabase.co',
@@ -83,6 +84,37 @@ describe('POST /api/contact', () => {
 
     // A refused message does not start the waiting time.
     expect((await send()).status).toBe(200);
+  });
+
+  it('refuses a message that is too long instead of cutting it short', async () => {
+    const response = await send({ ...VALID, message: 'x'.repeat(CONTACT_MESSAGE_MAX_LENGTH + 1) });
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).message).toContain('2,001');
+    expect(fake.writes).toEqual([]);
+  });
+
+  it('saves a message of exactly the longest length in full', async () => {
+    const message = 'x'.repeat(CONTACT_MESSAGE_MAX_LENGTH);
+
+    expect((await send({ ...VALID, message })).status).toBe(200);
+    expect(fake.writes[0].values.message).toBe(message);
+  });
+
+  it('refuses a name or email that is too long, which would be saved wrong', async () => {
+    const name = await send({ ...VALID, name: 'x'.repeat(101) });
+    const email = await send({ ...VALID, email: `a@${'x'.repeat(260)}.example.test` });
+
+    expect([name.status, email.status]).toEqual([400, 400]);
+    expect(fake.writes).toEqual([]);
+  });
+
+  it.each(['{broken', 'null', '[]'])('answers 400 to a badly formed request (%j)', async (body) => {
+    const request = new NextRequest('https://app.example.com/api/contact', {
+      method: 'POST',
+      body,
+    });
+    expect((await POST(request)).status).toBe(400);
   });
 
   it('makes the same visitor wait, but not others', async () => {
