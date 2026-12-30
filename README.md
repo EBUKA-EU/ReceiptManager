@@ -76,8 +76,8 @@ ReceiptManager started as a team project in a Full Stack Application Development
 
 | Contributor | Main work |
 | ----------- | --------- |
-| [@EBUKA-EU](https://github.com/EBUKA-EU) | Roles and admin tools, AI receipt check, form autofill, plans and limits, password reset, profile photos, responsive design |
-| [@Micrasoft007](https://github.com/Micrasoft007) | Supabase setup, receipt file upload, Stripe checkout and subscriptions, both chatbots, PDF reports, search and filters, session timeouts |
+| [@EBUKA-EU](https://github.com/EBUKA-EU) | Project manager. Roles and admin tools, AI receipt check, form autofill, plans and limits, Stripe account setup, most of the database migrations and security rules, chatbot rework, password reset, profile photos, responsive design |
+| [@Micrasoft007](https://github.com/Micrasoft007) | Supabase setup, receipt file upload, Stripe checkout and subscription code, first versions of both chatbots, PDF reports, search and filters, session timeouts |
 | [@Sonwabise-Matyeni](https://github.com/Sonwabise-Matyeni) | Receipt creation screens, branding and public pages, dashboard metrics, Excel export, dark mode, contact form limits and inbox, page metadata |
 
 **Since the course ended**, EBUKA-EU has added a full security and bug audit, shared rate limits, the move to Amazon Bedrock, exports by category, owner plan management, and CI that runs the tests and build on every push.
