@@ -7,6 +7,7 @@ import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { buildIlikeSearchFilter } from '@/lib/security/postgrest-filter';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
+import { countUploadsThisPeriod } from '@/lib/billing/usage';
 import type { ReceiptListItem } from '@/components/receipts/ReceiptList';
 import InfiniteReceiptList from '@/components/receipts/InfiniteReceiptList';
 import PageHeader from '@/components/dashboard/PageHeader';
@@ -97,17 +98,8 @@ export default async function DashboardReceiptsPage({ searchParams }: DashboardR
   }));
 
   const entitlements = await resolveUserEntitlements(user.id);
-  let usageQuery = supabase
-    .from('receipts')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-    .gte('created_at', entitlements.billingCycleStart);
-
-  if (entitlements.billingCycleEnd) {
-    usageQuery = usageQuery.lt('created_at', entitlements.billingCycleEnd);
-  }
-  const { count: usedThisMonth } = await usageQuery;
-  const isBlocked = isReceiptLimitReached(usedThisMonth ?? 0, entitlements.monthlyReceiptLimit);
+  const { count: usedThisMonth } = await countUploadsThisPeriod(supabase, user.id, entitlements);
+  const isBlocked = isReceiptLimitReached(usedThisMonth, entitlements.monthlyReceiptLimit);
 
   return (
     <div className="px-4 py-8 sm:px-6 lg:px-8">
@@ -116,7 +108,7 @@ export default async function DashboardReceiptsPage({ searchParams }: DashboardR
           title="My Receipts"
           description={
             entitlements.monthlyReceiptLimit !== null
-              ? `${usedThisMonth ?? 0} / ${entitlements.monthlyReceiptLimit} uploads used this billing period`
+              ? `${usedThisMonth} / ${entitlements.monthlyReceiptLimit} uploads used this billing period`
               : `${totalCount ?? 0} total receipt${(totalCount ?? 0) !== 1 ? 's' : ''}`
           }
         >

@@ -38,10 +38,13 @@ function fakeClient() {
       if (table === 'profiles') {
         return query(() => ({ data: { full_name: 'Test User', role: 'user' }, error: null }));
       }
-      // receipts: only the cooldown lookup runs with the user's session. The
+      // The cooldown reads the upload record, not the receipts. The receipt
       // insert goes through the service role client (mocked below).
       const builder = query(() => ({
-        data: state.lastReceiptCreatedAt ? { created_at: state.lastReceiptCreatedAt } : null,
+        data:
+          table === 'receipt_uploads' && state.lastReceiptCreatedAt
+            ? { created_at: state.lastReceiptCreatedAt }
+            : null,
         error: null,
       }));
       builder.insert = () => {

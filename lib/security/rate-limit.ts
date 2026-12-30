@@ -6,7 +6,7 @@
  *   - pro       → 1 minute (60 000 ms)
  *   - enterprise→ 1 minute (60 000 ms — same as pro)
  *
- * The cooldown is derived from the user's most recent receipt in the
+ * The cooldown is derived from the user's most recent upload recorded in the
  * database, so it is shared by every server instance, survives restarts and
  * only starts after a receipt is actually saved.
  *
@@ -63,8 +63,9 @@ export function getCooldownRemainingMs(
 }
 
 /**
- * Looks up the user's most recent receipt (soft-deleted ones included, so
- * deleting a receipt does not skip the cooldown) and returns how long is left.
+ * Looks up the user's most recent upload (recorded even if its receipt was
+ * deleted since, so deleting does not skip the cooldown) and returns how long
+ * is left.
  */
 export async function getUploadCooldownRemainingMs(
   supabase: SupabaseClient<Database>,
@@ -72,7 +73,7 @@ export async function getUploadCooldownRemainingMs(
   plan: BillingPlan
 ): Promise<{ remainingMs: number; error: Error | null }> {
   const { data, error } = await supabase
-    .from('receipts')
+    .from('receipt_uploads')
     .select('created_at')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })

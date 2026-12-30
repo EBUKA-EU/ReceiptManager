@@ -309,7 +309,8 @@ export default function ReceiptList({
             </h3>
             <p className="mt-2 text-sm text-muted-foreground">
               This action cannot be undone. The receipt for {receiptToDelete.merchant_name} will be
-              permanently removed.
+              permanently removed. If your plan has a monthly upload limit, it still counts towards
+              it. To fix a wrong file, edit the receipt instead.
             </p>
 
             <div className="mt-6 flex items-center justify-end gap-2">

@@ -6,6 +6,7 @@ import { shortReason, validateReceiptFile } from '@/lib/ai/validate-receipt';
 import { AI_RECEIPT_VALIDATION_ENABLED } from '@/config/ai';
 import { PRO_CHECKOUT_ENABLED } from '@/config/billing';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
+import { countUploadsThisPeriod } from '@/lib/billing/usage';
 import { buildIlikeSearchFilter } from '@/lib/security/postgrest-filter';
 import { sanitizeStoredOptionalText, sanitizeStoredText } from '@/lib/security/sanitize';
 import {
@@ -298,7 +299,7 @@ export async function POST(request: NextRequest) {
 
     // -----------------------------------------------------------------------
     // Rate limiting — check before any expensive processing. The cooldown is
-    // measured from the user's last saved receipt, so it holds across server
+    // measured from the user's last recorded upload, so it holds across server
     // instances and restarts, and failed attempts never start it.
     // -----------------------------------------------------------------------
     const earlyEntitlements = await resolveUserEntitlements(user.id);
@@ -443,17 +444,11 @@ export async function POST(request: NextRequest) {
     const entitlements = earlyEntitlements;
 
     if (entitlements.monthlyReceiptLimit !== null) {
-      let usageQuery = supabase
-        .from('receipts')
-        .select('id', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .gte('created_at', entitlements.billingCycleStart);
-
-      if (entitlements.billingCycleEnd) {
-        usageQuery = usageQuery.lt('created_at', entitlements.billingCycleEnd);
-      }
-
-      const { count: currentCycleReceiptCount, error: countError } = await usageQuery;
+      const { count: currentCycleReceiptCount, error: countError } = await countUploadsThisPeriod(
+        supabase,
+        user.id,
+        entitlements
+      );
 
       if (countError) {
         return jsonWithAuthCookies(
@@ -466,7 +461,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      if (isReceiptLimitReached(currentCycleReceiptCount ?? 0, entitlements.monthlyReceiptLimit)) {
+      if (isReceiptLimitReached(currentCycleReceiptCount, entitlements.monthlyReceiptLimit)) {
         await logReceiptCreateBlockedAudit({
           userId: user.id,
           actorRole,
@@ -475,7 +470,7 @@ export async function POST(request: NextRequest) {
           receiptLimit: entitlements.monthlyReceiptLimit,
           billingCycleStart: entitlements.billingCycleStart,
           billingCycleEnd: entitlements.billingCycleEnd,
-          currentCount: currentCycleReceiptCount ?? 0,
+          currentCount: currentCycleReceiptCount,
           phase: 'api_precheck',
         });
 
@@ -671,7 +666,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // The saved receipt's created_at now starts the cooldown window.
+    // Saving the receipt recorded the upload, which starts the cooldown window.
     clearBlockedAttempts(user.id);
 
     if (checkToLog) {

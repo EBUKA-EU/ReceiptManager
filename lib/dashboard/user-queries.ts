@@ -7,6 +7,7 @@ import { fetchAllRows } from '@/lib/supabase/fetch-all';
 import type { Database } from '@/lib/supabase/types';
 import type { ReceiptListItem } from '@/components/receipts/ReceiptList';
 import { resolveUserEntitlements, isReceiptLimitReached } from '@/lib/billing/entitlements';
+import { countUploadsThisPeriod } from '@/lib/billing/usage';
 import { APP_CURRENCY } from '@/lib/currency';
 
 export type UserDashboardMetrics = {
@@ -128,22 +129,15 @@ export async function getUserDashboardData(
 
   const entitlements = await resolveUserEntitlements(userId);
 
-  let usageQuery = supabase
-    .from('receipts')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', userId)
-    .gte('created_at', entitlements.billingCycleStart);
-
-  if (entitlements.billingCycleEnd) {
-    usageQuery = usageQuery.lt('created_at', entitlements.billingCycleEnd);
-  }
-
-  const { count: usedThisMonthCount, error: usageCountError } = await usageQuery;
+  const { count: usedThisMonth, error: usageCountError } = await countUploadsThisPeriod(
+    supabase,
+    userId,
+    entitlements
+  );
   if (usageCountError) {
     throw new Error('Failed to load monthly receipt usage');
   }
 
-  const usedThisMonth = usedThisMonthCount ?? 0;
   const receiptRows = rawReceipts ?? [];
 
   // Determine primary currency by frequency

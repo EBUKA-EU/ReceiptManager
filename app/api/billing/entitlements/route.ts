@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { type NextRequest, NextResponse } from 'next/server';
 import { isReceiptLimitReached, resolveUserEntitlements } from '@/lib/billing/entitlements';
+import { countUploadsThisPeriod } from '@/lib/billing/usage';
 import { supabaseAnonKey, supabaseUrl } from '@/lib/supabase/env';
 import type { Database } from '@/lib/supabase/types';
 
@@ -56,17 +57,11 @@ export async function GET(request: NextRequest) {
 
   try {
     const entitlements = await resolveUserEntitlements(user.id);
-    let usageQuery = supabase
-      .from('receipts')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id)
-      .gte('created_at', entitlements.billingCycleStart);
-
-    if (entitlements.billingCycleEnd) {
-      usageQuery = usageQuery.lt('created_at', entitlements.billingCycleEnd);
-    }
-
-    const { count: usedThisPeriod, error: countError } = await usageQuery;
+    const { count: usage, error: countError } = await countUploadsThisPeriod(
+      supabase,
+      user.id,
+      entitlements
+    );
 
     if (countError) {
       return jsonWithAuthCookies(
@@ -79,7 +74,6 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const usage = usedThisPeriod ?? 0;
     const limit = entitlements.monthlyReceiptLimit;
     const isLimited = limit !== null;
     const isLimitReached = isReceiptLimitReached(usage, limit);

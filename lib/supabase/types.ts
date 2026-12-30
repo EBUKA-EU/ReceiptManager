@@ -62,6 +62,16 @@ export interface Database {
         Update: never;
         Relationships: [];
       };
+      receipt_uploads: {
+        Row: {
+          receipt_id: string;
+          user_id: string;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       audit_logs: {
         Row: {
           id: string;
