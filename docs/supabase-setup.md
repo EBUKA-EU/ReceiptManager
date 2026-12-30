@@ -55,12 +55,15 @@ The SQL files in [supabase/migrations](../supabase/migrations) build the whole d
 
 **SQL Editor:** open **SQL Editor** in Supabase, then paste and run each file, one at a time, from the first to the last.
 
-**Supabase CLI:** from the project folder, with the [CLI installed](https://supabase.com/docs/guides/local-development/cli/getting-started):
+**Supabase CLI (version 3):** from the project folder. The project ref is in your Supabase project's URL:
 
 ```bash
-supabase link --project-ref your-project-ref
-supabase db push
+npx supabase@3 login
+npx supabase@3 link your-project-ref
+npx supabase@3 db push --remote
 ```
+
+Keep `--remote`: without it, version 3 looks for a database on your own computer.
 
 When adding a migration, name it `YYYYMMDDHHMMSS_what_it_does.sql` with a number that is unique and higher than every existing one. Do not rename or edit files that have already been run.
 

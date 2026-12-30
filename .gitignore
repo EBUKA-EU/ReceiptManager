@@ -47,5 +47,8 @@ yarn-error.log*
 public/tesseract-worker.min.js
 public/tesseract-core/
 
+# Supabase CLI local files
+supabase/.temp/
+
 # Ignore MCP
 .vscode/mcp.json
