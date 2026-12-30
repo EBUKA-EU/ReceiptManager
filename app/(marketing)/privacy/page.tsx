@@ -149,7 +149,9 @@ export default function PrivacyPage() {
             <ul className="mt-3 list-inside list-disc space-y-2 text-muted-foreground">
               <li>
                 <strong className="text-foreground">Receipts:</strong> until you delete them or your
-                account. We keep a count of past uploads to apply plan limits.
+                account. If an administrator removes a receipt, only they can restore it, and it is
+                kept until your account is deleted. We keep a count of past uploads to apply plan
+                limits.
               </li>
               <li>
                 <strong className="text-foreground">Receipt check results:</strong> about 90 days,
