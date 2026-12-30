@@ -334,10 +334,12 @@ describe('team members', () => {
 describe('team member photos', () => {
   beforeEach(() => signInAs('owner-1'));
 
-  function upload(file?: File) {
+  const MEMBER_ID = '11111111-2222-3333-4444-555555555555';
+
+  function upload(file?: File, memberId = MEMBER_ID) {
     const body = new FormData();
     if (file) body.append('avatar', file);
-    body.append('memberId', 't1');
+    body.append('memberId', memberId);
     return uploadAvatar(
       new NextRequest('https://app.example.com/api/admin/team-members/avatar', {
         method: 'POST',
@@ -350,9 +352,23 @@ describe('team member photos', () => {
     const response = await upload(new File(['x'], 'any.name', { type: 'image/png' }));
 
     expect(response.status).toBe(201);
-    expect(fake.uploads).toEqual(['team-members/t1.png']);
-    expect((await response.json()).avatarUrl).toContain('/team-members/t1.png?t=');
+    expect(fake.uploads).toEqual([`team-members/${MEMBER_ID}.png`]);
+    expect((await response.json()).avatarUrl).toContain(`/${MEMBER_ID}.png?t=`);
   });
+
+  it('uses a temporary name for a member who is not saved yet', async () => {
+    expect((await upload(new File(['x'], 'a.png', { type: 'image/png' }), '')).status).toBe(201);
+    expect(fake.uploads[0]).toMatch(/^team-members\/tmp-\d+\.png$/);
+  });
+
+  it.each(['../user-1/avatar', 't1', `${MEMBER_ID}/../x`])(
+    'refuses a member id that is not an id (%j)',
+    async (memberId) => {
+      const response = await upload(new File(['x'], 'a.png', { type: 'image/png' }), memberId);
+      expect(response.status).toBe(400);
+      expect(fake.uploads).toEqual([]);
+    }
+  );
 
   it.each([
     ['no file', undefined, 400],

@@ -16,6 +16,8 @@ const EXT_MAP: Record<string, string> = {
   'image/webp': 'webp',
 };
 
+const MEMBER_ID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 function createAuthedClient(request: NextRequest, response: NextResponse) {
   return createServerClient<Database>(supabaseUrl, supabaseAnonKey, {
     cookies: {
@@ -93,10 +95,17 @@ export async function POST(request: NextRequest) {
 
   const ext = EXT_MAP[file.type] ?? 'jpg';
   const memberId = formData.get('memberId');
-  const fileKey =
-    typeof memberId === 'string' && memberId.trim()
-      ? `team-members/${memberId.trim()}.${ext}`
-      : `team-members/tmp-${Date.now()}.${ext}`;
+  // The id becomes part of the file path, so something like "../" in it could
+  // reach files in another folder.
+  if (memberId && !(typeof memberId === 'string' && MEMBER_ID_PATTERN.test(memberId))) {
+    return NextResponse.json(
+      { error: 'Bad Request', message: 'Invalid memberId.' },
+      { status: 400 }
+    );
+  }
+  const fileKey = memberId
+    ? `team-members/${memberId}.${ext}`
+    : `team-members/tmp-${Date.now()}.${ext}`;
 
   const fileBuffer = await file.arrayBuffer();
   // Use service role client for storage upload — bypasses RLS since
