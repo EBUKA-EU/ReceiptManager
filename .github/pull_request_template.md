@@ -30,8 +30,8 @@
 - [ ] My changes do not introduce new ESLint warnings
 - [ ] I have updated relevant documentation if needed
 - [ ] All commits in this PR follow the Conventional Commits standard
-- [ ] ⚠️ I confirm that NO AI agent performed any git operations (commits, pushes, merges,
-      branch creation) in this PR. All git operations were performed by a person.
+- [ ] Any commits made by an AI tool were approved by the maintainer, and a person did all other git
+      operations (see docs/ai-usage-policy.md)
 
 ## Ready for Review
 

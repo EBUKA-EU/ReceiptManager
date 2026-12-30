@@ -104,15 +104,9 @@ Minimum requirement: **1 approving review** before merge.
 
 ---
 
-## ⚠️ AI Git Operations — ABSOLUTE RULE
+## AI and Git
 
-> **AI agents must NEVER perform any git operations of any kind.**
->
-> This includes: commits, pushes, pulls, merges, branch creation, PR creation, or any other GitHub activity.
->
-> Every commit must be performed by a **person** using standard git commands.
-
-AI writes code → **You** review it → **You** commit it → **You** push it.
+> **An AI tool may create a commit only when the maintainer has approved it.** Pushes, merges, branches and pull requests are always done by a person.
 
 See [docs/ai-usage-policy.md](docs/ai-usage-policy.md) for the complete policy.
 

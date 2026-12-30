@@ -86,8 +86,8 @@ A task is "done" when:
 
 ## AI Usage
 
-AI tools like GitHub Copilot are encouraged for coding assistance. However, there is a critical rule:
+AI tools are encouraged for coding assistance, with one rule:
 
-> ⚠️ **AI agents must NEVER perform any git operations.** All commits, pushes, merges, and PR creation must be done by a person.
+> **An AI tool may create a commit only when the maintainer has approved it.** Pushes, merges, branches and pull requests are always done by a person.
 
 See [/docs/ai-usage-policy.md](/docs/ai-usage-policy.md) for the full policy.

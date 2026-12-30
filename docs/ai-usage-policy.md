@@ -6,23 +6,18 @@ AI coding assistants are **strongly encouraged** in this project. There is one f
 
 ---
 
-## ⚠️ HARD RULE — READ THIS CAREFULLY
+## The Rule: No AI Commit Without Approval
 
-> **Every single commit to every branch in this repository MUST be performed by a person using standard git operations.**
->
-> **AI agents must NEVER perform any git operations of any kind** — this includes:
->
-> - Commits
-> - Pushes
-> - Pulls
-> - Merges
-> - Branch creation
-> - PR creation
-> - Any other GitHub activity
->
-> **There are no exceptions to this rule.**
+> **An AI tool may create a commit only when the maintainer has approved it.**
 
-This means: AI writes code in your editor → YOU review it → YOU stage it → YOU commit it → YOU push it.
+- The maintainer can approve a specific change, or a clearly described task before the work starts.
+- Approval covers only that change or task. It does not carry over to later work.
+- All checks must pass before the commit is made.
+- The maintainer is responsible for every commit they approve.
+
+**Everything else in git and GitHub is done by a person:** pushing, merging, creating branches and opening pull requests.
+
+Contributors commit their own work, or ask the maintainer before letting an AI tool do it.
 
 ---
 
@@ -34,7 +29,7 @@ Use any AI coding assistant you like. Do not give it secrets, the contents of `.
 
 AI is a **coding assistant** — you are the **developer**.
 
-- You must **read and understand every line** of AI-generated code before committing it
+- You must **read and understand every line** of AI-generated code before you commit it or approve the commit
 - Be ready to explain any code you submit during review
 - AI-generated code still requires **human PR review**
 
@@ -87,15 +82,15 @@ When AI helps with a complex solution, add a brief comment:
 | AI explains a concept or pattern | ✅ Yes    |
 | AI helps write documentation     | ✅ Yes    |
 | Human commits AI-generated code  | ✅ Yes    |
-| AI performs `git commit`         | ❌ **No** |
+| AI commits an approved change    | ✅ Yes    |
+| AI commits without approval      | ❌ **No** |
 | AI performs `git push`           | ❌ **No** |
 | AI creates a branch              | ❌ **No** |
 | AI opens a Pull Request          | ❌ **No** |
 | AI merges a PR                   | ❌ **No** |
-| AI performs any GitHub operation | ❌ **No** |
 
 ## Summary
 
 1. **Use AI tools** — but never share secrets or user data with them
-2. **Understand every line** you commit
-3. **NEVER let AI touch git** — all git operations are human-only
+2. **Understand every line** you commit or approve
+3. **No AI commit without the maintainer's approval** — pushes, merges, branches and pull requests are done by a person
