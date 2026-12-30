@@ -29,8 +29,8 @@ export default async function PricingSuccessPage({ searchParams }: PricingSucces
           Checkout completed
         </h1>
         <p className="mt-4 text-base text-muted-foreground">
-          Stripe returned you to Receipt Manager successfully. Subscription syncing is handled
-          separately, but your test checkout flow is now connected.
+          Thank you. Your Pro plan should be active within a few minutes. If your account still
+          shows the Free plan after that, please contact us.
         </p>
         {sessionId && (
           <p className="mt-4 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
