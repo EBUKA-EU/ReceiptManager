@@ -141,7 +141,7 @@ Without the Bedrock keys, uploads still work, receipts are saved as not checked 
 ├── scripts/                # Helper scripts, e.g. the AI receipt tester
 ├── types/                  # TypeScript type definitions
 ├── public/                 # Static assets (images, fonts, etc.)
-├── docs/                   # Project documentation (project and course guides)
+├── docs/                   # Project documentation (setup, features, workflow)
 ├── __tests__/              # Test files
 ├── .github/                # GitHub workflows, PR template, issue templates
 ├── .devcontainer/          # Dev Container configuration
@@ -186,15 +186,15 @@ GitHub Actions runs lint, formatting, type checks, tests and a production build 
 
 | Document                                                   | Description                                       |
 | ---------------------------------------------------------- | ------------------------------------------------- |
-| [SETUP.md](SETUP.md)                                       | First-run setup guide (start here!)               |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                         | Team contribution workflow                        |
+| [SETUP.md](SETUP.md)                                       | Run the app and make a first change               |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                         | How to contribute                                 |
 | [docs/typescript.md](docs/typescript.md)                   | TypeScript overview and configuration             |
 | [docs/styling.md](docs/styling.md)                         | Tailwind CSS v4 and styling approach              |
 | [docs/code-quality.md](docs/code-quality.md)               | ESLint, Prettier, Husky, conventional commits     |
 | [docs/git-workflow.md](docs/git-workflow.md)               | Feature branching and git workflow                |
-| [docs/branch-protection.md](docs/branch-protection.md)     | Branch protection rules and configuration         |
+| [docs/branch-protection.md](docs/branch-protection.md)     | Recommended rules for the main branch             |
 | [docs/contributing-guide.md](docs/contributing-guide.md)   | Detailed contribution guidelines                  |
-| [docs/agile-process.md](docs/agile-process.md)             | Sprint structure and Agile workflow               |
+| [docs/agile-process.md](docs/agile-process.md)             | Planning and tracking work                        |
 | [docs/testing.md](docs/testing.md)                         | Testing with Vitest and Testing Library           |
 | [docs/api-routes.md](docs/api-routes.md)                   | API Route Handlers guide                          |
 | [docs/state-management.md](docs/state-management.md)       | State management options and patterns             |
@@ -204,18 +204,18 @@ GitHub Actions runs lint, formatting, type checks, tests and a production build 
 | [docs/deployment-guide.md](docs/deployment-guide.md)       | Deploying to Vercel and other platforms           |
 | [docs/ci-cd-requirements.md](docs/ci-cd-requirements.md)   | CI/CD pipeline explanation                        |
 | [docs/devcontainer.md](docs/devcontainer.md)               | Dev Container setup guide                         |
-| [docs/ai-usage-policy.md](docs/ai-usage-policy.md)         | AI tool policy and team agreement                 |
+| [docs/ai-usage-policy.md](docs/ai-usage-policy.md)         | Rules for using AI tools                          |
 | [docs/ai-features.md](docs/ai-features.md)                 | AI receipt check and chatbots on Amazon Bedrock   |
-| [docs/payments.md](docs/payments.md)                       | Payment integration guide (Stripe)                |
+| [docs/payments.md](docs/payments.md)                       | How Stripe payments work and how to test them     |
 | [docs/supabase-setup.md](docs/supabase-setup.md)           | Supabase project, auth, and database setup guide  |
 | [docs/supabase-session-config.md](docs/supabase-session-config.md) | Supabase session and JWT lifetime configuration (#36) |
-| [docs/admin-guide.md](docs/admin-guide.md)                 | Admin dashboard and RBAC guide                    |
+| [docs/admin-guide.md](docs/admin-guide.md)                 | Admin and owner areas, roles and protection       |
 | [docs/admin-rbac-implementation.md](docs/admin-rbac-implementation.md) | Production RBAC, permissions, and audit plan |
 | [docs/component-libraries.md](docs/component-libraries.md) | UI component library comparison                   |
 
 ## Contributing
 
-This is now a single-maintainer project. [CONTRIBUTING.md](CONTRIBUTING.md) describes the workflow the team used during the program.
+This is now a single-maintainer project. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to contribute, and [SETUP.md](SETUP.md) how to run the app.
 
 ## License
 

@@ -26,23 +26,15 @@ Runs on every push and pull request to `main`. It performs:
 
 During the group project, two more workflows checked that every pull request linked an issue and requested reviews from teammates. They were removed when the project moved to a single-maintainer repository.
 
-## Student Requirements
-
-### ✅ Required
+## Requirements
 
 - **All CI checks must pass** before merging any PR to `main`
 - **Never merge a PR with failing checks** — fix the issues first
-- **Branch protection rules must be configured** (see `SETUP.md` and [branch-protection.md](branch-protection.md))
+- **Protect `main`** with the rules in [branch-protection.md](branch-protection.md)
 
-### 🎯 Enhancement Opportunities
+## Deployment
 
-These are optional improvements that demonstrate DevOps knowledge:
-
-- **Automated deployment** — deploy to Vercel or Netlify on merge to `main`
-- **PR preview deployments** — each PR gets its own preview URL
-- **Dependabot** — automated dependency update PRs
-- **Security scanning** — automated vulnerability detection
-- **Automated changelog** — generate changelogs from conventional commits
+Vercel deploys the app separately from this workflow. See the [deployment guide](deployment-guide.md).
 
 ## Reading GitHub Actions Logs
 
@@ -63,8 +55,6 @@ When a CI check fails:
 | Type check failed     | TypeScript errors                            | Fix the type errors in your code                                |
 | Build failed          | Compilation error                            | Check imports and syntax                                        |
 | Tests failed          | Failing test assertions                      | Fix the test or the code                                        |
-| No linked issue found | PR body missing an issue reference (`#123`)  | Add a close keyword + issue reference to PR description         |
-| No close keyword      | PR body missing a close keyword for the issue | Add e.g. `Closes #123` to the PR description                   |
 
 ## Extending the Workflow
 

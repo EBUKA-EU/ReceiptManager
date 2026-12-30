@@ -1,164 +1,96 @@
-# First-Run Setup Guide
+# Setup Guide
 
-Complete these steps **immediately** after receiving your GitHub Classroom assignment. Do them in order — each step builds on the previous one.
+How to run Receipt Manager on your own computer and make your first change.
 
----
+> **Use your own Supabase project.** Never develop against the live database: tests, uploads and migrations would affect real users.
 
-## Step 1: Clone and Install
+## 1. Install the Tools
+
+| Tool             | Version | Check with       |
+| ---------------- | ------- | ---------------- |
+| Node.js          | 24+     | `node --version` |
+| pnpm             | 10+     | `pnpm --version` |
+| Git              | Latest  | `git --version`  |
+| Supabase account | Free    | supabase.com     |
+
+If you prefer containers, see [docs/devcontainer.md](docs/devcontainer.md).
+
+## 2. Get the Code
+
+If you do not have write access, fork the repository on GitHub and clone your fork instead.
 
 ```bash
-# Clone your team's repository
-git clone [your-repo-url]
-cd [your-repo-name]
-
-# Install all dependencies
+git clone https://github.com/EBUKA-EU/ReceiptManager.git
+cd ReceiptManager
 pnpm install
-
-# Copy the environment variables template
 cp .env.example .env.local
 ```
 
-## Step 2: Verify It Runs
+`.env.local` holds your keys. Git ignores it; never commit it or paste its contents anywhere.
+
+## 3. Set Up Supabase
+
+Follow [docs/supabase-setup.md](docs/supabase-setup.md). By the end you should have:
+
+- [ ] A new Supabase project of your own
+- [ ] The project URL, anon key and service role key in `.env.local`
+- [ ] `http://localhost:3000/auth/callback` added as a redirect URL
+- [ ] Every file in [supabase/migrations](supabase/migrations) run, in filename order
+- [ ] The access token hook switched on, which admin and owner pages need
+
+## 4. Optional Services
+
+The app runs without these:
+
+| Service        | Without it                                                | Guide                                      |
+| -------------- | --------------------------------------------------------- | ------------------------------------------ |
+| Amazon Bedrock | Receipts are saved as not checked; chatbots are unavailable | [docs/ai-features.md](docs/ai-features.md) |
+| Stripe         | Nothing changes, because Pro checkout is switched off     | [docs/payments.md](docs/payments.md)       |
+
+Bedrock requests are paid. Use your own AWS keys.
+
+## 5. Start the App
 
 ```bash
 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser. You should see the landing page with placeholder content.
+Open [http://localhost:3000](http://localhost:3000), then check that you can:
 
-**If it doesn't work:** Check the prerequisites in [README.md](README.md). You need Node.js ≥ 24 and pnpm installed.
+1. Sign up, confirm your email and log in
+2. Upload a receipt and see it in the dashboard
+3. Open [http://localhost:3000/api/health](http://localhost:3000/api/health) and see the database reported as `ok`
 
-## Step 3: Team Decides on a Maintainer
+To see the admin and owner pages, [make yourself the owner](docs/supabase-setup.md#make-yourself-the-owner) in your own project.
 
-One team member takes the **Maintainer** role on the GitHub repository. This person will:
+## 6. Run the Checks
 
-- Coordinate pull request reviews
-- Help manage the project board
-- Serve as the primary point of contact for repository workflow questions
+These are the checks GitHub runs on every pull request. The tests use fake services, so they need no keys.
 
-> **Note:** The **instructor** is the Admin for all project repositories and manages repository settings, branch protection rules, and access permissions.
+```bash
+pnpm lint
+pnpm format:check
+pnpm type-check
+pnpm test run
+pnpm build
+```
 
-**Document this decision:**
+## 7. Make Your First Change
 
-- Who is the Maintainer? Ebuka Ugwu
-- Date decided: Feb 28, 2026
+1. Pick an open issue, or open one to discuss your idea first.
+2. Create a branch, such as `fix/short-description`.
+3. Make the change, with a test if it affects behavior.
+4. Commit with a message such as `fix: correct the receipt date`. Other formats are rejected.
+5. Push the branch and open a pull request that explains what changed and why.
 
-The remaining team members will have **Write** access to contribute code.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the full rules.
 
-## Step 4: Branch Protection on `main`
+## Common Problems
 
-The **instructor** configures branch protection on the `main` branch for all project repositories. This ensures all code goes through pull request review before merging.
-
-You do **not** need to configure these rules yourself — they are already in place. However, you should understand what they enforce:
-
-| Protection                                       | Setting     |
-| ------------------------------------------------ | ----------- |
-| **Require a pull request before merging**        | ✅ Enabled  |
-| **Required number of approving reviews**         | 2           |
-| **Require status checks to pass before merging** | ✅ Enabled  |
-| **Status checks: select your CI workflow**       | ✅ Selected |
-| **Do not allow bypassing the above settings**    | ✅ Enabled  |
-
-**Why this matters:** Without branch protection, anyone can push directly to `main`, bypassing code review and CI checks. This is both a security risk and a process violation.
-
-For a detailed explanation of each rule and why it is enabled, see [docs/branch-protection.md](docs/branch-protection.md). For CI/CD status checks that are enforced, see [docs/ci-cd-requirements.md](docs/ci-cd-requirements.md).
-
-## Step 5: Verify Team Access
-
-The instructor has already configured repository access. Verify that your team has the correct permissions:
-
-- **1 team member** should have the **Maintainer** role (as decided in Step 3)
-- **All other team members** should have **Write** access
-
-If any team member cannot push branches or open pull requests, contact your instructor to resolve access issues.
-
-## Step 6: Team Agrees on AI Tools
-
-Read the [AI Usage Policy](docs/ai-usage-policy.md) together as a team.
-
-Complete the **Team AI Agreement** in that document:
-
-1. Decide which AI tool(s) your team will use
-2. Agree on what you will and won't use AI for
-3. Fill in the agreement template
-4. Commit the completed agreement
-
-> ⚠️ **Remember the hard rule:** AI must NEVER perform any git operations. All commits, pushes, PRs, and merges must be done by a human team member. See the full policy for details.
-
-## Step 7: Set Up GitHub Projects Board
-
-Follow the guide in [docs/agile-process.md](docs/agile-process.md) to set up your Kanban board:
-
-1. Go to your repository → **Projects** tab
-2. Create a new Board project
-3. Set up columns: Backlog, Sprint, In Progress, In Review, Done
-4. This is where you'll track all your work throughout the project
-
-## Step 8: Create Sprint 1 Issues
-
-Hold your first sprint planning session:
-
-1. Decide on your product idea and branding
-2. Create issues for Sprint 1 using the [issue templates](.github/ISSUE_TEMPLATE/)
-3. Assign issues to team members
-4. Move them to the "Sprint" column on your board
-
-**Suggested Sprint 1 tasks:**
-
-- Replace all `[Your App Name]` placeholders with your product name
-- Update the logo and branding colors
-- Customize the landing page content
-- Set up your BaaS provider (Supabase, Firebase, or Clerk)
-
-### If You Choose Supabase for BaaS
-
-Use the project-specific guide at [docs/supabase-setup.md](docs/supabase-setup.md).
-
-Minimum checklist:
-
-- [ ] Create a Supabase project
-- [ ] Add Supabase keys to `.env.local`
-- [ ] Run every file in `supabase/migrations`, in filename order (see section 4 of the guide)
-- [ ] Configure auth redirect URL: `http://localhost:3000/auth/callback`
-
-## Step 9: Replace Placeholder Branding
-
-Search the project for `[Your App Name]` and replace it with your actual product name. Files that contain placeholders:
-
-- [ ] `app/layout.tsx` — site title and description in metadata
-- [ ] `components/layout/Navbar.tsx` — logo text and navigation links
-- [ ] `components/layout/Footer.tsx` — brand name and links
-- [ ] `app/(marketing)/page.tsx` — landing page content
-- [ ] `app/(marketing)/pricing/page.tsx` — pricing page content
-- [ ] `app/(marketing)/about/page.tsx` — about page content
-- [ ] `public/logo.svg` — replace with your logo
-- [ ] `.env.example` — app name variable
-
-**Tip:** Use your editor's "Find and Replace" across all files (Cmd+Shift+H or Ctrl+Shift+H in VS Code) to find all instances of `[Your App Name]`.
-
-## Step 10: Practice Run
-
-Before starting real work, do a practice run of the full workflow:
-
-1. Create a feature branch: `git checkout -b feat/practice-change`
-2. Make a small change (e.g., update a heading on the landing page)
-3. Commit with a conventional commit message: `git commit -m "feat: update landing page heading"`
-4. Push the branch: `git push origin feat/practice-change`
-5. Open a Pull Request on GitHub
-6. Have a teammate review and approve it
-7. Merge it to `main`
-
-This ensures everyone understands the workflow **before** real development begins. Fix any issues now — not during Sprint 1.
-
----
-
-## You're Ready!
-
-Once all 10 steps are complete, your team is set up and ready to build. Start your Sprint 1 work by picking up the issues you created in Step 8.
-
-**Key resources to keep handy:**
-
-- [CONTRIBUTING.md](CONTRIBUTING.md) — how to contribute code
-- [docs/git-workflow.md](docs/git-workflow.md) — git branching workflow
-- [docs/agile-process.md](docs/agile-process.md) — sprint process
-- [docs/ai-usage-policy.md](docs/ai-usage-policy.md) — AI tool policy
+| Problem                                                 | Fix                                                                           |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `Missing required environment variable`                 | Fill in that name in `.env.local`, then restart `pnpm dev`                    |
+| Buttons do nothing on a `192.168...` address            | Use `http://localhost:3000`; the development server blocks other addresses    |
+| Login says it cannot connect                            | Check the Supabase URL in `.env.local`, and that the project is not paused    |
+| Admin pages open but show no data from other users      | Switch on the access token hook, then sign out and back in                    |
+| `This project requires pnpm`                            | Install it with `npm i -g pnpm`, then run `pnpm install`                      |

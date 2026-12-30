@@ -31,8 +31,8 @@
 - [ ] I have updated relevant documentation if needed
 - [ ] All commits in this PR follow the Conventional Commits standard
 - [ ] ⚠️ I confirm that NO AI agent performed any git operations (commits, pushes, merges,
-      branch creation) in this PR. All git operations were performed by a human team member.
+      branch creation) in this PR. All git operations were performed by a person.
 
 ## Ready for Review
 
-- [ ] This PR is ready for team and/or instructor review
+- [ ] This PR is ready for review

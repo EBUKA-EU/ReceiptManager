@@ -43,7 +43,7 @@ Runs **lint-staged**, which only processes files that are staged for commit.
 ```
 ✖ eslint --fix:
 
-/workspaces/Project-NextJS-StarterTemplate/app/example.ts
+/workspaces/ReceiptManager/app/example.ts
   1:10  error  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
 
 ✖ 1 problem (1 error, 0 warnings)

@@ -2,13 +2,13 @@
 
 ## Overview
 
-AI coding assistants are **strongly encouraged** in this project. They accelerate development and help you learn new patterns. However, there is one absolute rule that cannot be broken.
+AI coding assistants are **strongly encouraged** in this project. There is one firm rule.
 
 ---
 
 ## ⚠️ HARD RULE — READ THIS CAREFULLY
 
-> **Every single commit to every branch in your repository MUST be performed by a human team member using standard git operations.**
+> **Every single commit to every branch in this repository MUST be performed by a person using standard git operations.**
 >
 > **AI agents must NEVER perform any git operations of any kind** — this includes:
 >
@@ -20,59 +20,23 @@ AI coding assistants are **strongly encouraged** in this project. They accelerat
 > - PR creation
 > - Any other GitHub activity
 >
-> **Any evidence that an AI agent performed git or GitHub operations will result in a team grade penalty.**
->
 > **There are no exceptions to this rule.**
 
 This means: AI writes code in your editor → YOU review it → YOU stage it → YOU commit it → YOU push it.
 
 ---
 
-## Recommended AI Tool
+## Choosing a Tool
 
-**GitHub Copilot** is strongly encouraged as the primary AI coding assistant. All students have access through GitHub Education.
-
-Teams may use other AI tools (ChatGPT, Claude, Cursor, etc.) but must:
-
-1. **Agree as a team** on which tools to use
-2. **Document the decision** using the agreement template below
-3. **Be consistent** — the whole team should use the same tools
-
-## Team AI Agreement
-
-Complete this agreement as a team during initial setup (SETUP.md Step 6):
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│                    TEAM AI AGREEMENT                         │
-│                                                              │
-│  Our team agrees to use: Cursor, Github Copilot              │
-│                                                              │
-│  We will use it for:                                         │
-│  - code generation, debugging                                │
-│  - writing tests, documentation                              │
-│                                                              │
-│  We will NOT use it for:                                     │
-│  - Git operations (commits, pushes, PRs, merges, etc.)       │
-│                                                              │
-│                                                              │
-│  Agreed by:                                                  │
-│  - Ebuka Ugwu — Feb 28, 2026                                 │
-│  - Sonwabise Matyeni — Feb 28, 2026                          │
-│  - Zexi Wang — Feb 28, 2026                                  │
-└──────────────────────────────────────────────────────────────┘
-```
-
-Replace the bracketed text with your team's actual decisions and save this file.
+Use any AI coding assistant you like. Do not give it secrets, the contents of `.env.local`, or real users' receipts and data.
 
 ## Code Ownership
 
 AI is a **coding assistant** — you are the **developer**.
 
 - You must **read and understand every line** of AI-generated code before committing it
-- During presentations, the instructor will **ask you about your code**
-- If you can't explain code you committed, that's a problem
-- AI-generated code still requires **human PR review** from a teammate
+- Be ready to explain any code you submit during review
+- AI-generated code still requires **human PR review**
 
 ## Responsible AI Usage Guidelines
 
@@ -132,7 +96,6 @@ When AI helps with a complex solution, add a brief comment:
 
 ## Summary
 
-1. **Use AI tools** — they make you faster and help you learn
-2. **Agree as a team** on which tools to use
-3. **Understand every line** you commit
-4. **NEVER let AI touch git** — all git operations are human-only
+1. **Use AI tools** — but never share secrets or user data with them
+2. **Understand every line** you commit
+3. **NEVER let AI touch git** — all git operations are human-only

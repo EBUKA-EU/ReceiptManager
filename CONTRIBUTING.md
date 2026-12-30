@@ -1,5 +1,7 @@
 # Contributing Guide
 
+New here? Start with [SETUP.md](SETUP.md).
+
 ## Branching Strategy
 
 **Feature branching is mandated.** No direct commits to `main` are allowed.
@@ -81,22 +83,22 @@ type: description
 ## Pull Request Process
 
 1. **Fill out the PR template** — it's provided automatically when you open a PR
-2. **Link related issues with a close keyword** — use `Closes #12`, `Fixes #12`, or `Resolves #12` in the PR description. A GitHub Actions check (`check-for-link-to-issue`) **automatically enforces** that every PR references an issue and includes a close keyword. PRs that fail this check cannot be merged.
+2. **Link the related issue** — use `Closes #12`, `Fixes #12`, or `Resolves #12` in the PR description so it closes on merge
 3. **Keep PRs focused** — one feature or fix per PR
-4. **Ensure CI passes** — all checks must be green before merge (including the linked issue check)
-5. **Request review** from at least 1 team member
+4. **Ensure CI passes** — all checks must be green before merge
+5. **Request review** from the maintainer
 6. **Address review feedback** — make requested changes and push updates
 7. **Merge** after approval — prefer "Squash and merge" for clean history
 
 ## Code Review Expectations
 
-When reviewing a teammate's PR:
+When reviewing a PR:
 
 - **Test the changes** — pull the branch and verify it works
 - **Check for edge cases** — what happens with empty data? Invalid input?
 - **Review the code** — is it readable? Does it follow project conventions?
 - **Be constructive** — explain why you're requesting changes
-- **Approve quickly** — don't block teammates unnecessarily
+- **Approve quickly** — don't block others unnecessarily
 
 Minimum requirement: **1 approving review** before merge.
 
@@ -108,9 +110,7 @@ Minimum requirement: **1 approving review** before merge.
 >
 > This includes: commits, pushes, pulls, merges, branch creation, PR creation, or any other GitHub activity.
 >
-> Every commit must be performed by a **human team member** using standard git commands.
->
-> **Any evidence that an AI agent performed git or GitHub operations will result in a team grade penalty. There are no exceptions.**
+> Every commit must be performed by a **person** using standard git commands.
 
 AI writes code → **You** review it → **You** commit it → **You** push it.
 
@@ -122,12 +122,12 @@ See [docs/ai-usage-policy.md](docs/ai-usage-policy.md) for the complete policy.
 
 ```bash
 # Check if your code passes all checks before committing
-pnpm lint && pnpm format:check && pnpm type-check
+pnpm lint && pnpm format:check && pnpm type-check && pnpm test run
 
 # Fix lint and formatting issues
 pnpm lint:fix && pnpm format
 
-# Run tests
+# Run tests in watch mode while you work
 pnpm test
 ```
 
@@ -136,4 +136,4 @@ pnpm test
 - [docs/git-workflow.md](docs/git-workflow.md) — detailed git workflow guide
 - [docs/contributing-guide.md](docs/contributing-guide.md) — extended contribution guidelines
 - [docs/code-quality.md](docs/code-quality.md) — code quality tools reference
-- [docs/agile-process.md](docs/agile-process.md) — sprint and Agile process
+- [docs/agile-process.md](docs/agile-process.md) — how work is planned and tracked

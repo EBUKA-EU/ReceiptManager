@@ -2,7 +2,7 @@
 
 ## Overview
 
-Component libraries provide pre-built, styled, accessible UI components so you don't have to build everything from scratch. Choosing the right library is one of the first decisions your team should make.
+Component libraries provide pre-built, styled, accessible UI components so you don't have to build everything from scratch. This app uses shadcn/ui; its components are in `components/ui`.
 
 ## shadcn/ui (Recommended)
 

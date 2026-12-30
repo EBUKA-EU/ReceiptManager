@@ -1,22 +1,21 @@
 # Contributing Guide
 
-## Team Structure
+## Who Does What
 
-- **Instructor (Admin)** — has full control of the repository settings (branch protection, access management)
-- **1 Maintainer** — coordinates PR reviews, manages the project board, and serves as the team's workflow lead
-- **Remaining members have Write access** — can push branches, create PRs, and review code
+- **Maintainer ([EBUKA-EU](https://github.com/EBUKA-EU))** — manages the repository, reviews pull requests and merges them
+- **Contributors** — work on issues in their own branch or fork and open pull requests
 
-The Maintainer is decided during initial setup (see `SETUP.md`). Branch protection rules are configured by the instructor — see [docs/branch-protection.md](branch-protection.md) for details on what is enforced.
+To get the app running, follow [SETUP.md](../SETUP.md). For the rules on `main`, see [branch-protection.md](branch-protection.md).
 
 ## Workflow Summary
 
-1. Pick an issue from the project board
+1. Pick an open issue
 2. Create a branch following the naming convention (see `/docs/git-workflow.md`)
 3. Make your changes with clear, conventional commits
 4. Push your branch and open a PR
-5. Request review from at least one teammate
+5. Request review from the maintainer
 6. Address feedback and get approval
-7. Merge when CI passes and PR is approved
+7. The maintainer merges it when CI passes
 8. Delete the branch
 
 ## Conventional Commits
@@ -51,9 +50,9 @@ type: short description
 ## Pull Request Process
 
 1. Fill out the PR template completely
-2. Link the related issue using a **close keyword** in the PR description (e.g., `Closes #123`, `Fixes #42`, `Resolves #7`). This is **enforced by a GitHub Actions check** — PRs without a linked issue and close keyword will fail the `check-for-link-to-issue` status check and cannot be merged.
-3. Ensure all CI checks pass (lint, format, type-check, build, test, linked issue check)
-4. Request review from at least one teammate
+2. Link the related issue with a **close keyword** in the PR description (e.g., `Closes #123`)
+3. Ensure all CI checks pass (lint, format, type-check, tests, build)
+4. Request review from the maintainer
 5. Respond to review feedback promptly
 6. Merge only after approval
 
@@ -66,7 +65,7 @@ type: short description
 
 ## Code Review Expectations
 
-When reviewing a teammate's PR:
+When reviewing a PR:
 
 - Be respectful and constructive
 - Focus on correctness, readability, and maintainability
@@ -89,6 +88,6 @@ A task is "done" when:
 
 AI tools like GitHub Copilot are encouraged for coding assistance. However, there is a critical rule:
 
-> ⚠️ **AI agents must NEVER perform any git operations.** All commits, pushes, merges, and PR creation must be done by a human team member.
+> ⚠️ **AI agents must NEVER perform any git operations.** All commits, pushes, merges, and PR creation must be done by a person.
 
 See [/docs/ai-usage-policy.md](/docs/ai-usage-policy.md) for the full policy.

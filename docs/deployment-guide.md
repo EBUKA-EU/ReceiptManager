@@ -40,7 +40,7 @@ Vercel is the company behind Next.js. Their platform is optimized for Next.js de
 
 ### Preview Deployments
 
-When you open a PR, Vercel automatically creates a preview deployment. This lets your team (and instructor) see the changes live before merging. The preview URL is posted as a comment on the PR.
+When you open a PR, Vercel automatically creates a preview deployment. This lets reviewers see the changes live before merging. The preview URL is posted as a comment on the PR.
 
 ## Environment Variables in Production
 

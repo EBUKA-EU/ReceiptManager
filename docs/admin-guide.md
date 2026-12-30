@@ -1,216 +1,53 @@
-# Admin Dashboard Guide
+# Admin Guide
 
-For an implementation plan specific to this repo, see the [Admin RBAC implementation guide](./admin-rbac-implementation.md). This document describes the admin dashboard template and where you need to add protection.
+How the admin and owner areas work and how access to them is protected. The [RBAC implementation plan](admin-rbac-implementation.md) is the original design from before this was built.
 
-## What Is the Admin Dashboard?
+## Roles
 
-The admin dashboard at `/admin/dashboard` provides a management interface for users with admin privileges. It's where admins can view analytics, manage users, moderate content, and configure the application.
+| Role      | Can do                                                                                             |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| **User**  | Manage their own receipts, profile and plan                                                        |
+| **Admin** | Everything a user can, plus view users, remove and restore receipts, read audit logs and messages  |
+| **Owner** | Everything an admin can, plus manage admins, team members and plans                                |
 
-**In this template, the admin dashboard exists but is completely unprotected.** Securing it is your responsibility.
+Admins cannot edit other admins or owners. An owner's role cannot be changed through the app.
 
-## Role-Based Access Control (RBAC)
+To make the first owner, see [Supabase setup](supabase-setup.md#make-yourself-the-owner).
 
-RBAC is a system where users are assigned roles, and each role has specific permissions.
+## Pages
 
-### Common Role Structure
+| Area           | Path                                                 | Who    |
+| -------------- | ---------------------------------------------------- | ------ |
+| Overview       | `/admin/dashboard`                                   | Admins |
+| Receipts       | `/admin/receipts`                                    | Admins |
+| Users          | `/admin/users`, `/admin/user-management`             | Admins |
+| Activity, logs | `/admin/activity`, `/admin/audit-logs`               | Admins |
+| Messages       | `/admin/contact-messages`                            | Admins |
+| Owner overview | `/owner/dashboard`                                   | Owner  |
+| Team members   | `/owner/team-members`                                | Owner  |
+| Roles, admins  | `/admin/owner/role-management`, `/admin/owner/admin-accounts` | Owner  |
 
-| Role      | Permissions                                         |
-| --------- | --------------------------------------------------- |
-| **User**  | Access own profile, use core features               |
-| **Admin** | Everything users can + manage users, view analytics |
+The sidebar is set up in [config/navigation.ts](../config/navigation.ts). It only hides links; it does not protect pages.
 
-You may add more roles as needed (moderator, editor, etc.).
+## How Access Is Protected
 
-### How Roles Are Stored
+Every layer checks on the server:
 
-Roles are typically stored as a field on the user record:
+1. **Requests:** [proxy.ts](../proxy.ts) and [lib/supabase/proxy.ts](../lib/supabase/proxy.ts) send signed-out visitors to the login page and apply the inactivity timeouts.
+2. **Pages:** the [admin layout](<../app/(admin)/layout.tsx>) turns away anyone who is not an admin or owner. Owner pages also check for the owner role.
+3. **API routes:** each route in [app/api/admin](../app/api/admin) checks the caller's role itself.
+4. **Database:** row level security checks permissions with `public.authorize(...)`, using the `user_role` claim in the user's token. It still applies if a route has a bug, except in code that uses the service role key.
 
-```typescript
-interface User {
-  id: string;
-  email: string;
-  name: string;
-  role: 'user' | 'admin';
-  // or for more granular control:
-  permissions: string[];
-}
-```
+Roles are stored in `public.user_roles`, and `public.role_permissions` lists what each role may do. Never decide access from `user_metadata`, which users can edit themselves.
 
-### How Roles Are Checked
+## Removing Receipts
 
-Check the user's role before granting access to protected resources:
+An admin must give a reason to remove a receipt. The receipt is hidden from the user, not deleted, and an admin can restore it. The user cannot edit, restore or permanently delete it. Removals and restores are recorded in the audit log.
 
-```typescript
-function isAdmin(user: User): boolean {
-  return user.role === 'admin';
-}
-```
+## Adding an Admin Feature
 
-## Why Client-Side Protection Is Not Enough
-
-The current admin dashboard page renders for anyone who visits `/admin/dashboard`. This is a **critical security issue** that you must fix.
-
-Client-side checks (like `if (!isAdmin) return <Redirect />`) are **insufficient** because:
-
-1. The page content is still sent to the browser — a user can inspect the HTML
-2. JavaScript can be disabled or modified
-3. API routes behind the dashboard are still accessible
-
-**You need server-side protection.**
-
-## Where to Implement Protection
-
-### 1. middleware.ts (Redirect Before Page Loads)
-
-The `middleware.ts` file in the project root runs **before any page renders**. Use it to check authentication and role, then redirect unauthorized users.
-
-```typescript
-// middleware.ts
-import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
-
-export function middleware(request: NextRequest) {
-  // STUDENT: Check the user's session/token here
-  const userRole = ''; // Get from session/cookie
-
-  if (request.nextUrl.pathname.startsWith('/admin')) {
-    if (userRole !== 'admin') {
-      return NextResponse.redirect(new URL('/', request.url));
-    }
-  }
-
-  return NextResponse.next();
-}
-
-export const config = {
-  matcher: ['/admin/:path*'],
-};
-```
-
-### 2. Server Components (Check Role Server-Side)
-
-In the admin page itself, verify the user's role before rendering content:
-
-```tsx
-// app/(admin)/admin/dashboard/page.tsx
-import { redirect } from 'next/navigation';
-
-export default async function AdminDashboard() {
-  const user = await getAuthenticatedUser();
-
-  if (!user || user.role !== 'admin') {
-    redirect('/');
-  }
-
-  // Only admins reach this point
-  return <div>{/* Admin dashboard content */}</div>;
-}
-```
-
-### 3. API Routes (Verify Before Returning Data)
-
-Every API route that serves admin data must independently verify the user's role:
-
-```typescript
-// app/api/admin/users/route.ts
-export async function GET(request: Request) {
-  const user = await getAuthenticatedUser(request);
-
-  if (!user || user.role !== 'admin') {
-    return Response.json({ error: 'Forbidden' }, { status: 403 });
-  }
-
-  const users = await getAllUsers();
-  return Response.json(users);
-}
-```
-
-### Defense in Depth
-
-Use **all three layers** together. If one fails, the others catch unauthorized access.
-
-## BaaS Provider Role Implementations
-
-### Supabase
-
-Supabase uses **Row Level Security (RLS)** and user metadata for roles.
-
-```sql
--- Add role to user metadata
-UPDATE auth.users
-SET raw_user_meta_data = jsonb_set(raw_user_meta_data, '{role}', '"admin"')
-WHERE id = 'user-uuid';
-
--- RLS policy: only admins can read the admin_data table
-CREATE POLICY "Admins only" ON admin_data
-FOR SELECT USING (
-  auth.jwt() ->> 'role' = 'admin'
-);
-```
-
-### Firebase
-
-Firebase uses **Custom Claims** for roles.
-
-```typescript
-// Set admin claim (server-side with Admin SDK)
-await admin.auth().setCustomUserClaims(uid, { admin: true });
-
-// Check in security rules
-{
-  "rules": {
-    "admin": {
-      ".read": "auth.token.admin === true"
-    }
-  }
-}
-```
-
-### Clerk
-
-Clerk has **built-in roles and permissions**.
-
-```typescript
-// Check role in middleware
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server';
-
-const isAdminRoute = createRouteMatcher(['/admin(.*)']);
-
-export default clerkMiddleware((auth, req) => {
-  if (isAdminRoute(req)) {
-    auth().protect({ role: 'admin' });
-  }
-});
-```
-
-## Suggested Admin Features
-
-These are features your team should implement (they are not in the template):
-
-- [ ] **User management** — view all users, search, filter
-- [ ] **Role management** — promote/demote users (admin ↔ user)
-- [ ] **Content moderation** — review and manage user-generated content
-- [ ] **Analytics dashboard** — real data from your database
-  - Total users, new signups, active sessions
-  - Revenue and subscription metrics
-  - Feature usage statistics
-- [ ] **System health** — API response times, error rates
-- [ ] **Activity log** — who did what and when
-
-## Implementation Checklist
-
-- [ ] Choose an auth/BaaS provider (Supabase, Firebase, Clerk, etc.)
-- [ ] Set up user roles in your auth system
-- [ ] Protect the admin route in `middleware.ts`
-- [ ] Add server-side role checks in admin pages
-- [ ] Protect all admin API routes
-- [ ] Replace placeholder data with real database queries
-- [ ] Add user management functionality
-- [ ] Test that non-admin users cannot access admin routes
-
-## Useful Resources
-
-- [Next.js Middleware](https://nextjs.org/docs/app/building-your-application/routing/middleware)
-- [Supabase Row Level Security](https://supabase.com/docs/guides/auth/row-level-security)
-- [Firebase Custom Claims](https://firebase.google.com/docs/auth/admin/custom-claims)
-- [Clerk RBAC](https://clerk.com/docs/organizations/roles-permissions)
+- [ ] Check the role in the page **and** in the API route, using `resolveUserRole` and `isAdminOrOwner` from [lib/supabase/roles.ts](../lib/supabase/roles.ts)
+- [ ] Use the caller's own Supabase session where possible, so database rules still apply
+- [ ] If you need the service role key, check the role first and limit the query to what is needed
+- [ ] Record sensitive actions in the audit log
+- [ ] Test that normal users are refused, and that admins are refused owner actions

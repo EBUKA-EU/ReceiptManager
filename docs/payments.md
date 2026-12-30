@@ -1,241 +1,66 @@
 # Payments Guide
 
-## The Freemium Model
+Pro subscriptions use [Stripe](https://docs.stripe.com). **Checkout is switched off:** `PRO_CHECKOUT_ENABLED` is `false` in [config/billing.ts](../config/billing.ts), so nobody can start a payment. Until it is switched on, the owner can give a user Pro from the admin area.
 
-Your SaaS product must implement a **freemium model** — a business model where the core product is free, but Pro features require a paid subscription.
+For what each plan includes, see [Free vs Premium Entitlements](billing/free-vs-premium-entitlements.md).
 
-### How It Works
+## How It Works
 
-| Tier        | Access                                  | Goal                           |
-| ----------- | --------------------------------------- | ------------------------------ |
-| **Free**    | Core features, limited usage            | Attract users, build user base |
-| **Pro**     | All features, unlimited usage, priority | Generate revenue               |
+1. The user chooses Pro on `/pricing`.
+2. [The checkout route](../app/api/stripe/checkout/route.ts) creates a Stripe Checkout session and sends the user to Stripe's payment page. Card details never reach this app.
+3. Stripe sends the user back to `/pricing/success`.
+4. Stripe calls [the webhook](../app/api/webhooks/stripe/route.ts), which updates the user's row in `public.subscriptions`.
 
-### Enterprise Tier Note
+**Only the webhook grants Pro through Stripe**, never the success page, because anyone can open that page.
 
-Your baseline requirement is a freemium model (Free plus Pro). This project also includes an Enterprise tier in the pricing UI for team and organization use cases. Treat Enterprise as an extension on top of the mandatory freemium model, with server-side entitlement checks just like Pro features.
+Users cancel from the Subscription page in the dashboard. Pro stays active until the end of the paid period. Cancelling and the webhook work even while checkout is off, so existing subscriptions stay correct.
 
-### Examples in Real Products
+## Webhook Events
 
-- **Spotify**: Free with ads → Premium without ads + downloads
-- **GitHub**: Free repos → Pro with advanced features
-- **Notion**: Free tier → Team/Business plans
+| Event                                      | What it means                    |
+| ------------------------------------------ | -------------------------------- |
+| `checkout.session.completed`               | A user has subscribed            |
+| `customer.subscription.created`, `updated` | The plan, status or dates changed |
+| `customer.subscription.deleted`            | The subscription has ended       |
+| `invoice.payment_failed`                   | A payment did not go through     |
 
-## Feature Gating
+The webhook rejects any request without a valid Stripe signature.
 
-Feature gating means showing or hiding features based on a user's subscription status.
+## Checking the Plan
 
-### The Concept
+Always check the plan on the server with [lib/billing/entitlements.ts](../lib/billing/entitlements.ts). Hiding a button is not protection. The [export route](../app/api/receipts/export/route.ts) is an example of a Pro-only feature.
 
-You'll need a field on each user record that tracks their plan:
+## Testing Locally
 
-```typescript
-// Example user type with subscription info
-interface User {
-  id: string;
-  email: string;
-  name: string;
-  subscriptionStatus: 'free' | 'pro' | 'cancelled';
-  // or simply:
-  isPro: boolean;
-}
-```
+1. Create a Stripe account and stay in **test mode**.
+2. Create a monthly Pro price and copy its price ID.
+3. Add your test keys to `.env.local`:
 
-### Gating in the UI
+   ```bash
+   STRIPE_SECRET_KEY=
+   STRIPE_PRICE_ID_PRO=
+   STRIPE_WEBHOOK_SECRET=
+   ```
 
-```tsx
-// Example: Show upgrade prompt or Pro content
-export default function FeatureSection({ user }: { user: User }) {
-  if (!user.isPro) {
-    return (
-      <div>
-        <h2>Pro Feature</h2>
-        <p>Upgrade to access this feature.</p>
-        <a href="/pricing">Upgrade Now</a>
-      </div>
-    );
-  }
+4. Install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and forward events to the app. It prints the webhook secret to use above:
 
-  return (
-    <div>
-      <h2>Pro Feature</h2>
-      {/* STUDENT: Render the Pro feature content */}
-    </div>
-  );
-}
-```
+   ```bash
+   stripe listen --forward-to localhost:3000/api/webhooks/stripe
+   ```
 
-### Server-Side Verification
+5. Set `PRO_CHECKOUT_ENABLED` to `true` on your computer only. Do not commit that change.
+6. Pay with a test card, any future date and any CVC:
 
-> **Always verify subscription status on the server.** Never trust client-side checks alone.
-
-A user can modify client-side JavaScript to bypass UI-only checks. Your API routes and Server Components must independently verify the user's subscription before returning Pro-only data.
-
-```typescript
-// app/api/pro-data/route.ts
-export async function GET(request: Request) {
-  const user = await getAuthenticatedUser(request);
-
-  if (!user || !user.isPro) {
-    return Response.json({ error: 'Pro subscription required' }, { status: 403 });
-  }
-
-  // Only Pro users reach this point
-  const data = await getProData();
-  return Response.json(data);
-}
-```
-
-## Stripe (Recommended)
-
-[Stripe](https://stripe.com/) is the **recommended payment provider** for this project.
-
-### Why Stripe?
-
-- Industry standard for SaaS payments
-- Excellent developer experience and documentation
-- **Test mode** — build and test without processing real payments
-- Generous free tier for development
-- Handles all payment compliance (PCI DSS)
-
-### Test Mode
-
-Stripe's test mode lets you simulate the entire payment flow without real money.
-
-**Test Card Numbers:**
-
-| Card Number           | Scenario                 |
+| Card number           | Result                   |
 | --------------------- | ------------------------ |
-| `4242 4242 4242 4242` | Successful payment       |
-| `4000 0000 0000 3220` | 3D Secure authentication |
-| `4000 0000 0000 0002` | Card declined            |
+| `4242 4242 4242 4242` | Payment succeeds         |
+| `4000 0000 0000 3220` | Asks for 3D Secure       |
+| `4000 0000 0000 0002` | Card is declined         |
 
-Use any future expiration date and any 3-digit CVC.
+## Before Selling Pro
 
-### Stripe Checkout (Simplest Path)
-
-Stripe Checkout is a **hosted payment page** — Stripe handles the entire UI. This is the fastest way to integrate payments.
-
-**Flow:**
-
-1. User clicks "Upgrade" on your pricing page
-2. Your API creates a Stripe Checkout Session
-3. User is redirected to Stripe's hosted checkout page
-4. User enters payment details on Stripe's secure page
-5. After payment, user is redirected back to your app
-6. Stripe sends a webhook to confirm the payment
-
-### Stripe Webhooks
-
-Webhooks let Stripe notify your app when events happen (subscription created, payment failed, etc.).
-
-```typescript
-// app/api/webhooks/stripe/route.ts
-// STUDENT: Implement webhook handler
-// Key events to handle:
-// - checkout.session.completed — user just subscribed
-// - customer.subscription.updated — plan changed
-// - customer.subscription.deleted — subscription cancelled
-// - invoice.payment_failed — payment failed
-```
-
-### Stripe Customer Portal
-
-Stripe provides a hosted page where users can manage their subscription (cancel, change plan, update payment method). Less code for you to write.
-
-### Getting Started with Stripe
-
-1. Create a [Stripe account](https://dashboard.stripe.com/register)
-2. Ensure you're in **Test mode** (toggle in the dashboard)
-3. Get your test API keys from the Developers section
-4. Add keys to `.env.local`:
-
-```bash
-STRIPE_SECRET_KEY=sk_test_your_key_here
-STRIPE_PUBLISHABLE_KEY=pk_test_your_key_here
-STRIPE_WEBHOOK_SECRET=whsec_your_secret_here
-```
-
-5. Install the Stripe SDK:
-
-```bash
-pnpm add stripe
-```
-
-## Lemon Squeezy (Simpler Alternative)
-
-[Lemon Squeezy](https://www.lemonsqueezy.com/) is a simpler alternative that handles more for you.
-
-**Pros:**
-
-- Handles tax compliance automatically
-- Simpler API than Stripe
-- Built-in affiliate system
-- Good documentation
-
-**Cons:**
-
-- Less flexible than Stripe
-- Smaller community
-- Higher transaction fees
-
-**Best for:** Teams who want payments working quickly with minimal code.
-
-## Paddle (International Payments)
-
-[Paddle](https://www.paddle.com/) is a merchant of record — they handle everything including taxes, invoicing, and compliance globally.
-
-**Pros:**
-
-- Handles international tax compliance
-- Simpler than Stripe for global products
-- Invoice generation built in
-
-**Cons:**
-
-- Less developer flexibility
-- Approval process required
-
-## Structuring the Upgrade Flow
-
-Here's a typical upgrade flow in your UI:
-
-```
-1. User sees Pro feature → "Upgrade to access"
-2. User clicks "Upgrade" → redirected to Pricing page
-3. User selects plan → redirected to Stripe Checkout
-4. User completes payment → redirected to success page
-5. Webhook updates user's subscription status
-6. Pro features are now accessible
-```
-
-### Key Pages in the Upgrade Flow
-
-- `/pricing` — shows plan comparison (already in the template)
-- `/api/checkout` — creates a Stripe Checkout session (you implement)
-- `/api/webhooks/stripe` — handles Stripe events (you implement)
-- `/success` — confirmation page after payment (you create)
-- `/profile` — shows current subscription status (already in the template)
-
-## Implementation Checklist
-
-- [ ] Choose a payment provider (Stripe recommended)
-- [ ] Set up provider account in test mode
-- [ ] Add API keys to `.env.local`
-- [ ] Create checkout API route
-- [ ] Create webhook handler
-- [ ] Add subscription status field to user data
-- [ ] Implement feature gating in UI and API
-- [ ] Test with test card numbers
-- [ ] Add upgrade/downgrade flows to profile page
-
-## Useful Resources
-
-- [Stripe Documentation](https://stripe.com/docs)
-- [Stripe Next.js Examples](https://github.com/vercel/next.js/tree/canary/examples/with-stripe-typescript)
-- [Lemon Squeezy Documentation](https://docs.lemonsqueezy.com/)
-- [Paddle Documentation](https://developer.paddle.com/)
-
-## Related Internal Docs
-
-- [Free vs Premium Entitlements](billing/free-vs-premium-entitlements.md)
+- [ ] The business is registered
+- [ ] Live Stripe keys and the live price ID are set on the hosting platform
+- [ ] A live webhook points to `/api/webhooks/stripe` and sends the events above
+- [ ] Subscribe, cancel and failed payment have been tested in test mode
+- [ ] `PRO_CHECKOUT_ENABLED` is set to `true`

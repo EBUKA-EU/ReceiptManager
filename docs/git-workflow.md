@@ -7,9 +7,7 @@ This project uses a **feature branching** workflow. This means:
 - `main` is the **protected** production branch — see [branch-protection.md](branch-protection.md) for the full list of rules
 - **No one commits directly to main** — all changes go through pull requests
 - Each feature, fix, or task gets its own branch
-- Branches are merged via PRs with at least two code reviews
-
-This workflow is an industry standard and a core part of this course.
+- Branches are merged via PRs after a code review
 
 ## Branch Naming Conventions
 
@@ -63,7 +61,7 @@ git push origin feature/your-feature-name
 - Go to your repository on GitHub
 - Click "Compare & pull request"
 - Fill out the PR template
-- **Include a close keyword linking to the relevant issue** in the PR description (e.g., `Closes #42`, `Fixes #15`, `Resolves #7`). A GitHub Actions workflow automatically verifies this — PRs missing a linked issue or close keyword will fail the `check-for-link-to-issue` check and cannot be merged.
+- **Include a close keyword linking to the relevant issue** in the PR description (e.g., `Closes #42`, `Fixes #15`, `Resolves #7`), so the issue closes when the PR is merged
 - Request a review from a teammate
 
 ### 6. Address review feedback

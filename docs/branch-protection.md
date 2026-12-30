@@ -1,14 +1,14 @@
 # Branch Protection Configuration
 
-This document describes the branch protection rules configured on the `main` branch of this repository and explains why each rule matters for team-based development.
+This document describes the recommended protection rules for the `main` branch and explains why each one matters. They should be in place before outside contributors join.
 
-Branch protection is configured by the **instructor** (repository Admin) in **Settings → Branches → Branch protection rules** on GitHub. These rules apply to the `main` branch and cannot be bypassed by any contributor.
+The repository owner sets them on GitHub in **Settings → Branches → Branch protection rules**. That page shows which rules are switched on now; this document does not track it.
 
 > **Reference:** [About protected branches — GitHub Docs](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 
 ---
 
-## Enabled Rules
+## Recommended Rules
 
 ### 1. Require a Pull Request Before Merging
 
@@ -21,23 +21,15 @@ All commits must be made to a non-protected branch and submitted via a pull requ
 
 ---
 
-### 2. Require Approvals (2 Required)
+### 2. Require an Approval
 
-Pull requests targeting `main` require **two approving reviews** before they can be merged.
+Pull requests from contributors need **one approving review** from the maintainer before they can be merged.
 
 **Why this matters:**
-- Ensures at least two team members have examined the code, increasing the chance of catching bugs, logic errors, and style inconsistencies.
-- Distributes knowledge across the team — at least two people will be familiar with every change that reaches `main`.
-- Two approvals (rather than one) provide a higher quality bar appropriate for a production branch.
+- A second person checks the code for bugs, security problems and unclear parts.
+- The maintainer knows about every change that reaches `main`.
 
-> **Team engagement is not optional.** Code reviews exist not just as a quality gate, but as the primary mechanism for keeping every team member informed about what is being built. Reviewing pull requests is how you stay connected to the project — you learn what your teammates are working on, understand how the codebase is evolving, and stay prepared to work in any area of the application.
->
-> **Every team member is expected to:**
-> - **Actively review PRs** — not just approve them, but read the code, ask questions, and leave meaningful feedback.
-> - **Stay current** — if PRs are sitting without reviews, the team stalls. Timely reviews keep the project moving.
-> - **Learn from each other** — reviews are a two-way learning opportunity. The reviewer learns about new code; the author learns from the feedback.
->
-> A team member who never reviews PRs is disconnected from the project. Continuous engagement through code review is a core expectation of this course and of professional software development.
+GitHub does not let people approve their own pull requests, so a single maintainer needs permission to bypass this rule for their own work. Raise the number of approvals if more maintainers join.
 
 ---
 
@@ -48,7 +40,7 @@ If new commits are pushed to a branch after it has been approved, any existing a
 **Why this matters:**
 - Prevents a scenario where a PR is approved based on an earlier version of the code, then additional (potentially problematic) commits are sneaked in before merging.
 - Guarantees that every approval reflects the **actual final state** of the code being merged.
-- This is a critical safeguard — without it, the "2 required approvals" rule can be undermined by post-approval changes.
+- This is a critical safeguard — without it, the approval rule can be undermined by post-approval changes.
 
 ---
 
@@ -59,12 +51,7 @@ Commits must first be pushed to a non-protected branch and pass all configured s
 **Why this matters:**
 - Ensures automated quality gates — linting, type-checking, formatting, and tests — all pass before code reaches `main`.
 - Catches regressions and errors that human reviewers might miss.
-- Status checks are defined by the CI pipeline (see [docs/ci-cd-requirements.md](ci-cd-requirements.md)). Common checks include:
-  - `lint` — ESLint passes with no errors
-  - `type-check` — TypeScript compiles with no errors
-  - `format:check` — Prettier formatting is correct
-  - `test` — Vitest tests pass
-  - `check-for-link-to-issue` — PR body contains a linked issue with a valid close keyword (e.g., `Closes #42`)
+- The check to require is **Lint, Type Check, Build & Test**, the single job in `.github/workflows/ci.yml`. See [docs/ci-cd-requirements.md](ci-cd-requirements.md) for what it runs.
 
 > **Reference:** [GitHub REST API — Required Status Checks](https://docs.github.com/en/rest/branches/branch-protection#update-status-check-protection)
 
@@ -111,14 +98,14 @@ All review conversations (comments and threads) on a pull request must be marked
 
 ---
 
-## Rules Not Currently Enabled
+## Rules Not Needed for Now
 
-The following branch protection settings are available on GitHub but are **not enabled** in this repository. They are documented here for awareness:
+The following branch protection settings are available on GitHub but are not recommended for this repository at the moment:
 
-| Setting | Description | Why Not Enabled |
+| Setting | Description | Why Not |
 |---|---|---|
-| **Require signed commits** | All commits must have a verified GPG/SSH signature. | Adds setup complexity; not required for this course. |
-| **Require linear history** | Prevents merge commits; forces rebase or squash merges only. | Team uses standard merge commits for simplicity. |
+| **Require signed commits** | All commits must have a verified GPG/SSH signature. | Adds setup complexity; not needed at this size. |
+| **Require linear history** | Prevents merge commits; forces rebase or squash merges only. | Not needed for a small project. |
 | **Require merge queue** | PRs enter a queue and are tested in sequence before merging. | More relevant for high-traffic repositories with many concurrent PRs. |
 | **Require deployments to succeed** | A deployment environment must report success before merging. | No deployment environment is configured as a required check currently. |
 | **Lock branch** | Makes the branch read-only (no new pushes or merges at all). | `main` needs to accept merges from approved PRs. |
@@ -129,8 +116,6 @@ The following branch protection settings are available on GitHub but are **not e
 
 ## How to Modify These Rules
 
-Branch protection settings are configured and managed by the **instructor**, who serves as the repository Admin for all project repositories. Students cannot modify these rules.
-
-If you believe a rule needs to be adjusted, contact your instructor to discuss. See [SETUP.md](../SETUP.md) (Step 4) for an overview of the protections in place.
+Only the repository owner can change these settings. If you think a rule should change, open an issue to discuss it.
 
 > Changes to branch protection rules take effect immediately and apply to all open and future pull requests targeting the protected branch.
