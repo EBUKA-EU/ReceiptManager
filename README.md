@@ -58,7 +58,7 @@ ReceiptManager started as a team project in a Full Stack Application Development
 
 | Tool    | Version  | Check Command    |
 | ------- | -------- | ---------------- |
-| Node.js | ≥ 20.0.0 | `node --version` |
+| Node.js | ≥ 24.0.0 | `node --version` |
 | pnpm    | ≥ 10.0.0 | `pnpm --version` |
 | Git     | Latest   | `git --version`  |
 

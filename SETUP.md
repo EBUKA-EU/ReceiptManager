@@ -26,7 +26,7 @@ pnpm dev
 
 Open [http://localhost:3000](http://localhost:3000) in your browser. You should see the landing page with placeholder content.
 
-**If it doesn't work:** Check the prerequisites in [README.md](README.md). You need Node.js ≥ 20 and pnpm installed.
+**If it doesn't work:** Check the prerequisites in [README.md](README.md). You need Node.js ≥ 24 and pnpm installed.
 
 ## Step 3: Team Decides on a Maintainer
 

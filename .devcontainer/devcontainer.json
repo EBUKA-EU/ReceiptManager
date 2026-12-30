@@ -1,6 +1,6 @@
 {
-  "name": "Next.js Starter Template",
-  "image": "mcr.microsoft.com/devcontainers/javascript-node:20",
+  "name": "Receipt Manager",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24",
 
   // Forward the Next.js dev server port
   "forwardPorts": [3000],
