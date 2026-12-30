@@ -160,10 +160,14 @@ export async function getUserDashboardData(
   );
   const receiptsInOtherCurrencies = receiptRows.length - primaryReceipts.length;
 
-  const now = new Date();
-  const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  // Count spending by purchase date, not upload date, so an old receipt added
+  // today stays out of this month. Purchase dates are stored as midnight UTC, so
+  // compare the "YYYY-MM" part in UTC.
+  const thisMonth = new Date().toISOString().slice(0, 7);
   const thisMonthSpend = primaryReceipts.reduce((sum, receipt) => {
-    return new Date(receipt.created_at) >= thisMonthStart ? sum + receipt.amount : sum;
+    return new Date(receipt.purchased_at).toISOString().startsWith(thisMonth)
+      ? sum + receipt.amount
+      : sum;
   }, 0);
 
   const totalSpend = primaryReceipts.reduce((sum, receipt) => sum + receipt.amount, 0);
