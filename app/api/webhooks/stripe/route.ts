@@ -188,10 +188,11 @@ export async function POST(request: Request) {
   try {
     event = stripe.webhooks.constructEvent(payload, signature, stripeWebhookSecret);
   } catch (error) {
+    console.warn('Stripe webhook signature check failed:', error);
     return NextResponse.json(
       {
         error: 'Signature Verification Failed',
-        message: error instanceof Error ? error.message : 'Invalid Stripe webhook signature.',
+        message: 'Invalid Stripe webhook signature.',
       },
       { status: 400 }
     );
@@ -348,7 +349,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: 'Webhook Processing Error',
-        message: error instanceof Error ? error.message : 'Stripe webhook processing failed.',
+        message: 'Stripe webhook processing failed.',
       },
       { status: 500 }
     );

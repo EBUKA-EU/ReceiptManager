@@ -38,9 +38,10 @@ export async function GET(request: NextRequest) {
     .order('display_order', { ascending: true });
 
   if (error) {
+    console.error('Failed to list team members:', error);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: error.message },
+      { error: 'Database Error', message: 'Could not load the team members. Please try again.' },
       { status: 500 }
     );
   }
@@ -121,9 +122,10 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (error) {
+    console.error('Failed to add team member:', error);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: error.message },
+      { error: 'Database Error', message: 'Could not add the team member. Please try again.' },
       { status: 500 }
     );
   }

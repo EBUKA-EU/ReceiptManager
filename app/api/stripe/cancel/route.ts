@@ -27,9 +27,10 @@ export async function POST(request: NextRequest) {
     .maybeSingle();
 
   if (error) {
+    console.error('Failed to load subscription for cancelling:', error);
     return jsonWithAuthCookies(
       authResponse,
-      { error: 'Database Error', message: error.message },
+      { error: 'Database Error', message: 'Could not cancel your subscription. Please try again.' },
       { status: 500 }
     );
   }
@@ -69,9 +70,14 @@ export async function POST(request: NextRequest) {
       .eq('user_id', user.id);
 
     if (updateError) {
+      console.error('Stripe cancelled the subscription, but saving it failed:', updateError);
       return jsonWithAuthCookies(
         authResponse,
-        { error: 'Database Error', message: updateError.message },
+        {
+          error: 'Database Error',
+          message:
+            'Your cancellation was sent, but this page may not show it yet. Please check again in a few minutes.',
+        },
         { status: 500 }
       );
     }
@@ -81,14 +87,12 @@ export async function POST(request: NextRequest) {
       message: 'Your subscription will cancel at the end of the current billing period.',
     });
   } catch (stripeError) {
+    console.error('Stripe could not cancel the subscription:', stripeError);
     return jsonWithAuthCookies(
       authResponse,
       {
         error: 'Stripe Error',
-        message:
-          stripeError instanceof Error
-            ? stripeError.message
-            : 'Unable to schedule subscription cancellation.',
+        message: 'Could not cancel your subscription. Please try again.',
       },
       { status: 500 }
     );

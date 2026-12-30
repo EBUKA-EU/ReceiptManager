@@ -50,9 +50,10 @@ export async function GET(request: NextRequest) {
   const { data: receipts, error } = await query;
 
   if (error) {
+    console.error('Failed to list receipts for moderation:', error);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: error.message },
+      { error: 'Database Error', message: 'Could not load the receipts. Please try again.' },
       { status: 500 }
     );
   }

@@ -182,11 +182,12 @@ export async function GET(request: NextRequest) {
 
     // Surface database read failures with a structured API error.
     if (error) {
+      console.error('Failed to list receipts:', error);
       return jsonWithAuthCookies(
         response,
         {
           error: 'Database Read Error',
-          message: error.message,
+          message: 'Could not load your receipts. Please try again.',
         },
         { status: 500 }
       );
@@ -418,11 +419,12 @@ export async function POST(request: NextRequest) {
       );
 
       if (countError) {
+        console.error('Failed to count uploads:', countError);
         return jsonWithAuthCookies(
           response,
           {
             error: 'Database Read Error',
-            message: countError.message,
+            message: 'Could not check your upload limit. Please try again.',
           },
           { status: 500 }
         );
@@ -556,11 +558,12 @@ export async function POST(request: NextRequest) {
       });
 
     if (uploadError) {
+      console.error('Failed to store receipt file:', uploadError);
       return jsonWithAuthCookies(
         response,
         {
           error: 'Storage Upload Error',
-          message: uploadError.message,
+          message: 'Could not save your receipt file. Please try again.',
         },
         { status: 500 }
       );
@@ -623,11 +626,12 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      console.error('Failed to save receipt:', insertError);
       return jsonWithAuthCookies(
         response,
         {
           error: 'Database Insert Error',
-          message: insertError.message,
+          message: 'Could not save your receipt. Please try again.',
         },
         { status: 500 }
       );

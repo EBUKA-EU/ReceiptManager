@@ -42,9 +42,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
     .maybeSingle();
 
   if (fetchError) {
+    console.error('Failed to load receipt for restoring:', fetchError);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: fetchError.message },
+      { error: 'Database Error', message: 'Could not restore this receipt. Please try again.' },
       { status: 500 }
     );
   }
@@ -76,9 +77,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
     .eq('id', receiptId);
 
   if (updateError) {
+    console.error('Failed to restore receipt:', updateError);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: updateError.message },
+      { error: 'Database Error', message: 'Could not restore this receipt. Please try again.' },
       { status: 500 }
     );
   }

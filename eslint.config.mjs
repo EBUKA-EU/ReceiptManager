@@ -23,6 +23,21 @@ const eslintConfig = defineConfig([
       ...jsxA11y.configs.recommended.rules,
     },
   },
+  // API routes must not send raw error messages, which can reveal details such
+  // as table names. Log the error and send a plain message instead.
+  {
+    files: ['app/api/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "Property[key.name='message'] MemberExpression[property.name='message'][object.name=/^(e|err|.*[eE]rror)$/]",
+          message: 'Log this error with console.error and send users a plain message instead.',
+        },
+      ],
+    },
+  },
   // Override default ignores
   globalIgnores([
     '.next/**',

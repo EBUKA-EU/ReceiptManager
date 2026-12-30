@@ -44,9 +44,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     .maybeSingle();
 
   if (targetError) {
+    console.error('Failed to load user:', targetError);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: targetError.message },
+      { error: 'Database Error', message: 'Could not update this user. Please try again.' },
       { status: 500 }
     );
   }
@@ -100,9 +101,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     .single();
 
   if (updateError) {
+    console.error('Failed to update user:', updateError);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: updateError.message },
+      { error: 'Database Error', message: 'Could not update this user. Please try again.' },
       { status: 500 }
     );
   }

@@ -54,9 +54,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
     .maybeSingle();
 
   if (fetchError) {
+    console.error('Failed to load receipt for removal:', fetchError);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: fetchError.message },
+      { error: 'Database Error', message: 'Could not remove this receipt. Please try again.' },
       { status: 500 }
     );
   }
@@ -96,9 +97,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
     .eq('id', receiptId);
 
   if (updateError) {
+    console.error('Failed to remove receipt:', updateError);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: updateError.message },
+      { error: 'Database Error', message: 'Could not remove this receipt. Please try again.' },
       { status: 500 }
     );
   }

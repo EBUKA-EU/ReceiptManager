@@ -44,9 +44,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     .maybeSingle();
 
   if (lookupError) {
+    console.error('Failed to load team member:', lookupError);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: lookupError.message },
+      { error: 'Database Error', message: 'Could not update the team member. Please try again.' },
       { status: 500 }
     );
   }
@@ -132,9 +133,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     .single();
 
   if (error) {
+    console.error('Failed to update team member:', error);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: error.message },
+      { error: 'Database Error', message: 'Could not update the team member. Please try again.' },
       { status: 500 }
     );
   }

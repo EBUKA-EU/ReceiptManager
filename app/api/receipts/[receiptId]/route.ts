@@ -95,11 +95,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
       .maybeSingle();
 
     if (existingReceiptError) {
+      console.error('Failed to load receipt for editing:', existingReceiptError);
       return jsonWithAuthCookies(
         response,
         {
           error: 'Database Read Error',
-          message: existingReceiptError.message,
+          message: 'Could not load this receipt. Please try again.',
         },
         { status: 500 }
       );
@@ -401,11 +402,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         });
 
       if (uploadError) {
+        console.error('Failed to store replacement file:', uploadError);
         return jsonWithAuthCookies(
           response,
           {
             error: 'Storage Upload Error',
-            message: uploadError.message,
+            message: 'Could not save your receipt file. Please try again.',
           },
           { status: 500 }
         );
@@ -446,11 +448,12 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         await supabase.storage.from(RECEIPTS_BUCKET).remove([newReceiptPath]);
       }
 
+      console.error('Failed to update receipt:', error);
       return jsonWithAuthCookies(
         response,
         {
           error: 'Database Update Error',
-          message: error.message,
+          message: 'Could not save your changes. Please try again.',
         },
         { status: 500 }
       );
@@ -532,11 +535,12 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
     // Surface read failures from Supabase.
     if (readError) {
+      console.error('Failed to load receipt for deletion:', readError);
       return jsonWithAuthCookies(
         response,
         {
           error: 'Database Read Error',
-          message: readError.message,
+          message: 'Could not delete this receipt. Please try again.',
         },
         { status: 500 }
       );
@@ -563,11 +567,12 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
 
     // Surface delete failures from Supabase.
     if (deleteError) {
+      console.error('Failed to delete receipt:', deleteError);
       return jsonWithAuthCookies(
         response,
         {
           error: 'Database Delete Error',
-          message: deleteError.message,
+          message: 'Could not delete this receipt. Please try again.',
         },
         { status: 500 }
       );

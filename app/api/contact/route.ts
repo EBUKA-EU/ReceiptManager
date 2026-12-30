@@ -153,10 +153,11 @@ export async function POST(request: NextRequest) {
       if (rateLimitKey) {
         releaseContactInFlight(rateLimitKey);
       }
+      console.error('Failed to save contact message:', error);
       const errorResponse = NextResponse.json(
         {
           error: 'Database Insert Error',
-          message: error.message,
+          message: 'We could not submit your message right now. Please try again.',
         },
         { status: 500 }
       );

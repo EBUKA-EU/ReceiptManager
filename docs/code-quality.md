@@ -10,6 +10,7 @@ This project uses:
 
 - **`eslint-config-next`** — Next.js recommended rules including Core Web Vitals
 - **`eslint-plugin-jsx-a11y`** — accessibility rules that catch common a11y issues in JSX
+- **Raw error messages** — API routes may not send `error.message` to users. Log it with `console.error` and send a plain message
 
 ### Running ESLint
 

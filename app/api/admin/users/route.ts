@@ -42,9 +42,10 @@ export async function GET(request: NextRequest) {
   const { data: users, error } = await query;
 
   if (error) {
+    console.error('Failed to list users:', error);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: error.message },
+      { error: 'Database Error', message: 'Could not load the users. Please try again.' },
       { status: 500 }
     );
   }

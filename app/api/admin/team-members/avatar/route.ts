@@ -99,8 +99,9 @@ export async function POST(request: NextRequest) {
     .upload(fileKey, fileBuffer, { contentType: file.type, upsert: true });
 
   if (uploadError) {
+    console.error('Failed to upload team member photo:', uploadError);
     return NextResponse.json(
-      { error: 'Storage Error', message: uploadError.message },
+      { error: 'Storage Error', message: 'Could not upload the photo. Please try again.' },
       { status: 500 }
     );
   }

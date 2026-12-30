@@ -80,9 +80,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
     .eq('user_id', userId);
 
   if (targetRolesError) {
+    console.error('Failed to load user roles:', targetRolesError);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: targetRolesError.message },
+      { error: 'Database Error', message: 'Could not change the role. Please try again.' },
       { status: 500 }
     );
   }
@@ -120,9 +121,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
           { status: 409 }
         );
       }
+      console.error('Failed to grant admin role:', insertError);
       return jsonWithAuthCookies(
         response,
-        { error: 'Database Error', message: insertError.message },
+        { error: 'Database Error', message: 'Could not change the role. Please try again.' },
         { status: 500 }
       );
     }
@@ -150,9 +152,10 @@ export async function POST(request: NextRequest, context: RouteContext) {
       .eq('role', 'admin');
 
     if (deleteError) {
+      console.error('Failed to revoke admin role:', deleteError);
       return jsonWithAuthCookies(
         response,
-        { error: 'Database Error', message: deleteError.message },
+        { error: 'Database Error', message: 'Could not change the role. Please try again.' },
         { status: 500 }
       );
     }

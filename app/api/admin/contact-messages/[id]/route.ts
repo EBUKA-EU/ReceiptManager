@@ -46,9 +46,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
     .maybeSingle();
 
   if (error) {
+    console.error('Failed to load contact message:', error);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: error.message },
+      { error: 'Database Error', message: 'Could not load this message. Please try again.' },
       { status: 500 }
     );
   }
@@ -72,9 +73,10 @@ export async function GET(request: NextRequest, context: RouteContext) {
       .maybeSingle();
 
     if (updateError) {
+      console.error('Failed to mark contact message as read:', updateError);
       return jsonWithAuthCookies(
         response,
-        { error: 'Database Error', message: updateError.message },
+        { error: 'Database Error', message: 'Could not load this message. Please try again.' },
         { status: 500 }
       );
     }
@@ -148,9 +150,10 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     .maybeSingle();
 
   if (error) {
+    console.error('Failed to update contact message:', error);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: error.message },
+      { error: 'Database Error', message: 'Could not update this message. Please try again.' },
       { status: 500 }
     );
   }

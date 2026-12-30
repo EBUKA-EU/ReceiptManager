@@ -135,6 +135,7 @@ describe('DELETE /api/account/delete', () => {
     const response = await DELETE(deleteRequest());
 
     expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain('Database error');
     expect(calls).toEqual(['deleteUser']);
   });
 

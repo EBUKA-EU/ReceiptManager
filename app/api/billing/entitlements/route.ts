@@ -31,11 +31,12 @@ export async function GET(request: NextRequest) {
     );
 
     if (countError) {
+      console.error('Failed to count uploads:', countError);
       return jsonWithAuthCookies(
         response,
         {
           error: 'Database Read Error',
-          message: countError.message,
+          message: 'Could not load your plan usage. Please try again.',
         },
         { status: 500 }
       );

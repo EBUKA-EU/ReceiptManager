@@ -56,9 +56,10 @@ export async function GET(request: NextRequest) {
     ]);
 
   if (error || unreadError) {
+    console.error('Failed to list contact messages:', error ?? unreadError);
     return jsonWithAuthCookies(
       response,
-      { error: 'Database Error', message: (error ?? unreadError)!.message },
+      { error: 'Database Error', message: 'Could not load the messages. Please try again.' },
       { status: 500 }
     );
   }
