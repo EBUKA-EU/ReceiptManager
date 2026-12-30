@@ -1,21 +1,16 @@
 'use client';
 
-import dynamic from 'next/dynamic';
-import Image from 'next/image';
 import Link from 'next/link';
-import { useCallback, useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
+import ReceiptFilePicker from '@/components/receipts/ReceiptFilePicker';
+import ReceiptReview from '@/components/receipts/ReceiptReview';
 import { useReceiptOcr } from '@/hooks/use-receipt-ocr';
+import { useUploadCooldown } from '@/hooks/use-upload-cooldown';
 import { RECEIPT_CATEGORIES } from '@/lib/receipts/categories';
 
-const ReceiptPdfPreview = dynamic(() => import('@/components/receipts/ReceiptPdfPreview'), {
-  ssr: false,
-  loading: () => <p className="p-2 text-xs text-muted-foreground">Loading PDF preview...</p>,
-});
-
 const acceptedMimeTypes = ['image/jpeg', 'image/png', 'application/pdf'] as const;
-const ACCEPTED_STR = 'image/jpeg, image/png, application/pdf';
 const MAX_FILE_SIZE_MB = 5;
 
 function getLocalDateString(): string {
@@ -47,13 +42,16 @@ type CreateReceiptResponse = {
   retry_after_ms?: number;
 };
 
-type FieldErrors = {
-  merchant_name?: string;
-  amount?: string;
-  category?: string;
-  purchased_at?: string;
-  file?: string;
-};
+/** The fields that can show an error, by element id and in page order. */
+const FIELD_ORDER = [
+  'receipt_file',
+  'merchant_name',
+  'amount',
+  'category',
+  'purchased_at',
+] as const;
+
+type FieldErrors = Partial<Record<(typeof FIELD_ORDER)[number], string>>;
 
 export default function ReceiptCreateForm() {
   const router = useRouter();
@@ -74,13 +72,7 @@ export default function ReceiptCreateForm() {
   const [step, setStep] = useState<'form' | 'preview'>('form');
   const [ocrMessage, setOcrMessage] = useState<string | null>(null);
   const [dateWarning, setDateWarning] = useState<string | null>(null);
-  /**
-   * When the rate-limit cooldown ends (epoch ms), or null when not limited.
-   * Counting down to a fixed time keeps the timer accurate, and the server is
-   * asked for it on mount, so leaving the page and returning does not reset it.
-   */
-  const [cooldownEndsAt, setCooldownEndsAt] = useState<number | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const { secondsLeft: rateLimitSecondsLeft, startCooldown } = useUploadCooldown();
 
   // The date starts as today, so "empty" cannot tell whether the user picked
   // it. Track edits instead, so a scanned date replaces only the default.
@@ -154,49 +146,6 @@ export default function ReceiptCreateForm() {
     };
   }, []);
 
-  const startRateLimitCountdown = useCallback((retryAfterMs: number) => {
-    if (retryAfterMs <= 0) return;
-    const current = Date.now();
-    setNow(current);
-    setCooldownEndsAt(current + retryAfterMs);
-  }, []);
-
-  // Restore any cooldown still running from an earlier upload.
-  useEffect(() => {
-    let cancelled = false;
-
-    fetch('/api/receipts/cooldown', { cache: 'no-store' })
-      .then((res) => (res.ok ? (res.json() as Promise<{ retry_after_ms?: number }>) : null))
-      .then((payload) => {
-        if (!cancelled && typeof payload?.retry_after_ms === 'number') {
-          startRateLimitCountdown(payload.retry_after_ms);
-        }
-      })
-      .catch(() => {
-        // The server still enforces the cooldown; the timer is only a hint.
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [startRateLimitCountdown]);
-
-  // Tick once a second while a cooldown is running.
-  useEffect(() => {
-    if (cooldownEndsAt === null) return;
-
-    const timer = setInterval(() => {
-      const current = Date.now();
-      setNow(current);
-      if (current >= cooldownEndsAt) setCooldownEndsAt(null);
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [cooldownEndsAt]);
-
-  const rateLimitSecondsLeft =
-    cooldownEndsAt === null ? 0 : Math.max(0, Math.ceil((cooldownEndsAt - now) / 1000));
-
   const resetForm = () => {
     setMerchantName('');
     setAmount('');
@@ -262,12 +211,12 @@ export default function ReceiptCreateForm() {
     clearFile();
 
     if (!acceptedMimeTypes.includes(selected.type as (typeof acceptedMimeTypes)[number])) {
-      setFieldErrors({ file: 'Only JPG, PNG, or PDF files are allowed.' });
+      setFieldErrors({ receipt_file: 'Only JPG, PNG, or PDF files are allowed.' });
       return;
     }
 
     if (selected.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
-      setFieldErrors({ file: `File must be smaller than ${MAX_FILE_SIZE_MB}MB.` });
+      setFieldErrors({ receipt_file: `File must be smaller than ${MAX_FILE_SIZE_MB}MB.` });
       return;
     }
 
@@ -309,15 +258,19 @@ export default function ReceiptCreateForm() {
     }
 
     if (!file) {
-      errors.file = 'Receipt file is required.';
+      errors.receipt_file = 'Receipt file is required.';
     }
 
     if (file && !acceptedMimeTypes.includes(file.type as (typeof acceptedMimeTypes)[number])) {
-      errors.file = 'Only JPG, PNG, or PDF files are allowed.';
+      errors.receipt_file = 'Only JPG, PNG, or PDF files are allowed.';
     }
 
     setFieldErrors(errors);
-    return Object.keys(errors).length === 0;
+
+    // Move to the first field with a problem, in the order they appear.
+    const firstField = FIELD_ORDER.find((field) => errors[field]);
+    if (firstField) document.getElementById(firstField)?.focus();
+    return !firstField;
   };
 
   const handleContinue = (e: React.FormEvent) => {
@@ -363,7 +316,7 @@ export default function ReceiptCreateForm() {
 
       if (!response.ok) {
         if (response.status === 429 && typeof payload.retry_after_ms === 'number') {
-          startRateLimitCountdown(payload.retry_after_ms);
+          startCooldown(payload.retry_after_ms);
         }
         setSubmitError(payload.message ?? payload.error ?? 'Failed to create receipt.');
         const safeUpgradeUrl = getSafeInternalPath((payload as any).upgrade_url);
@@ -385,7 +338,7 @@ export default function ReceiptCreateForm() {
           cooldownMinutes !== 1 ? 's' : ''
         }.`
       );
-      startRateLimitCountdown(cooldownMs);
+      startCooldown(cooldownMs);
       router.refresh();
     } catch {
       setSubmitError('Network error while creating receipt.');
@@ -447,152 +400,22 @@ export default function ReceiptCreateForm() {
               *
             </span>
           </p>
-          <div className="md:col-span-2">
-            <label htmlFor="receipt_file" className="block text-sm font-medium text-foreground">
-              Receipt file{' '}
-              <span aria-hidden="true" className="text-red-500">
-                *
-              </span>
-            </label>
-            <div className="mt-2">
-              <div
-                className={`relative flex min-h-[120px] flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
-                  fieldErrors.file
-                    ? 'border-red-400 bg-red-50'
-                    : 'border-border bg-muted/30 hover:border-primary/50'
-                }`}
-              >
-                <input
-                  ref={fileInputRef}
-                  id="receipt_file"
-                  type="file"
-                  // The chosen file is kept in state; this input is empty again after the
-                  // preview step, and must not block the form then.
-                  required={!file}
-                  accept={ACCEPTED_STR}
-                  onChange={handleFileChange}
-                  className="absolute inset-0 cursor-pointer opacity-0"
-                  disabled={isSubmitting}
-                  aria-label="Upload receipt image or PDF"
-                />
-                {file ? (
-                  <div className="flex flex-col items-center gap-2 p-4">
-                    {filePreview && file.type.startsWith('image/') ? (
-                      <Image
-                        src={filePreview}
-                        alt="Receipt preview"
-                        width={400}
-                        height={300}
-                        unoptimized
-                        className="max-h-24 w-auto rounded object-contain"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 items-center justify-center rounded bg-muted">
-                        <svg
-                          className="h-6 w-6 text-muted-foreground"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={1.5}
-                            d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
-                          />
-                        </svg>
-                      </div>
-                    )}
-                    <span className="max-w-[200px] truncate text-sm text-foreground">
-                      {file.name}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        clearFile();
-                      }}
-                      // Sits above the invisible file input, which covers this whole area.
-                      className="relative z-10 text-sm font-medium text-red-600 hover:text-red-700 disabled:opacity-60"
-                      disabled={isSubmitting}
-                    >
-                      Remove
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center gap-2 p-4 text-center">
-                    <svg
-                      className="h-10 w-10 text-muted-foreground"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={1.5}
-                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-                      />
-                    </svg>
-                    <span className="text-sm text-muted-foreground">
-                      Drag and drop or click to upload
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      JPG, PNG or PDF (max {MAX_FILE_SIZE_MB}MB)
-                    </span>
-                  </div>
-                )}
-              </div>
-              {fieldErrors.file && <p className="mt-1 text-sm text-red-600">{fieldErrors.file}</p>}
-
-              {/* Auto OCR status — shown while scanning or after completion */}
-              {file && (isScanning || ocrMessage || ocrError) && (
-                <div className="mt-3 flex flex-col gap-2" role="status" aria-live="polite">
-                  {isScanning && (
-                    <>
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <svg
-                          className="h-4 w-4 animate-spin"
-                          xmlns="http://www.w3.org/2000/svg"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                        >
-                          <circle
-                            className="opacity-25"
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="4"
-                          />
-                          <path
-                            className="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                          />
-                        </svg>
-                        Scanning receipt… {ocrProgress > 0 ? `${ocrProgress}%` : ''}
-                      </div>
-                      {ocrProgress > 0 && (
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                          <div
-                            className="h-full rounded-full bg-primary transition-all duration-200"
-                            style={{ width: `${ocrProgress}%` }}
-                          />
-                        </div>
-                      )}
-                    </>
-                  )}
-                  {!isScanning && ocrMessage && !ocrError && (
-                    <p className="text-sm text-emerald-700">{ocrMessage}</p>
-                  )}
-                  {ocrError && <p className="text-sm text-amber-600">{ocrError}</p>}
-                </div>
-              )}
-            </div>
-          </div>
+          <ReceiptFilePicker
+            inputRef={fileInputRef}
+            file={file}
+            previewUrl={filePreview}
+            error={fieldErrors.receipt_file}
+            disabled={isSubmitting}
+            maxSizeMb={MAX_FILE_SIZE_MB}
+            scan={{
+              isScanning,
+              progress: ocrProgress,
+              message: ocrMessage,
+              error: ocrError,
+            }}
+            onChange={handleFileChange}
+            onRemove={clearFile}
+          />
 
           <div className="md:col-span-1">
             <label className="block text-sm font-medium text-foreground" htmlFor="merchant_name">
@@ -603,6 +426,8 @@ export default function ReceiptCreateForm() {
             </label>
             <input
               id="merchant_name"
+              aria-invalid={fieldErrors.merchant_name ? true : undefined}
+              aria-describedby={fieldErrors.merchant_name ? 'merchant_name-error' : undefined}
               required
               value={merchantName}
               onChange={(e) => {
@@ -614,7 +439,9 @@ export default function ReceiptCreateForm() {
               disabled={isSubmitting}
             />
             {fieldErrors.merchant_name && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.merchant_name}</p>
+              <p id="merchant_name-error" className="mt-1 text-sm text-red-600">
+                {fieldErrors.merchant_name}
+              </p>
             )}
           </div>
 
@@ -627,6 +454,8 @@ export default function ReceiptCreateForm() {
             </label>
             <input
               id="amount"
+              aria-invalid={fieldErrors.amount ? true : undefined}
+              aria-describedby={fieldErrors.amount ? 'amount-error' : undefined}
               type="number"
               min="0"
               step="0.01"
@@ -641,7 +470,9 @@ export default function ReceiptCreateForm() {
               disabled={isSubmitting}
             />
             {fieldErrors.amount && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.amount}</p>
+              <p id="amount-error" className="mt-1 text-sm text-red-600">
+                {fieldErrors.amount}
+              </p>
             )}
           </div>
 
@@ -654,6 +485,8 @@ export default function ReceiptCreateForm() {
             </label>
             <select
               id="category"
+              aria-invalid={fieldErrors.category ? true : undefined}
+              aria-describedby={fieldErrors.category ? 'category-error' : undefined}
               required
               value={category}
               onChange={(e) => {
@@ -671,7 +504,9 @@ export default function ReceiptCreateForm() {
               ))}
             </select>
             {fieldErrors.category && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.category}</p>
+              <p id="category-error" className="mt-1 text-sm text-red-600">
+                {fieldErrors.category}
+              </p>
             )}
           </div>
 
@@ -684,6 +519,14 @@ export default function ReceiptCreateForm() {
             </label>
             <input
               id="purchased_at"
+              aria-invalid={fieldErrors.purchased_at ? true : undefined}
+              aria-describedby={
+                fieldErrors.purchased_at
+                  ? 'purchased_at-error'
+                  : dateWarning
+                    ? 'purchased_at-warning'
+                    : undefined
+              }
               type="date"
               required
               value={purchasedAt}
@@ -697,10 +540,12 @@ export default function ReceiptCreateForm() {
               disabled={isSubmitting}
             />
             {fieldErrors.purchased_at && (
-              <p className="mt-1 text-sm text-red-600">{fieldErrors.purchased_at}</p>
+              <p id="purchased_at-error" className="mt-1 text-sm text-red-600">
+                {fieldErrors.purchased_at}
+              </p>
             )}
             {dateWarning && !fieldErrors.purchased_at && (
-              <p role="status" className="mt-1 text-sm text-amber-600">
+              <p id="purchased_at-warning" role="status" className="mt-1 text-sm text-amber-600">
                 {dateWarning}
               </p>
             )}
@@ -733,130 +578,15 @@ export default function ReceiptCreateForm() {
           </div>
         </form>
       ) : (
-        <div className="mt-6">
-          <div className="rounded-xl border border-border bg-muted/30 p-6">
-            <h3 className="text-lg font-semibold text-foreground">Review your receipt</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Confirm the details below before creating.
-            </p>
-
-            <dl className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <dt className="text-sm font-medium text-muted-foreground">Merchant</dt>
-                <dd className="mt-1 text-sm text-foreground">{merchantName}</dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium text-muted-foreground">Amount</dt>
-                <dd className="mt-1 text-sm text-foreground">${Number(amount).toFixed(2)} CAD</dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium text-muted-foreground">Category</dt>
-                <dd className="mt-1 text-sm text-foreground">{category}</dd>
-              </div>
-              <div>
-                <dt className="text-sm font-medium text-muted-foreground">Purchase date</dt>
-                <dd className="mt-1 text-sm text-foreground">
-                  {new Date(purchasedAt + 'T12:00:00').toLocaleDateString('en-US', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric',
-                  })}
-                </dd>
-              </div>
-              {notes.trim() && (
-                <div className="sm:col-span-2">
-                  <dt className="text-sm font-medium text-muted-foreground">Notes</dt>
-                  <dd className="mt-1 text-sm text-foreground">{notes}</dd>
-                </div>
-              )}
-              <div className="sm:col-span-2">
-                <dt className="text-sm font-medium text-muted-foreground">Receipt file</dt>
-                <dd className="mt-2">
-                  {file ? (
-                    <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center">
-                      {filePreview && file.type.startsWith('image/') ? (
-                        <Image
-                          src={filePreview}
-                          alt="Receipt preview"
-                          width={600}
-                          height={400}
-                          unoptimized
-                          className="max-h-40 w-auto rounded-lg border border-border object-contain"
-                        />
-                      ) : filePreview && file.type === 'application/pdf' ? (
-                        <ReceiptPdfPreview file={file} />
-                      ) : (
-                        <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-3">
-                          <svg
-                            className="h-8 w-8 text-muted-foreground"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={1.5}
-                              d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"
-                            />
-                          </svg>
-                          <span className="text-sm text-foreground">{file.name}</span>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <span className="text-sm text-red-600">Receipt file is required</span>
-                  )}
-                </dd>
-              </div>
-            </dl>
-          </div>
-
-          <div className="mt-6 flex items-stretch gap-3">
-            <button
-              type="button"
-              onClick={handleBackToEdit}
-              className="flex-1 rounded-lg border border-border px-4 py-3 text-center text-sm font-medium text-foreground transition-colors hover:bg-muted sm:flex-none sm:px-6"
-            >
-              Back to edit
-            </button>
-            <button
-              type="button"
-              onClick={handleConfirmCreate}
-              disabled={isSubmitting || isRateLimited}
-              className="flex-1 rounded-lg bg-primary px-4 py-3 text-center text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none sm:px-6"
-            >
-              {isSubmitting ? (
-                <span className="inline-flex items-center gap-2">
-                  <svg
-                    className="h-4 w-4 animate-spin"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                  >
-                    <circle
-                      className="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      strokeWidth="4"
-                    />
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    />
-                  </svg>
-                  Creating receipt...
-                </span>
-              ) : (
-                'Confirm and create'
-              )}
-            </button>
-          </div>
-        </div>
+        <ReceiptReview
+          details={{ merchantName, amount, category, purchasedAt, notes }}
+          file={file}
+          previewUrl={filePreview}
+          isSubmitting={isSubmitting}
+          isRateLimited={isRateLimited}
+          onBack={handleBackToEdit}
+          onConfirm={handleConfirmCreate}
+        />
       )}
     </section>
   );

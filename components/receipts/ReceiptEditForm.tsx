@@ -301,10 +301,14 @@ export default function ReceiptEditForm({ receipt }: ReceiptEditFormProps) {
           disabled={isSubmitting}
           className="mt-2 block w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground file:mr-3 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
           aria-label="Replace receipt image or PDF"
+          aria-invalid={replacementFileError ? true : undefined}
+          aria-describedby={replacementFileError ? 'receipt_file-error' : undefined}
         />
 
         {replacementFileError && (
-          <p className="mt-1 text-sm text-red-600">{replacementFileError}</p>
+          <p id="receipt_file-error" role="alert" className="mt-1 text-sm text-red-600">
+            {replacementFileError}
+          </p>
         )}
 
         {replacementFile && (

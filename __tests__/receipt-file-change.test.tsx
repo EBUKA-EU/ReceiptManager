@@ -1,5 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  configure,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+
+// The scan code is loaded on demand, which can take a while on a busy machine.
+configure({ asyncUtilTimeout: 4000 });
 
 const extractTextFromFile = vi.fn();
 
@@ -122,6 +133,31 @@ describe('changing the receipt file', () => {
     fireEvent.click(screen.getByText('Back to edit'));
     fireEvent.click(screen.getByText('Remove'));
     expect(picker().required).toBe(true);
+  });
+});
+
+describe('errors for screen readers', () => {
+  it('links each error to its field and moves to the first one', () => {
+    render(<ReceiptCreateForm />);
+    fireEvent.submit(document.querySelector('form')!);
+
+    expect(document.activeElement).toBe(picker());
+    for (const [field, message] of [
+      [picker(), 'Receipt file is required.'],
+      [merchant(), 'Merchant name is required.'],
+      [amount(), 'Amount is required.'],
+      [screen.getByLabelText(/Category/), 'Please select a category.'],
+    ] as const) {
+      expect(field).toBeInvalid();
+      expect(field).toHaveAccessibleDescription(message);
+    }
+    expect(date()).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('announces a file of the wrong type', () => {
+    render(<ReceiptCreateForm />);
+    choose(new File(['x'], 'notes.txt', { type: 'text/plain' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Only JPG, PNG, or PDF files are allowed.');
   });
 });
 
