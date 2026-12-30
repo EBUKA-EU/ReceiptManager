@@ -8,7 +8,7 @@ import type { ReceiptAiExtractedData, ReceiptValidationStatus } from '@/lib/supa
  * Longest PDF sent to the model. Every page is billed, so without a cap one
  * upload could cost as much as hundreds of normal checks.
  */
-export const MAX_RECEIPT_PDF_PAGES = 10;
+export const MAX_RECEIPT_PDF_PAGES = 2;
 
 /** Give up on a slow check instead of holding the upload open. */
 const CHECK_TIMEOUT_MS = 30_000;
